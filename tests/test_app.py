@@ -339,3 +339,20 @@ def test_every_language_has_every_line():
     for name in ("app.js", "volunteer.js", "index.html", "volunteer.html"):
         used |= set(re.findall(r"""(?:\bt\('|data-t=")(\w+)""", (main.STATIC / name).read_text("utf-8")))
     assert used <= keys[0], used - keys[0]
+
+
+def test_recent_answer_is_not_nobody_and_score_waits_for_ten(monkeypatch):
+    monkeypatch.setattr(services, "wind", lambda *a: EAST(time.time()))
+    r = cl.post("/api/cases", json={"title": "Smell", "lat": 14, "lon": 80, "kind": "burning"}).json()
+    cid, owner = r["id"], {"x-owner": r["owner"]}
+    cl.post(f"/api/cases/{cid}/reports", json={"lat": 14, "lon": 80, "smell": True, "kind": "burning", "device": "device-recent"})
+    state = lambda: cl.get(f"/api/cases/{cid}/pulse").json()["witnesses"]
+    assert not state()["recent"]
+    me = {"x-token": cl.post(f"/api/cases/{cid}/volunteers", json={"lat": 14.02, "lon": 80}).json()["token"]}
+    assert cl.post(f"/api/cases/{cid}/ask", json={"n": 1}, headers=owner).status_code == 201
+    assert not state()["recent"]                      # waiting for a reply is not "answered"
+    q = cl.get("/api/me", headers=me).json()["question"]
+    cl.post("/api/me/answer", json={"check": q["id"], "answer": "no"}, headers=me)
+    assert state()["recent"] and state()["available"] == 0
+    page = cl.get(f"/case/{cid}/evidence").text
+    assert "Forecast score appears after 10 answers (1 so far)" in page and "Average forecast error" not in page

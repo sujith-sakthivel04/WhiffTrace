@@ -26,6 +26,13 @@ function shade(cells,lat,half=.25,k=1){shadeLayer.clearLayers();const a=half/110
 function cap(s,ms){const c=$('#caption');c.textContent=s;c.hidden=!s;clearTimeout(cap.t);if(ms)cap.t=setTimeout(()=>c.hidden=true,ms)}
 
 // ---- One case ----
+// Dots that would sit on top of each other get one label with how many answers are there.
+let counted=[],marks=[];
+function counts(list){counted=list;marks.forEach(m=>layer.removeLayer(m));const groups=[];
+  for(const r of list){const p=map.project([r.lat,r.lon]),g=groups.find(g=>g.p.distanceTo(p)<12);g?g.all.push(r):groups.push({p,at:[r.lat,r.lon],all:[r]})}
+  marks=groups.filter(g=>g.all.length>1).map(g=>{const y=g.all.filter(r=>r.smell).length,n=g.all.length-y;
+    return L.marker(g.at,{icon:L.divIcon({className:'',html:`<div class="count ${y&&n?'mixed':y?'y':'n'}">${g.all.length}</div>`,iconSize:[24,24]}),bubblingMouseEvents:true,keyboard:false}).bindTooltip(tip(t('dotsum',{y,n}))).addTo(layer)})}
+map.on('zoomend',()=>{if(cur&&!$('#case').hidden)counts(counted)});
 const HEAD={not_enough_evidence:'nolead',narrowing:'narrow',located:'lead',waiting_for_wind:'wind'};
 function draw(c){
   if($('#case').hidden)show('case');const first=cur?.id!==c.id;cur=c;layer.clearLayers();if(!Sky.busy())Sky.clear();
@@ -35,6 +42,7 @@ function draw(c){
   shade(c.cells,c.lat);
   const p=c.predictions.at(-1);if(p&&p.target>=c.now-1800)for(const[a,o]of p.points)L.circle([a,o],{radius:480,color:css('--clear'),weight:2,dashArray:'4 5',fill:false,interactive:false}).addTo(layer);
   for(const r of c.reports)answer([r.lat,r.lon],r.smell,r.used?{}:{fillOpacity:.25,opacity:.4}).bindTooltip(tip(`${r.smell?smellName(r.kind):'Clear'}, ${clock(r.t)}${r.used?'':' (not used)'}`));
+  counts(c.reports);
   c.next.forEach((n,i)=>badge([n.lat,n.lon],i+1,'Useful place to ask '+(i+1)).on('click',()=>c.best?liveFuture(c,n):say('An answer from around here would help most. Once there is a lead, tap here to see what each answer would change.')).bindTooltip(tip(c.best?'What would an answer here change?':'An answer from here would help most')));
   for(const s of c.suspects)L.circleMarker([s.lat,s.lon],{radius:7,color:css('--ink'),weight:3,fillColor:css('--panel'),fillOpacity:1}).bindTooltip(tip(s.name)).addTo(layer);
   setWind(c.wind);$('#sus').hidden=!c.suspects.length;$('#sus ul').replaceChildren(...c.suspects.map(s=>row(s.name,pct(s.share))));
@@ -42,11 +50,14 @@ function draw(c){
   $('#evidence').href=`/case/${c.id}/evidence`;$('#rep').hidden=c.reports.length<2;$('#pre').hidden=$('#str').hidden=c.historical;people(c.witnesses);
   if(first){map.fitBounds(c.demo?TOWN:L.latLng(c.lat,c.lon).toBounds(14000));fitted=c.id;history.replaceState(null,'','#'+c.id);invite(c);for(const d of $$('#case details'))d.open=false;$('#hours').hidden=true;$('#strtext').textContent='Pick a place to see the chance of smelling it over the next three hours.';beat();const m=mem.get('place');if(m&&!c.demo&&c.best&&!c.historical)street(m,true)}
   if(myPlace)house(myPlace);gates()}
-function people(w){const mine=!!owners[cur.id];$('#vol').hidden=!mine||cur.historical;
+let heard={};
+function arrived(w){if(heard.id===cur.id){if(w.answered>heard.answered)say(t('newanswer'));else if(w.not_sure>heard.not_sure)say(t('notcounted'));else if(!w.waiting&&$('#msg').textContent===t('asked'))say()}
+  heard={id:cur.id,answered:w.answered,not_sure:w.not_sure}}
+function people(w){arrived(w);const mine=!!owners[cur.id];$('#vol').hidden=!mine||cur.historical;
   $('#asknow').hidden=!mine||cur.historical||!w.available;$('#readytext').textContent=w.available===1?t('readyone'):t('readymany',{n:w.available});
-  $('#voltext').textContent=w.available?`${w.available} ${w.available===1?'volunteer is':'volunteers are'} reachable right now. The app picks the one whose answer should teach us most. They see only the question.`:'Nobody is reachable right now. Invite someone below.';
-  $('#score').replaceChildren(...(w.asked?[row('Asked',w.asked),row('Answered',w.answered),w.waiting?row('Waiting for a reply',w.waiting):'',w.no_reply?row('No reply, so the next person was asked',w.no_reply):'',w.not_sure?row('Not sure, or had left',w.not_sure):'',w.answered?row('Our forecast error',w.ours):'',w.answered?row('Error from simple guessing',w.simple):'']:[]));
-  $('#scorenote').textContent=w.answered?`We write down our forecast before asking. Lower error is better.${w.answered<10?' Too few answers yet to compare.':''} Silence is never counted as “no smell”.`:''}
+  $('#voltext').textContent=w.available?`${w.available} ${w.available===1?'volunteer is':'volunteers are'} reachable right now. The app picks the one whose answer should teach us most. They see only the question.`:w.recent?t('allrecent'):'Nobody is reachable right now. Invite someone below.';
+  $('#score').replaceChildren(...(w.asked?[row('Asked',w.asked),row('Answered',w.answered),w.waiting?row('Waiting for a reply',w.waiting):'',w.no_reply?row('No reply, so the next person was asked',w.no_reply):'',w.not_sure?row('Not sure, or had left',w.not_sure):'',w.answered>=10?row('Our forecast error',w.ours):'',w.answered>=10?row('Error from simple guessing',w.simple):'']:[]));
+  $('#scorenote').textContent=w.asked?`${w.answered<10?t('scorewait',{n:w.answered}):'We write down our forecast before asking. Lower error is better.'} Silence is never counted as “no smell”.`:''}
 function invite(c){const u=`${location.origin}/v/${c.id}`;$('#invitetext').textContent=c.demo?'Scan this with your phone to play one of the neighbours. Your phone gets the next question.':'Neighbours who open this link agree to be asked. They do not see the map.';
   const q=qrcode(0,'M');q.addData(u);q.make();$('#qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});$('#copyv').onclick=()=>copy(u)}
 const copy=async u=>{try{await navigator.clipboard.writeText(u);say('Link copied.')}catch{say(u)}};
@@ -86,7 +97,7 @@ let film=null,playing=null;function stopReplay(){clearInterval(playing);playing=
 async function loadFilm(){if(film?.id===cur.id&&film.n===cur.reports.length)return;const d=await api(`/api/cases/${cur.id}/replay`);film={id:cur.id,n:cur.reports.length,f:d.frames};$('#slide').max=film.f.length-1;$('#slide').value=film.f.length-1;graph(film.f.length-1)}
 function graph(k){const f=film.f,m=Math.log(620),x=i=>f.length<2?350:10+i*340/(f.length-1),y=a=>66-Math.log(Math.max(1,a))/m*58,s=f.map((q,i)=>`${x(i)},${y(q.area_km2)}`).join(' ');$('#graph').innerHTML=`<polygon points="${x(0)},72 ${s} ${x(f.length-1)},72" fill="var(--well)"/><polyline points="${s}" fill="none" stroke="var(--source)" stroke-width="3" vector-effect="non-scaling-stroke"/><line x1="${x(k)}" x2="${x(k)}" y1="2" y2="72" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
   $('#slidetext').textContent=`After ${f[k].n} answers: ${f[k].status==='not_enough_evidence'?'not enough evidence, so no area is shown.':`${Math.round(f[k].area_km2)} km² left to search.`}`}
-function frame(k){const f=film.f[k];$('#slide').value=k;graph(k);layer.clearLayers();shade(f.cells,cur.lat);const used=cur.reports.filter(r=>r.used),old=k?film.f[k-1].n:0;used.slice(0,f.n).forEach((r,i)=>answer([r.lat,r.lon],r.smell,i>=old?{radius:12,weight:4}:{}));if(myPlace)house(myPlace)}
+function frame(k){const f=film.f[k];$('#slide').value=k;graph(k);layer.clearLayers();shade(f.cells,cur.lat);const used=cur.reports.filter(r=>r.used),old=k?film.f[k-1].n:0;used.slice(0,f.n).forEach((r,i)=>answer([r.lat,r.lon],r.smell,i>=old?{radius:12,weight:4}:{}));counts(used.slice(0,f.n));if(myPlace)house(myPlace)}
 $('#rep').addEventListener('toggle',()=>{if($('#rep').open)loadFilm().catch(e=>tell('#runrep',e.message));else if(cur){stopReplay();draw(cur)}});$('#slide').oninput=e=>{stopReplay();film&&frame(+e.target.value)};
 act('#runrep',async()=>{if(playing)return stopReplay();await loadFilm();let k=0;frame(0);playing=setInterval(()=>{if(++k>=film.f.length){stopReplay();return}frame(k)},1100);$('#runrep').textContent='Stop'});
 

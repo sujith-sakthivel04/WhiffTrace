@@ -64,7 +64,21 @@ def available(case_id, demo=False):
     for k in many(sa.select(K.c.volunteer_id, K.c.made, K.c.state).where(K.c.case_id == case_id)):
         busy.setdefault(k["volunteer_id"], []).append(k)
     ok = lambda v: len(busy.get(v["id"], [])) < most and all(k["state"] != "pending" and now - k["made"] >= rest for k in busy.get(v["id"], []))
-    return [v for v in many(sa.select(V).where(V.c.case_id == case_id, V.c.stopped == sa.false(), V.c.until > now)) if ok(v) and (v["email"] or now - (v["seen"] or 0) < PRESENT)]
+    return [v for v in reachable(case_id) if ok(v)]
+
+
+def reachable(case_id):
+    now = time.time()
+    return [v for v in many(sa.select(V).where(V.c.case_id == case_id, V.c.stopped == sa.false(), V.c.until > now)) if v["email"] or now - (v["seen"] or 0) < PRESENT]
+
+
+def recently_answered(case_id, demo=False):
+    """True when people can be reached, but every one of them has replied too recently to be asked again."""
+    here = reachable(case_id)
+    if not here or available(case_id, demo):
+        return False
+    done = {k["volunteer_id"] for k in many(sa.select(K.c.volunteer_id).where(K.c.case_id == case_id, K.c.state.in_(("answered", "unsure"))))}
+    return all(v["id"] in done and not pending(v["id"]) for v in here)
 
 
 def seal(case, geo, xy, t, volunteer, case_id, spare, card=None):

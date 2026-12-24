@@ -147,6 +147,11 @@ def score_predictions(c, rs, geo):
     return out
 
 
+def witnesses(c):
+    demo = c["demo_seed"] is not None
+    return {**witness.scorecard(c["id"]), "available": len(witness.available(c["id"], demo=demo)), "recent": witness.recently_answered(c["id"], demo)}
+
+
 def analyse(c):
     rs = store.rows(store.reports, c["id"])
     used, at, why = split(c, rs); keep = {r["id"] for r in used}
@@ -154,7 +159,7 @@ def analyse(c):
     blur = (lambda v: round(v, 3)) if c["demo_seed"] is not None else (lambda v: round(round(v / .005) * .005, 3))
     pub = [{"t": r["t"], "used": r["id"] in keep, "lat": blur(r["lat"]), "lon": blur(r["lon"]), "smell": r["smell"], "kind": r["kind"]} for r in rs]
     base = {"id": c["id"], "title": c["title"], "lat": c["lat"], "lon": c["lon"], "demo": c["demo_seed"] is not None, "now": now_of(c), "target": target_of(c["id"]), **why, "as_of": at,
-            "witnesses": {**witness.scorecard(c["id"]), "available": len(witness.available(c["id"], demo=c["demo_seed"] is not None))}, "reports": pub, "paths": {}, "chain_ok": store.chain_ok(rs)}
+            "witnesses": witnesses(c), "reports": pub, "paths": {}, "chain_ok": store.chain_ok(rs)}
     try:
         case, geo, wind, cand, now, rs = solve(c, rs)
     except services.Upstream as e:
@@ -361,7 +366,7 @@ def pulse(cid: str):
     c = need(cid); replace_silent(c)
     with store.db.connect() as x:
         n = x.execute(sa.select(sa.func.count()).select_from(store.reports).where(store.reports.c.case_id == cid)).scalar()
-    return {"reports": n, "witnesses": {**witness.scorecard(cid), "available": len(witness.available(cid, demo=c["demo_seed"] is not None))}}
+    return {"reports": n, "witnesses": witnesses(c)}
 
 
 # ---- Personal forecast and replay ----
@@ -601,8 +606,10 @@ def evidence(cid: str):
     sus = "".join(f"<li>{e(s['name'])} ({e(s['kind'].replace('_', ' '))}): {s['share']:.0%} of the probability falls within 1 km</li>" for s in a["suspects"]) or "<li>No mapped facility stands out.</li>"
     preds = "".join(f"<li>Sealed {when(p['made'])} for {when(p['target'])} (seal {p['seal']}): {p['matched']} of {p['checked']} later reports matched.</li>" for p in a["predictions"])
     card = f"<li>{w['asked']} volunteers were asked without being shown the map: {w['answered']} answered, {w['no_reply']} did not reply, {w['not_sure']} were not sure or had left.</li>" if w["asked"] else ""
-    if w["answered"]:
-        card += f"<li>Average forecast error: {w['ours']} for WhiffTrace, {w['simple']} for simply guessing the share of yeses so far. Lower is better. {'Too few answers to compare.' if w['answered'] < 10 else ''}</li>"
+    if w["asked"] and w["answered"] < 10:
+        card += f"<li>Forecast score appears after 10 answers ({w['answered']} so far).</li>"
+    elif w["answered"]:
+        card += f"<li>Average forecast error: {w['ours']} for WhiffTrace, {w['simple']} for simply guessing the share of yeses so far. Lower is better.</li>"
     where = f"Centre of the most likely area: {a['best'][0]:.4f}, {a['best'][1]:.4f}. The area holding 80% of the model's belief covers {a['area_km2']} km²." if a["best"] else "No location is given, because the evidence is not strong enough. The answers below still show when and where the smell was noticed."
     out = [f"{a['older']} older than six hours"] * bool(a["older"]) + [f"{a['other_smell']} about a different smell"] * bool(a["other_smell"])
     span = f"Answers used were given between {when(min(r['t'] for r in a['reports'] if r['used']))} and {when(max(r['t'] for r in a['reports'] if r['used']))}." if a["used"] else ""
