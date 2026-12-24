@@ -1,4 +1,5 @@
-// Flat concentric bands with diagonal hatching. Each new answer slides the band edges to their new place.
+// The likely area. Survey Print draws hatched concentric bands; Light and Dark draw two plain ones:
+// the zone holding 80% of the belief, and the core holding 50%. Each new answer slides the edges to their new place.
 import {svg} from './sheet.js';
 const R = 40, N = 2 * R + 1, LEVELS = [0, .3, .55, .8], idx = (i, j) => j * N + i;
 
@@ -28,6 +29,7 @@ function rings(f) {
   return out.map(r => { for (let q = 0; q < 2; q++) r = r.flatMap((p, i) => { const n = r[(i + 1) % r.length]; return [[.75 * p[0] + .25 * n[0], .75 * p[1] + .25 * n[1]], [.25 * p[0] + .75 * n[0], .25 * p[1] + .75 * n[1]]]; }); return r; });
 }
 
+const print = () => document.documentElement.dataset.theme === 'print';
 export const still = () => document.documentElement.dataset.still === '1';
 let made = 0;
 export class Contours {
@@ -35,7 +37,8 @@ export class Contours {
     this.id = 'c' + made++; const defs = svg('defs'); parent.append(defs); this.hatch = []; this.g = svg('g', {class: 'bands'}); parent.append(this.g);
     [[9, 45], [7, 45], [5.5, 45], [4, 45]].forEach(([gap, turn], n) => { const p = svg('pattern', {id: `${this.id}h${n}`, width: gap, height: gap, patternUnits: 'userSpaceOnUse'}); p.append(svg('rect', {width: gap, height: gap, class: `tint t${n}`}), svg('line', {x1: .5, x2: .5, y2: gap, class: `hatch s${n}`})); defs.append(p); this.hatch.push([p, turn]); });
     this.ghost = svg('path', {class: 'ghost', 'vector-effect': 'non-scaling-stroke'}); this.fill = LEVELS.map((_, n) => svg('path', {class: 'band', fill: `url(#${this.id}h${n})`, 'fill-rule': 'evenodd'})); this.line = LEVELS.map((_, n) => svg('path', {class: `edge e${n}`, 'vector-effect': 'non-scaling-stroke'}));
-    this.g.append(...this.fill, ...this.line); parent.append(this.ghost); this.now = null; this.ref = '';
+    this.zone = svg('path', {class: 'zone', 'fill-rule': 'evenodd'}); this.core = svg('path', {class: 'core', 'fill-rule': 'evenodd'});
+    this.g.append(this.zone, this.core, ...this.fill, ...this.line); parent.append(this.ghost); this.now = null; this.ref = '';
   }
   scale(k) { for (const [p, turn] of this.hatch) p.setAttribute('patternTransform', `scale(${1 / k}) rotate(${turn})`); }
   // The cells come as [lat, lon, strength] on a square grid measured in km from the case centre.
@@ -44,17 +47,27 @@ export class Contours {
     const px = ph(xs[0]), py = ph(ys[0]), rel = new Float32Array(N * N), all = new Uint8Array(N * N);
     cells.forEach((c, n) => { const i = Math.round(xs[n] - px) + R, j = R - Math.round(ys[n] - py); if (i > 0 && j > 0 && i < N - 1 && j < N - 1) { rel[idx(i, j)] = c[2]; all[idx(i, j)] = 1; } });
     const soft = cells.length > 40 ? blur(rel) : rel, top = Math.max(...soft) || 1;
+    if (!print()) {
+      // The cells hold 80% of the belief, so the strongest ones that add up to 5/8 of that hold 50%.
+      const order = cells.map((c, n) => n).sort((a, b) => cells[b][2] - cells[a][2]), sum = cells.reduce((s, c) => s + c[2], 0), core = new Uint8Array(N * N); let had = 0;
+      for (const n of order) { if (had >= sum * .625) break; had += cells[n][2]; const i = Math.round(xs[n] - px) + R, j = R - Math.round(ys[n] - py); if (i > 0 && j > 0 && i < N - 1 && j < N - 1) core[idx(i, j)] = 1; }
+      return {px, py, f: [[all, cells.length], [core, cells.length * .4]].map(([m, n]) => { let s = distance(m); for (let k = n > 60 ? 3 : n > 14 ? 1 : 0; k--;) s = blur(s); return s; })};
+    }
     return {px, py, f: LEVELS.map((l, n) => { const inside = n ? Uint8Array.from(soft, (v, k) => all[k] && v / top >= l ? 1 : 0) : all, s = distance(inside); return cells.length > 14 ? blur(s) : s; })};
   }
-  set(cells, origin, plot, {step = .5, ghost = null, jump = false, ms = 950} = {}) {
-    cancelAnimationFrame(this.raf); const ref = origin.lat + ',' + origin.lon + ',' + step, kx = 111.32 * Math.cos(origin.lat * Math.PI / 180);
+  // Draws the same area again after a change of theme.
+  again() { if (this.last) { const [c, o, p, x] = this.last; this.now = null; this.set(c, o, p, {...x, jump: true}); } }
+  set(cells, origin, plot, opts = {}) {
+    const {step = .5, ghost = null, jump = false, ms = 950} = opts; this.last = [cells, origin, plot, opts]; this.g.parentNode.classList.toggle('flat', !print());
+    cancelAnimationFrame(this.raf); const ref = origin.lat + ',' + origin.lon + ',' + step + print(), kx = 111.32 * Math.cos(origin.lat * Math.PI / 180);
     const at = (F, [i, j]) => { const p = plot(origin.lat + (R - j + F.py) * step / 110.57, origin.lon + (i - R + F.px) * step / kx); return p[0].toFixed(1) + ' ' + p[1].toFixed(1); };
     const d = (F, f) => rings(f).map(r => 'M' + r.map(p => at(F, p)).join('L') + 'Z').join('');
     this.ghost.setAttribute('d', ghost?.length ? (G => d(G, G.f[0]))(this.fields(ghost, origin, step)) : '');
-    if (!cells.length) { this.now = null; this.g.style.opacity = 0; [...this.fill, ...this.line].forEach(p => p.setAttribute('d', '')); return; }
+    if (!cells.length) { this.now = null; this.g.style.opacity = 0; [this.zone, this.core, ...this.fill, ...this.line].forEach(p => p.setAttribute('d', '')); return; }
     const to = this.fields(cells, origin, step), fresh = !this.now || this.ref !== ref, from = fresh ? to.f.map((f, n) => f.map(v => v - 5 + n)) : this.now; this.ref = ref;
     const paint = k => { const e = 1 - (1 - k) ** 3, f = to.f.map((b, n) => k >= 1 ? b : b.map((v, i) => from[n][i] + (v - from[n][i]) * e)), D = f.map(x => d(to, x)); this.now = f;
-      this.fill.forEach((p, n) => p.setAttribute('d', D[n] + (D[n + 1] || ''))); this.line.forEach((p, n) => p.setAttribute('d', D[n])); this.g.style.opacity = fresh ? e : 1; };
+      const flat = D.length === 2; this.zone.setAttribute('d', flat ? D[0] + D[1] : ''); this.core.setAttribute('d', flat ? D[1] : ''); if (flat) D.length = 1;
+      this.fill.forEach((p, n) => p.setAttribute('d', flat ? '' : D[n] + (D[n + 1] || ''))); this.line.forEach((p, n) => p.setAttribute('d', D[n] || '')); this.g.style.opacity = fresh ? e : 1; };
     if (jump || still()) return paint(1);
     const t0 = performance.now(), run = t => { const k = Math.min(1, (t - t0) / ms); paint(Math.max(0, k)); if (k < 1) this.raf = requestAnimationFrame(run); }; paint(0); this.raf = requestAnimationFrame(run);
   }

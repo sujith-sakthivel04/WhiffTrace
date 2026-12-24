@@ -88,9 +88,9 @@ export function createSheet(stage, {onClick, metric, label}) {
   // ---- Trails: each "yes" followed back up the wind. k is how far back, in steps of ten minutes. ----
   let runs = [];
   function setTrails(from, paths) {
-    trails.replaceChildren(); runs = []; const first = Object.keys(paths)[0]; if (first === undefined) return;
+    trails.replaceChildren(); runs = []; hot = null; const first = Object.keys(paths)[0]; if (first === undefined) return;
     for (const r of from) { const p = paths[String(r.t)] || paths[first], [x, y] = plot(r.lat, r.lon), u = kmPx(r.lat), pts = p.map(q => [x - q[0] * u, y - q[1] * -u, q[2] * u]);
-      const line = svg('path', {'vector-effect': 'non-scaling-stroke'}), puff = svg('circle', {'vector-effect': 'non-scaling-stroke', fill: 'url(#puff)'}); trails.append(puff, line); runs.push({pts, line, puff}); }
+      const line = svg('path', {'vector-effect': 'non-scaling-stroke'}), puff = svg('circle', {'vector-effect': 'non-scaling-stroke', fill: 'url(#puff)'}); const g = svg('g'); g.append(puff, line); trails.append(g); runs.push({pts, line, puff, g}); }
   }
   function back(k, done) {
     trails.classList.toggle('done', !!done);
@@ -98,6 +98,14 @@ export function createSheet(stage, {onClick, metric, label}) {
     for (const {pts, line, puff} of runs) { const e = Math.min(k, pts.length - 1), i = Math.floor(e), f = e - i, a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)], m = a.map((v, j) => v + (b[j] - v) * f);
       line.setAttribute('d', 'M' + pts.slice(0, i + 1).concat([m]).map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')); puff.setAttribute('cx', m[0]); puff.setAttribute('cy', m[1]); puff.setAttribute('r', m[2]); }
   }
+  // A faint trail comes forward when it is pointed at or tapped. The nearest one wins where they overlap.
+  let hot = null;
+  function aim(e) {
+    if (!runs.length || trails.style.display === 'none') return; const r = stage.getBoundingClientRect(), o = project(origin.lat, origin.lon), k = 2 ** (cam.z - BASE), x = (e.clientX - r.left - o.x) / k, y = (e.clientY - r.top - o.y) / k; let best = null, far = Infinity;
+    for (const run of runs) { const d = Math.hypot(x - run.puff.getAttribute('cx'), y - run.puff.getAttribute('cy')), near = Math.min(...run.pts.map(q => Math.hypot(x - q[0], y - q[1]))) * k; if ((d < +run.puff.getAttribute('r') || near < 14) && Math.min(d, near / k) < far) { far = Math.min(d, near / k); best = run; } }
+    if (best === hot) return; hot?.g.classList.remove('hot'); hot = best; hot?.g.classList.add('hot');
+  }
+  stage.addEventListener('pointermove', aim, {passive: true}); stage.addEventListener('pointerdown', aim, {passive: true});
   function ring(l, lat, lon, km, cls) { const [x, y] = plot(lat, lon); l.under.append(svg('circle', {cx: x, cy: y, r: km * kmPx(lat), class: cls, 'vector-effect': 'non-scaling-stroke'})); }
   function link(l, a, b, cls) { const p = plot(...a), q = plot(...b); l.under.append(svg('line', {x1: p[0], y1: p[1], x2: q[0], y2: q[1], class: cls, 'vector-effect': 'non-scaling-stroke'})); }
   const clearMarks = () => { for (const l of [main, yes, no]) l.under.replaceChildren(); };
@@ -108,7 +116,7 @@ export function createSheet(stage, {onClick, metric, label}) {
     origin(lat, lon) { if (lat === origin.lat && lon === origin.lon) return; origin = {lat, lon}; sync(); },
     draw(l, cells, o = {}) { l.area.set(cells, origin, plot, o); },
     clearPins() { unpin([...pins]); }, setInset(f) { inset = f; },
-    wind(w) { wind = w; engine?.wind(w); }, rate(r) { engine?.rate(r); }, hold(v) { engine?.hold(v); }, options(o) { engine?.options(o); },
+    wind(w) { wind = w; engine?.wind(w); }, rate(r) { engine?.rate(r); }, hold(v) { engine?.hold(v); }, options(o) { engine?.options(o); }, retheme() { for (const l of [main, yes, no]) l.area.again(); },
     attach(e) { engine = e; engine.wind(wind); }, moved(c) { Object.assign(cam, c); sync(); }
   };
 }

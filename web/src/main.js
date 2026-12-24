@@ -220,8 +220,8 @@ $('#home').onclick = welcome;
 const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'real') real(); else if (id === 'game') play(); sheet.sync(); };
 const panelAgain = () => { const {c, n} = live; live = null; cur = c; liveFuture(c, n); };
 function legend() { $('#slang').replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $$('.seg[data-pref] button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const p = mem.get('place'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
-const knobs = () => ({quality: prefs.quality, still: prefs.still, wind: prefs.wind});
-async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); legend(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) redraw(); if (k === 'large') sheet.sync(); }
+const knobs = () => ({quality: prefs.quality, still: prefs.still, wind: prefs.wind, theme: prefs.look});
+async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); legend(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) redraw(); if (k === 'large') sheet.sync(); if (k === 'look') sheet.retheme(); }
 $$('.seg[data-pref] button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; prefs[k] = b.value; tick(); changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
 $('#slang').onchange = e => { prefs.lang = e.target.value; changed('lang'); };
 $('#sforget').onclick = () => { mem.set('place', null); myPlace = null; if (home1) sheet.unpin([home1]); home1 = null; legend(); };

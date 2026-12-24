@@ -6,8 +6,9 @@ export const KINDS = {'rotten egg': 'rotten eggs', burning: 'burning', chemical:
 let words = {k: KINDS};
 // Names on the device keep their old prefix, so people who already joined or started a case stay joined.
 export const mem = {get(k, d) { try { return JSON.parse(localStorage.getItem('nw.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nw.' + k, JSON.stringify(v)); } catch {} }};
-export const prefs = {lang: (navigator.language || 'en').slice(0, 2).toLowerCase(), large: false, wind: true, ink: 'stamp', units: 'km', quality: 'auto', sound: false, vibrate: true, still: matchMedia('(prefers-reduced-motion:reduce)').matches, ...mem.get('prefs', {})};
+export const prefs = {lang: (navigator.language || 'en').slice(0, 2).toLowerCase(), look: 'light', large: false, wind: true, ink: 'stamp', units: 'km', quality: 'auto', sound: false, vibrate: true, still: matchMedia('(prefers-reduced-motion:reduce)').matches, ...mem.get('prefs', {})};
 if (!LANGS[prefs.lang]) prefs.lang = 'en';
+if (!['light', 'dark', 'print'].includes(prefs.look)) prefs.look = 'light';
 delete prefs.theme;
 export async function loadWords() { try { words = await files[`./locales/${prefs.lang}.json`](); } catch (e) { if (prefs.lang === 'en') throw e; prefs.lang = 'en'; return loadWords(); } }
 export const t = (k, v = {}) => (words[k] ?? k).replace(/\{(\w)\}/g, (_, x) => v[x] ?? '');
@@ -22,11 +23,12 @@ export const areaUnit = () => miles() ? 'mi²' : 'km²';
 export const area = km2 => { const a = areaOf(km2); return num(a, a < 10 ? 1 : 0) + ' ' + areaUnit(); };
 export const speed = ms => miles() ? num(ms * 2.23694, 1) + ' mph' : num(ms, 1) + ' m/s';
 export function applyPrefs() {
-  const r = document.documentElement; r.lang = prefs.lang; r.dir = prefs.lang === 'ar' ? 'rtl' : 'ltr'; r.dataset.ink = prefs.ink; r.dataset.text = prefs.large ? 'large' : 'normal'; r.dataset.still = prefs.still ? '1' : '0';
+  const r = document.documentElement; r.lang = prefs.lang; r.dir = prefs.lang === 'ar' ? 'rtl' : 'ltr'; r.dataset.theme = prefs.look; r.dataset.ink = prefs.ink; r.dataset.text = prefs.large ? 'large' : 'normal'; r.dataset.still = prefs.still ? '1' : '0';
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t)); document.querySelectorAll('[data-l]').forEach(e => e.setAttribute('aria-label', t(e.dataset.l))); mem.set('prefs', prefs);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', {light: '#FFFFFF', dark: '#0B0D10', print: '#F4EFE4'}[prefs.look]);
 }
 // The paper grain is made once, on one small tile, and then repeated as a picture.
-export function grain() { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), d = g.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random(); d.data[i] = 23; d.data[i + 1] = 25; d.data[i + 2] = 26; d.data[i + 3] = v > .985 ? 26 : v * 9; } g.putImageData(d, 0, 0); c.toBlob(b => document.documentElement.style.setProperty('--grain', `url(${URL.createObjectURL(b)})`)); }
+export function grain() { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), d = g.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random(); d.data[i] = 23; d.data[i + 1] = 25; d.data[i + 2] = 26; d.data[i + 3] = v > .985 ? 26 : v * 9; } g.putImageData(d, 0, 0); c.toBlob(b => document.documentElement.style.setProperty('--tile', `url(${URL.createObjectURL(b)})`)); }
 
 const ROOT = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 export const apiUrl = p => ROOT + p;

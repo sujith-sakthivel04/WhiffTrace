@@ -354,6 +354,10 @@ def test_the_built_pages_match_the_budget():
     assert len(list((main.STATIC / "assets").glob("??-*.js"))) == 6
     css = "".join(f.read_text("utf-8") for f in (main.STATIC / "assets").glob("*.css") if "engine" not in f.name)
     assert "backdrop-filter" not in css and "#F4EFE4".lower() in css.lower()
+    # All three looks are in the page, and Light is what a new visitor gets.
+    page = (main.STATIC / "index.html").read_text("utf-8")
+    assert 'data-theme="light"' in page and all(f'value="{x}"' in page for x in ("light", "dark", "print"))
+    assert all(f"[data-theme={x}]" in css.replace('"', "") for x in ("light", "dark", "print"))
 
 
 def test_map_archive_is_sent_in_parts():

@@ -20,7 +20,7 @@ async function signUp(p) { if (joining) return; joining = true; $('#go').disable
 // A plain map for when the phone gives no location. It shows nothing about the case, and loads only if it is needed.
 async function pickPlace() { $('#vmap').hidden = false; $('#vmap').scrollIntoView({block: 'nearest'}); if (map) return;
   const {createSheet} = await import('./sheet.js'), onClick = at => { if (map.cam.z < 11) { map.look(at.lat, at.lon, Math.min(13, map.cam.z + 5)); tell('#go', t('zoomin')); return; } signUp({lat: at.lat, lon: ((at.lon + 540) % 360) - 180}); };
-  map = createSheet($('#stage'), {onClick, metric: () => [1, 'km']}); map.look(20, 0, 1); try { const {createEngine} = await import('./engine.js'); map.attach(await createEngine($('#map'), map, {onClick, opts: {quality: prefs.quality, still: prefs.still, wind: false}})); } catch (e) { console.warn(e); } }
+  map = createSheet($('#stage'), {onClick, metric: () => [1, 'km']}); map.look(20, 0, 1); try { const {createEngine} = await import('./engine.js'); map.attach(await createEngine($('#map'), map, {onClick, opts: {quality: prefs.quality, still: prefs.still, wind: false, theme: prefs.look}})); } catch (e) { console.warn(e); } }
 $('#go').onclick = async () => { $('#go').disabled = true; say(); tell('#go', ''); let p = {}; try { if (!info.demo) p = await where(m => tell('#go', m)); } catch (e) { $('#go').disabled = false; tell('#go', e.location ? e.message + ' ' + t('tapmap') : e.message); if (e.location) pickPlace(); return; } signUp(p); };
 $('#leave').onclick = async () => { try { await api('/api/me/leave', {}, head()); seat = null; mem.set(KEY, null); see('gone'); } catch (e) { tell('#leave', e.message); } };
 document.addEventListener('visibilitychange', () => document.hidden || poll());

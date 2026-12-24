@@ -1,6 +1,13 @@
-// A flat two-colour survey print: ink on paper, water as horizontal hairlines, parks as dots.
+// One map drawing, three sets of colours. Survey Print is ink on paper: water as horizontal hairlines, parks as dots.
+// Light and Dark use quiet flat fills. All three have the same layers, so changing theme only changes their properties.
 const INK = '#17191A', CONTOUR = '#6F7D75', PAPER = '#F4EFE4';
-const FONT = ['IBM Plex Mono'], SERIF = ['Instrument Serif'];
+const inks = {street: INK, tertiary: INK, secondary: INK, primary: INK, case: INK, rail: CONTOUR, shore: CONTOUR, border: INK, label: INK, soft: CONTOUR, paper: PAPER};
+const THEMES = {
+  print: {...inks, small: ['IBM Plex Mono'], big: ['Instrument Serif'], wind: [23, 25, 26, .58]},
+  light: {flat: true, street: '#E6E8EC', tertiary: '#DCDFE4', secondary: '#CFD3DA', primary: '#BEC3CC', case: '#A3AAB5', rail: '#CFD3DA', shore: '#C5D0DB', border: '#8A919C', label: '#111317', soft: '#5B626E', paper: '#FFFFFF', water: '#E8EEF3', green: '#F2F5F1', small: ['Plus Jakarta Sans'], big: ['Plus Jakarta Sans'], wind: [17, 19, 23, .4]},
+  dark: {flat: true, street: '#1C2128', tertiary: '#242A33', secondary: '#2E3540', primary: '#3D4653', case: '#566170', rail: '#2E3540', shore: '#2A3847', border: '#6B7480', label: '#D5D9DF', soft: '#949CA8', paper: '#0B0D10', water: '#141B23', green: '#0F1513', small: ['Plus Jakarta Sans'], big: ['Plus Jakarta Sans'], wind: [243, 245, 247, .4]}
+};
+export const windInk = theme => THEMES[theme].wind;
 const width = (...s) => ['interpolate', ['exponential', 1.5], ['zoom'], ...s];
 
 // Small repeating patterns, drawn once.
@@ -8,56 +15,65 @@ export const PATTERNS = {
   water: g => { g.strokeStyle = CONTOUR; g.lineWidth = 1; g.globalAlpha = .62; for (let y = 2.5; y < 32; y += 4) { g.beginPath(); g.moveTo(0, y); g.lineTo(32, y); g.stroke(); } },
   green: g => { g.fillStyle = CONTOUR; g.globalAlpha = .5; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.fillRect(x * 8 + (y % 2) * 4 + 1, y * 8 + 3, 1.4, 1.4); }
 };
-const pattern = (id, source, layer, name, extra = {}) => ({id, type: 'fill', source, 'source-layer': layer, paint: {'fill-pattern': name}, ...extra});
-const line = (id, source, layer, filter, w, color = INK, o = 1, extra = {}) => ({id, type: 'line', source, 'source-layer': layer, ...(filter ? {filter} : {}), layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': color, 'line-width': w, 'line-opacity': o, ...extra}});
-const label = (id, source, layer, filter, size, extra = {}, paint = {}) => ({id, type: 'symbol', source, 'source-layer': layer, ...(filter ? {filter} : {}), layout: {'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': size, 'text-max-width': 8, ...extra}, paint: {'text-color': INK, 'text-halo-color': PAPER, 'text-halo-width': 1.6, ...paint}});
+const area = (T, id, source, layer, name, extra = {}) => ({id, type: 'fill', source, 'source-layer': layer, paint: T.flat ? {'fill-color': T[name], 'fill-antialias': false} : {'fill-pattern': name}, ...extra});
+// The opacity is the print's way to make a lighter line. The flat themes have a colour for each line instead.
+const line = (T, id, source, layer, filter, w, tone, o = 1, extra = {}) => ({id, type: 'line', source, 'source-layer': layer, ...(filter ? {filter} : {}), layout: {'line-cap': 'round', 'line-join': 'round'}, paint: {'line-color': T[tone], 'line-width': w, 'line-opacity': T.flat ? 1 : o, ...extra}});
+const label = (T, id, source, layer, filter, size, extra = {}, tone = 'label') => ({id, type: 'symbol', source, 'source-layer': layer, ...(filter ? {filter} : {}), layout: {'text-field': ['get', 'name'], 'text-font': T.small, 'text-size': size, 'text-max-width': 8, ...extra}, paint: {'text-color': T[tone], 'text-halo-color': T.paper, 'text-halo-width': 1.6}});
+
+// Changes the colours, fills and lettering of a map that is already on screen. Tiles, camera and layers stay as they are.
+export function repaint(map, style) {
+  for (const l of style.layers) { if (!map.getLayer(l.id)) continue;
+    if (l.type === 'fill') { map.setPaintProperty(l.id, 'fill-pattern', l.paint['fill-pattern']); map.setPaintProperty(l.id, 'fill-antialias', l.paint['fill-antialias']); if (l.paint['fill-color']) map.setPaintProperty(l.id, 'fill-color', l.paint['fill-color']); continue; }
+    for (const k in l.paint) if (/color|opacity/.test(k)) map.setPaintProperty(l.id, k, l.paint[k]);
+    if (l.type === 'symbol') map.setLayoutProperty(l.id, 'text-font', l.layout['text-font']); }
+}
 
 // The packed archive for the Pittsburgh area. It ships with the site, so the built-in cases need no map server.
-export function local(url) {
-  const s = 'local', k = n => ['==', ['get', 'k'], n];
+export function local(url, theme) {
+  const T = THEMES[theme], s = 'local', k = n => ['==', ['get', 'k'], n];
   return {version: 8, sources: {[s]: {type: 'vector', url: 'pmtiles://' + url, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, Overture Maps'}}, layers: [
-    pattern('green', s, 'green', 'green'), pattern('water', s, 'water', 'water'), line('shore', s, 'water', null, .8, CONTOUR), line('stream', s, 'stream', ['!=', ['get', 'river'], 1], .5, CONTOUR, .6),
-    line('street', s, 'road', k(5), width(12, .25, 15, 1.1), INK, .4), line('tertiary', s, 'road', k(4), width(11, .35, 15, 1.8), INK, .5), line('secondary', s, 'road', k(3), width(9, .35, 12, .8, 15, 2.6), INK, .62), line('primary', s, 'road', k(2), width(8, .5, 12, 1.2, 15, 3.4), INK, .78),
-    line('rail', s, 'rail', null, width(9, .5, 14, 1.1), CONTOUR, .9, {'line-dasharray': [4, 2]}),
-    line('highway-case', s, 'road', k(1), width(8, 1.8, 12, 3.6, 15, 7), INK), line('highway', s, 'road', k(1), width(8, .7, 12, 1.9, 15, 5), PAPER),
-    label('river-name', s, 'stream', ['==', ['get', 'river'], 1], 12, {'symbol-placement': 'line', 'text-font': SERIF, 'text-letter-spacing': .15}, {'text-color': CONTOUR}),
-    label('road-name', s, 'road', ['<=', ['get', 'k'], 3], 10, {'symbol-placement': 'line', 'symbol-spacing': 420}),
-    label('place-small', s, 'place', ['>=', ['get', 'r'], 5], 10, {}, {'text-color': CONTOUR}), label('place-mid', s, 'place', ['==', ['get', 'r'], 3], 11),
-    label('place-town', s, 'place', ['==', ['get', 'r'], 2], width(9, 14, 13, 20), {'text-font': SERIF}), label('place-city', s, 'place', ['==', ['get', 'r'], 1], width(7, 20, 12, 32), {'text-font': SERIF})
+    area(T, 'green', s, 'green', 'green'), area(T, 'water', s, 'water', 'water'), line(T, 'shore', s, 'water', null, .8, 'shore'), line(T, 'stream', s, 'stream', ['!=', ['get', 'river'], 1], .5, 'shore', .6),
+    line(T, 'street', s, 'road', k(5), width(12, .25, 15, 1.1), 'street', .4), line(T, 'tertiary', s, 'road', k(4), width(11, .35, 15, 1.8), 'tertiary', .5), line(T, 'secondary', s, 'road', k(3), width(9, .35, 12, .8, 15, 2.6), 'secondary', .62), line(T, 'primary', s, 'road', k(2), width(8, .5, 12, 1.2, 15, 3.4), 'primary', .78),
+    line(T, 'rail', s, 'rail', null, width(9, .5, 14, 1.1), 'rail', .9, {'line-dasharray': [4, 2]}),
+    line(T, 'highway-case', s, 'road', k(1), width(8, 1.8, 12, 3.6, 15, 7), 'case'), line(T, 'highway', s, 'road', k(1), width(8, .7, 12, 1.9, 15, 5), 'paper'),
+    label(T, 'river-name', s, 'stream', ['==', ['get', 'river'], 1], 12, {'symbol-placement': 'line', 'text-font': T.big, 'text-letter-spacing': .15}, 'soft'),
+    label(T, 'road-name', s, 'road', ['<=', ['get', 'k'], 3], 10, {'symbol-placement': 'line', 'symbol-spacing': 420}),
+    label(T, 'place-small', s, 'place', ['>=', ['get', 'r'], 5], 10, {}, 'soft'), label(T, 'place-mid', s, 'place', ['==', ['get', 'r'], 3], 11),
+    label(T, 'place-town', s, 'place', ['==', ['get', 'r'], 2], width(9, 14, 13, 20), {'text-font': T.big}), label(T, 'place-city', s, 'place', ['==', ['get', 'r'], 1], width(7, 20, 12, 32), {'text-font': T.big})
   ]};
 }
 
-// Everywhere else: take any ordinary vector style and print it in the same two inks.
-export function printed(style) {
-  const main = style.layers.find(l => l['source-layer'] === 'transportation'); if (main && style.sources[main.source]?.type === 'vector') return world(main.source, style.sources[main.source]);
+// Everywhere else: take any ordinary vector style and draw it in the colours of the theme.
+export function printed(style, theme) {
+  const T = THEMES[theme], main = style.layers.find(l => l['source-layer'] === 'transportation'); if (main && style.sources[main.source]?.type === 'vector') return world(main.source, style.sources[main.source], T);
   const known = {water: ['water'], landcover: ['green'], landuse: ['green'], park: ['green']}, layers = [];
   for (const l of style.layers) {
     const src = l['source-layer'] || ''; if (l.type === 'fill') {
       const p = known[src]; if (!p || src.startsWith('land') && !/wood|grass|park|forest|green/.test(l.id)) continue;
-      layers.push({...l, paint: {'fill-pattern': p[0]}});
+      layers.push({...l, paint: area(T, l.id, '', '', p[0]).paint});
     } else if (l.type === 'line') {
       const soft = /water|bound|admin|rail|path|minor|ferry|tunnel/.test(l.id), casing = /casing/.test(l.id), w = l.paint?.['line-width'];
-      if (/building|aeroway/.test(src)) continue; layers.push({...l, paint: {'line-color': soft ? CONTOUR : casing || !/motorway|trunk|highway|major/.test(l.id) ? INK : PAPER, 'line-opacity': soft ? .6 : .85, ...(w !== undefined ? {'line-width': w} : {}), ...(l.paint?.['line-gap-width'] !== undefined ? {'line-gap-width': l.paint['line-gap-width']} : {}), ...(l.paint?.['line-dasharray'] ? {'line-dasharray': l.paint['line-dasharray']} : {})}});
+      if (/building|aeroway/.test(src)) continue; layers.push({...l, paint: {'line-color': soft ? T.shore : casing || !/motorway|trunk|highway|major/.test(l.id) ? T.primary : T.paper, 'line-opacity': T.flat ? 1 : soft ? .6 : .85, ...(w !== undefined ? {'line-width': w} : {}), ...(l.paint?.['line-gap-width'] !== undefined ? {'line-gap-width': l.paint['line-gap-width']} : {}), ...(l.paint?.['line-dasharray'] ? {'line-dasharray': l.paint['line-dasharray']} : {})}});
     } else if (l.type === 'symbol' && l.layout?.['text-field']) {
-      const {'icon-image': _, ...layout} = l.layout; layers.push({...l, layout, paint: {'text-color': /water|other|minor/.test(l.id) ? CONTOUR : INK, 'text-halo-color': PAPER, 'text-halo-width': 1.6}});
+      const {'icon-image': _, ...layout} = {...l.layout, 'text-font': T.small}; layers.push({...l, layout, paint: {'text-color': /water|other|minor/.test(l.id) ? T.soft : T.label, 'text-halo-color': T.paper, 'text-halo-width': 1.6}});
     }
   }
   const {sprite, ...rest} = style; return {...rest, layers};
 }
 
 // Styles that use the common OpenMapTiles layout get the same drawing as the local sheet, with our own fonts.
-function world(s, source) {
+function world(s, source, T) {
   const c = (...n) => ['match', ['get', 'class'], n, true, false], name = {'text-field': ['coalesce', ['get', 'name:latin'], ['get', 'name']]};
   return {version: 8, sources: {[s]: source}, layers: [
-    pattern('green', s, 'park', 'green'), pattern('wood', s, 'landcover', 'green', {filter: c('wood', 'grass')}), pattern('water', s, 'water', 'water'), line('shore', s, 'water', null, .8, CONTOUR),
-    line('stream', s, 'waterway', null, width(9, .5, 14, 1.2), CONTOUR, .7),
-    line('street', s, 'transportation', c('minor'), width(12, .25, 15, 1.1), INK, .4), line('tertiary', s, 'transportation', c('tertiary'), width(11, .35, 15, 1.8), INK, .5), line('secondary', s, 'transportation', c('secondary'), width(9, .35, 12, .8, 15, 2.6), INK, .62), line('primary', s, 'transportation', c('primary'), width(8, .5, 12, 1.2, 15, 3.4), INK, .78),
-    line('rail', s, 'transportation', c('rail', 'transit'), width(9, .5, 14, 1.1), CONTOUR, .9, {'line-dasharray': [4, 2]}),
-    line('highway-case', s, 'transportation', c('motorway', 'trunk'), width(6, 1, 8, 1.8, 12, 3.6, 15, 7), INK), line('highway', s, 'transportation', c('motorway', 'trunk'), width(6, .3, 8, .7, 12, 1.9, 15, 5), PAPER),
-    line('border', s, 'boundary', ['==', ['get', 'admin_level'], 2], 1, INK, .6, {'line-dasharray': [5, 3]}),
-    label('water-name', s, 'water_name', null, 13, {...name, 'text-font': SERIF}, {'text-color': CONTOUR}), label('river-name', s, 'waterway', null, 12, {...name, 'symbol-placement': 'line', 'text-font': SERIF, 'text-letter-spacing': .15}, {'text-color': CONTOUR}),
-    label('road-name', s, 'transportation_name', c('motorway', 'trunk', 'primary', 'secondary'), 10, {...name, 'symbol-placement': 'line', 'symbol-spacing': 420}),
-    label('place-small', s, 'place', c('suburb', 'neighbourhood', 'quarter', 'hamlet'), 10, name, {'text-color': CONTOUR}), label('place-mid', s, 'place', c('village'), 11, name),
-    label('place-town', s, 'place', c('town'), width(9, 14, 13, 20), {...name, 'text-font': SERIF}), label('place-city', s, 'place', c('city'), width(7, 18, 12, 32), {...name, 'text-font': SERIF}), label('country', s, 'place', c('country'), width(1, 11, 6, 24), {...name, 'text-font': SERIF})
+    area(T, 'green', s, 'park', 'green'), area(T, 'wood', s, 'landcover', 'green', {filter: c('wood', 'grass')}), area(T, 'water', s, 'water', 'water'), line(T, 'shore', s, 'water', null, .8, 'shore'),
+    line(T, 'stream', s, 'waterway', null, width(9, .5, 14, 1.2), 'shore', .7),
+    line(T, 'street', s, 'transportation', c('minor'), width(12, .25, 15, 1.1), 'street', .4), line(T, 'tertiary', s, 'transportation', c('tertiary'), width(11, .35, 15, 1.8), 'tertiary', .5), line(T, 'secondary', s, 'transportation', c('secondary'), width(9, .35, 12, .8, 15, 2.6), 'secondary', .62), line(T, 'primary', s, 'transportation', c('primary'), width(8, .5, 12, 1.2, 15, 3.4), 'primary', .78),
+    line(T, 'rail', s, 'transportation', c('rail', 'transit'), width(9, .5, 14, 1.1), 'rail', .9, {'line-dasharray': [4, 2]}),
+    line(T, 'highway-case', s, 'transportation', c('motorway', 'trunk'), width(6, 1, 8, 1.8, 12, 3.6, 15, 7), 'case'), line(T, 'highway', s, 'transportation', c('motorway', 'trunk'), width(6, .3, 8, .7, 12, 1.9, 15, 5), 'paper'),
+    line(T, 'border', s, 'boundary', ['==', ['get', 'admin_level'], 2], 1, 'border', .6, {'line-dasharray': [5, 3]}),
+    label(T, 'water-name', s, 'water_name', null, 13, {...name, 'text-font': T.big}, 'soft'), label(T, 'river-name', s, 'waterway', null, 12, {...name, 'symbol-placement': 'line', 'text-font': T.big, 'text-letter-spacing': .15}, 'soft'),
+    label(T, 'road-name', s, 'transportation_name', c('motorway', 'trunk', 'primary', 'secondary'), 10, {...name, 'symbol-placement': 'line', 'symbol-spacing': 420}),
+    label(T, 'place-small', s, 'place', c('suburb', 'neighbourhood', 'quarter', 'hamlet'), 10, name, 'soft'), label(T, 'place-mid', s, 'place', c('village'), 11, name),
+    label(T, 'place-town', s, 'place', c('town'), width(9, 14, 13, 20), {...name, 'text-font': T.big}), label(T, 'place-city', s, 'place', c('city'), width(7, 18, 12, 32), {...name, 'text-font': T.big}), label(T, 'country', s, 'place', c('country'), width(1, 11, 6, 24), {...name, 'text-font': T.big})
   ]};
 }
