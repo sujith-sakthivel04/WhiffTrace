@@ -1,0 +1,54 @@
+{
+ "cases": 150,
+ "random": {
+  "8": {
+   "median_error_km": 5.59,
+   "within_2km": 0.233,
+   "says_located": 0.0,
+   "within_2km_when_located": 0.0,
+   "truth_inside_80pct_area": 0.907
+  },
+  "16": {
+   "median_error_km": 3.84,
+   "within_2km": 0.28,
+   "says_located": 0.0,
+   "within_2km_when_located": 0.0,
+   "truth_inside_80pct_area": 0.92
+  },
+  "24": {
+   "median_error_km": 3.24,
+   "within_2km": 0.36,
+   "says_located": 0.033,
+   "within_2km_when_located": 0.2,
+   "truth_inside_80pct_area": 0.907
+  }
+ },
+ "smart": {
+  "8": {
+   "median_error_km": 5.59,
+   "within_2km": 0.233,
+   "says_located": 0.0,
+   "within_2km_when_located": 0.0,
+   "truth_inside_80pct_area": 0.907
+  },
+  "16": {
+   "median_error_km": 2.23,
+   "within_2km": 0.473,
+   "says_located": 0.0,
+   "within_2km_when_located": 0.0,
+   "truth_inside_80pct_area": 0.86
+  },
+  "24": {
+   "median_error_km": 1.24,
+   "within_2km": 0.6,
+   "says_located": 0.06,
+   "within_2km_when_located": 1.0,
+   "truth_inside_80pct_area": 0.887
+  }
+ },
+ "no_source": {
+  "not_enough_evidence": 0.947,
+  "narrowing": 0.053,
+  "located": 0.0
+ }
+}

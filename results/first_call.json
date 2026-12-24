@@ -1,0 +1,9 @@
+{
+ "cases": 300,
+ "declared_within_32_answers": 59,
+ "within_2km": 48,
+ "within_3km": 54,
+ "median_error_km": 0.78,
+ "worst_error_km": 3.7,
+ "false_alarms_with_no_source": 1
+}

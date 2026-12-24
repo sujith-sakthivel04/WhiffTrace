@@ -1,0 +1,7 @@
+__pycache__/
+*.db
+.env
+data/
+.pytest_cache/
+.venv/
+PLAN.md

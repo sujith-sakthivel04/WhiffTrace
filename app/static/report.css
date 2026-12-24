@@ -1,0 +1,5 @@
+@font-face{font-family:Anybody;src:url(fonts/anybody.woff2) format("woff2");font-weight:100 900;font-stretch:50% 150%}
+@font-face{font-family:Atkinson;src:url(fonts/atkinson.woff2) format("woff2");font-weight:200 800}
+body{font:16px/1.55 Atkinson,system-ui,sans-serif;max-width:760px;margin:36px auto;padding:0 20px;color:#0f3b44;background:#fff}h1,h2{font-family:Anybody,sans-serif;font-stretch:88%;line-height:1.15}h1{font-size:2rem;margin-bottom:4px}h2{font-size:1.2rem;margin:28px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;border-bottom:1px solid #bdd0ce;padding:6px 8px 6px 0}.warn{background:#f2c300;padding:12px 16px;font-weight:700}.small{font-size:14px;color:#47676d}svg{display:block;width:min(100%,420px);margin:16px 0 6px}
+button{font:inherit;font-weight:650;padding:10px 18px;border:2px solid #0f3b44;border-radius:4px;background:none;color:inherit;cursor:pointer}@media print{button{display:none}body{margin:0}svg{width:300px}}

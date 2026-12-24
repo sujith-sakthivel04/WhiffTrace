@@ -1,0 +1,75 @@
+{
+ "informative/legacy": {
+  "replies": 2.92,
+  "median_err": 3.67,
+  "within2": 56,
+  "mean_err": 4.93
+ },
+ "informative/reach_weighted": {
+  "replies": 5.23,
+  "median_err": 3.15,
+  "within2": 66,
+  "mean_err": 4.34
+ },
+ "informative/random": {
+  "replies": 3.08,
+  "median_err": 4.93,
+  "within2": 31,
+  "mean_err": 5.74
+ },
+ "informative/available_only": {
+  "replies": 5.32,
+  "median_err": 4.79,
+  "within2": 39,
+  "mean_err": 5.5
+ },
+ "informative/high_available_gain": {
+  "replies": 5.35,
+  "median_err": 3.15,
+  "within2": 64,
+  "mean_err": 4.35
+ },
+ "smellers_reply_more/legacy": {
+  "replies": 2.37,
+  "median_err": 3.45,
+  "within2": 60,
+  "mean_err": 4.59
+ },
+ "smellers_reply_more/random": {
+  "replies": 2.36,
+  "median_err": 4.75,
+  "within2": 32,
+  "mean_err": 5.57
+ },
+ "smellers_reply_more/high_available_gain": {
+  "replies": 4.09,
+  "median_err": 3.01,
+  "within2": 67,
+  "mean_err": 4.21
+ },
+ "unreliable_ticks/legacy": {
+  "replies": 2.92,
+  "median_err": 3.67,
+  "within2": 56,
+  "mean_err": 4.93
+ },
+ "unreliable_ticks/high_available_gain": {
+  "replies": 4.66,
+  "median_err": 3.35,
+  "within2": 58,
+  "mean_err": 4.38
+ },
+ "uninformative/legacy": {
+  "replies": 2.92,
+  "median_err": 3.7,
+  "within2": 56,
+  "mean_err": 4.77
+ },
+ "uninformative/reach_weighted": {
+  "replies": 2.86,
+  "median_err": 4.22,
+  "within2": 52,
+  "mean_err": 5.05
+ },
+ "start_median": 5.27
+}

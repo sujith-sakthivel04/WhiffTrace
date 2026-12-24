@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>WhiffTrace: volunteer</title>
+<link rel="stylesheet" href="/static/app.css">
+<style>body{display:block;height:auto;min-height:100dvh;background:var(--panel)}main{max-width:30rem;margin:auto;padding:18px 20px 48px}select.inline{width:auto;margin:0}.card{padding:18px;background:var(--well);font-size:1.25rem;font-weight:750;margin:0 0 18px}.card.y{background:var(--smell);color:#0f3b44}.card.n{background:var(--clear);color:var(--on)}#q h1{margin-top:6px}#q .b{min-height:64px;font-size:1.1rem}</style></head>
+<body><main>
+<header><span class="mark" role="img"></span><select class="inline" id="lang" aria-label="Language"><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option></select></header>
+<p id="msg" role="status" aria-live="polite" style="position:static;margin:0 0 14px"></p>
+<p class="soft" id="practice" data-t="vdemo" hidden></p>
+<section id="join" hidden><h1 data-t="vtitle"></h1><p data-t="vlede"></p><label id="mins"><span data-t="vtime"></span><select id="for"></select></label><button class="b main" id="go" data-t="vjoin"></button><p class="soft" id="priv" data-t="place"></p></section>
+<section id="wait" hidden><h1 data-t="vwait"></h1><p id="impact"></p><p id="w2" data-t="vwait2"></p><div id="mail" hidden><p data-t="vmail"></p><a class="b" id="mailto" data-t="vsend"></a></div><button class="b" id="leave" data-t="vleave"></button></section>
+<section id="q" hidden aria-live="assertive"><h1 id="ask"></h1><p class="card" id="card" hidden></p><button class="b yes" data-a="yes" data-t="yes"></button><button class="b no" data-a="no" data-t="no"></button>
+<div id="kinds" hidden><h3 data-t="what"></h3><div class="chips" id="kchips"></div></div><button class="b" id="diff" data-t="different"></button><div class="pair"><button class="b" data-a="unsure" data-t="unsure"></button><button class="b" data-a="away" data-t="away"></button></div>
+<p class="soft" id="left"></p><p class="soft" data-t="vdont"></p></section>
+<section id="gone" hidden><h1 data-t="vgone"></h1></section>
+</main>
+<script src="/static/i18n.js"></script><script src="/static/volunteer.js"></script></body></html>

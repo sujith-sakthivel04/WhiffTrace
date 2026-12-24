@@ -1,0 +1,70 @@
+"""Database. SQLite by default; set DATABASE_URL to use Postgres."""
+import hashlib, json, os
+import sqlalchemy as sa
+
+URL = os.getenv("DATABASE_URL", "sqlite:///whifftrace.db").replace("postgres://", "postgresql+psycopg://").replace("postgresql://", "postgresql+psycopg://")
+db = sa.create_engine(URL, pool_pre_ping=True, connect_args={"check_same_thread": False} if URL.startswith("sqlite") else {})
+meta = sa.MetaData()
+cases = sa.Table("cases", meta, sa.Column("id", sa.String, primary_key=True), sa.Column("title", sa.String), sa.Column("lat", sa.Float),
+                 sa.Column("lon", sa.Float), sa.Column("created", sa.Float), sa.Column("demo_seed", sa.Integer), sa.Column("clock", sa.Float))
+reports = sa.Table("reports", meta, sa.Column("id", sa.Integer, primary_key=True), sa.Column("case_id", sa.String, index=True),
+                   sa.Column("t", sa.Float), sa.Column("lat", sa.Float), sa.Column("lon", sa.Float), sa.Column("smell", sa.Boolean),
+                   sa.Column("kind", sa.String), sa.Column("note", sa.String), sa.Column("device", sa.String), sa.Column("prev", sa.String), sa.Column("hash", sa.String),
+                   sa.UniqueConstraint("case_id", "prev"))   # two reports can never claim the same place in the chain
+predictions = sa.Table("predictions", meta, sa.Column("id", sa.Integer, primary_key=True), sa.Column("case_id", sa.String, index=True),
+                       sa.Column("made", sa.Float), sa.Column("target", sa.Float), sa.Column("points", sa.Text), sa.Column("after_report", sa.Integer), sa.Column("hash", sa.String))
+# Kept in new tables so a database made by an earlier version keeps working.
+case_meta = sa.Table("case_meta", meta, sa.Column("case_id", sa.String, primary_key=True), sa.Column("owner", sa.String), sa.Column("target", sa.String))
+volunteers = sa.Table("volunteers", meta, sa.Column("id", sa.Integer, primary_key=True), sa.Column("case_id", sa.String, index=True),
+                      sa.Column("token", sa.String, unique=True), sa.Column("code", sa.String, unique=True), sa.Column("lat", sa.Float), sa.Column("lon", sa.Float),
+                      sa.Column("until", sa.Float), sa.Column("lang", sa.String), sa.Column("email", sa.String), sa.Column("stopped", sa.Boolean, default=False), sa.Column("seen", sa.Float))
+checks = sa.Table("checks", meta, sa.Column("id", sa.String, primary_key=True), sa.Column("case_id", sa.String, index=True), sa.Column("volunteer_id", sa.Integer, index=True),
+                  sa.Column("made", sa.Float), sa.Column("expires", sa.Float), sa.Column("snapshot", sa.Text), sa.Column("seal", sa.String),
+                  sa.Column("state", sa.String), sa.Column("spare", sa.Integer), sa.Column("mail", sa.String), sa.Column("channel", sa.String),
+                  sa.Column("smell", sa.Boolean), sa.Column("answered", sa.Float), sa.Column("impact", sa.Text))
+meta.create_all(db)
+
+
+def digest(d):
+    return hashlib.sha256(json.dumps(d, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def rows(table, case_id):
+    with db.connect() as c:
+        return [dict(r) for r in c.execute(sa.select(table).where(table.c.case_id == case_id).order_by(table.c.id)).mappings()]
+
+
+def get_case(cid):
+    with db.connect() as c:
+        r = c.execute(sa.select(cases).where(cases.c.id == cid)).mappings().first()
+        return dict(r) if r else None
+
+
+FIELDS = ("case_id", "t", "lat", "lon", "smell", "kind", "note", "prev")
+
+
+def add_report(d, first=None):
+    """Each report stores the hash of the one before it, so later edits are detectable.
+    `first(conn)` runs in the same transaction; if it returns False nothing is saved."""
+    for attempt in range(5):
+        try:
+            with db.begin() as c:
+                if first and not first(c):
+                    return None
+                last = c.execute(sa.select(reports.c.hash).where(reports.c.case_id == d["case_id"]).order_by(reports.c.id.desc()).limit(1)).scalar()
+                row = {**d, "prev": last or "start:" + d["case_id"]}
+                row["hash"] = digest({k: row[k] for k in FIELDS})
+                c.execute(reports.insert().values(**row))
+                return row
+        except (sa.exc.IntegrityError, sa.exc.OperationalError):
+            if attempt == 4:
+                raise
+
+
+def chain_ok(rs):
+    prev = None
+    for r in rs:
+        if r["prev"] != (prev or "start:" + r["case_id"]) or r["hash"] != digest({k: r[k] for k in FIELDS}):
+            return False
+        prev = r["hash"]
+    return True

@@ -1,0 +1,13 @@
+{
+ "cases_with_a_lead": 62,
+ "forecasts": 37200,
+ "error": 0.083,
+ "error_of_always_saying_the_average": 0.105,
+ "said_vs_happened": {
+  "0-10%": 0.05,
+  "10-20%": 0.12,
+  "20-40%": 0.26,
+  "40-60%": 0.44,
+  "60-100%": 0.63
+ }
+}

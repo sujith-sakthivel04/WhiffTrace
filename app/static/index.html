@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhiffTrace: find where a smell comes from</title><meta name="description" content="Neighbours answer yes or no. WhiffTrace follows the wind back and shows where a smell may come from.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%230f3b44'/><path d='M7 13h12a3.5 3.5 0 1 0-3.5-3.5M7 18h16a3.5 3.5 0 1 1-3.5 3.5' fill='none' stroke='%23f2c300' stroke-width='2.6' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/static/vendor/leaflet.css"><link rel="stylesheet" href="/static/app.css"></head>
+<body>
+<aside>
+<header><button class="mark" id="home"></button><button class="quiet" id="gear">Settings</button></header>
+<div id="msg" role="status" aria-live="polite"></div>
+
+<section id="start">
+  <h1 data-t="tag"></h1><p data-t="lede"></p>
+  <button class="b yes" id="new" data-t="start"></button>
+  <h3 data-t="tryit"></h3>
+  <ul class="links">
+    <li><button id="more1"><b>You can ask one more person. Who?</b><span>See what a yes and a no would each do, then find out.</span></button></li>
+    <li><button id="demo"><b>Run a whole case</b><span>Watch the search narrow, and join in with your phone.</span></button></li>
+    <li><button id="play"><b>Beat the app in six questions</b><span>Same people, same wind. Can you get closer?</span></button></li>
+    <li><button id="proof"><b>Real reports from Pittsburgh</b><span>What the method found in 52,322 real smell reports.</span></button></li>
+  </ul>
+</section>
+
+<section id="begin" hidden><h2 data-t="what"></h2><div class="chips" id="kinds"></div><p class="soft" data-t="place"></p><button class="b main" id="go" data-t="go" disabled></button><p class="soft">If you feel unwell or in danger, leave the area and call your local emergency number. This app is not a safety alarm.</p></section>
+
+<section id="case" hidden>
+  <div class="verdict" id="verdict"><h2 id="head"></h2><p id="detail"></p></div>
+  <div id="live">
+    <h3 data-t="q"></h3>
+    <div class="pair"><button class="b yes" id="ryes" data-t="yes"></button><button class="b no" id="rno" data-t="no"></button></div>
+    <button class="b" id="rdiff" data-t="different"></button><div class="chips" id="rkinds" hidden></div>
+    <p class="soft" data-t="safe"></p>
+  </div>
+  <div id="sim"><button class="b main" id="ask">Ask the 3 most useful people</button><button class="b" id="reveal">Reveal the hidden source</button><p class="soft">Simulated people and wind. The search method cannot see the hidden source.</p></div>
+  <p class="key"><span><i style="background:var(--smell)"></i>Smells</span><span><i style="background:var(--clear)"></i>Clear</span><span><i style="background:var(--source);border:0;border-radius:2px"></i>Likely source</span><span><i style="background:var(--panel);border-width:3px"></i>Best place to ask</span></p>
+
+  <details id="vol"><summary>Ask a real person</summary>
+    <p id="voltext"></p>
+    <button class="b main" id="blind">Ask the best volunteer</button>
+    <div id="invite"><p id="invitetext"></p><div class="qr" id="qr"></div><button class="b" id="copyv">Copy volunteer link</button></div>
+    <ul class="rows" id="score"></ul><p class="soft" id="scorenote"></p>
+  </details>
+  <details id="str"><summary>Will it reach my street?</summary><p id="strtext">Pick a place to see the chance of smelling it over the next three hours.</p><div class="hours" id="hours" hidden></div>
+    <div class="pair"><button class="b" id="pick">Tap the map</button><button class="b" id="here">Use my location</button></div><p class="soft">A forecast of smell, not of safety. Your place stays on this device; it is sent once for each forecast and never saved.</p></details>
+  <details id="rep"><summary>Replay this case</summary><svg id="graph" viewBox="0 0 360 74" preserveAspectRatio="none" aria-hidden="true"></svg><input type="range" id="slide" min="0" value="0" aria-label="Step through the case"><p id="slidetext" aria-live="polite"></p><button class="b" id="runrep">Play</button></details>
+  <details id="trc"><summary>How does it know?</summary><p>Each yellow answer is followed back up the wind. A source should sit where those trails overlap and no clear answer disagrees.</p><button class="b" id="trace">Follow the wind back</button></details>
+  <details id="pre"><summary>Predictions</summary><p class="soft">Lock in who should smell it one hour from now. Later answers show if it was right.</p><button class="b" id="predict">Seal a prediction</button><ul class="rows" id="preds"></ul></details>
+  <div id="sus"><h3>Mapped sites inside the area</h3><ul class="rows"></ul><p class="soft">Places to inspect, not proof of blame.</p></div>
+  <button class="b" id="share">Copy link to this case</button><a class="b" id="evidence" target="_blank" rel="noopener">Open evidence report</a>
+</section>
+
+<section id="more" hidden>
+  <h2 id="mh"></h2><p id="mt">Tap any grey dot. You will see what a yes and a no would each do, before anyone replies.</p>
+  <div id="fut" hidden>
+    <div class="seg" id="who"><button data-who="you">Your pick</button><button data-who="app">App's pick</button></div>
+    <div class="seg" id="ans"><button data-k="before">Before</button><button data-k="yes">If yes</button><button data-k="no">If no</button></div>
+    <div aria-live="polite"><div class="num" id="sup"></div><div>belief that the source is inside the dashed circle</div><div class="bar"><i id="supb"></i><b id="supm"></b></div><p id="say2"></p></div>
+  </div>
+  <button class="b main" id="rev" hidden>Reveal the replies</button>
+  <div class="verdict located" id="out" hidden></div>
+  <button class="b" id="mtrace">Follow the wind back</button>
+  <button class="b" id="mnew">Another case</button><button class="b" id="mfail">See it get one wrong</button><button class="b" id="mback" hidden>Back to the case</button>
+  <p class="soft" id="mnote"></p>
+</section>
+
+<section id="game" hidden><h2 id="gh"></h2><p id="gt">Grey dots are people. Tap one to ask if they smell it. Watch the wind: smells travel with it.</p><div class="verdict narrowing" id="gs"></div><button class="b main" id="again">Play a new case</button><button class="b" id="same">Try this case again</button>
+  <p class="soft">Simulated case. You and the app start with the same 8 answers and ask the same people. Both guesses are worked out the same way, so only the choice of questions differs.</p></section>
+
+<section id="real" hidden><h2>Tested on real smell reports</h2><div class="num" id="realnum"></div><p id="realtext"></p><p>The shaded peak was found from reports and wind alone. Plant locations were added to the map afterwards. This test pools years of reports with a simpler method than the live app uses.</p>
+  <p class="soft">Allegheny County's health department attributed hydrogen sulfide violations at a nearby monitor to the Clairton plant. Shading is a relative match score, not a probability. Data: CMU CREATE Lab, Smell Pittsburgh.</p></section>
+</aside>
+
+<div id="stage"><div id="map" aria-label="Map"></div><canvas id="sky" aria-hidden="true"></canvas><div id="windtag" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V3M5 10l7-7 7 7"/></svg><span></span></div><div id="caption" hidden></div></div>
+
+<dialog id="settings" aria-labelledby="sh"><h2 id="sh">Settings</h2>
+  <label>Language<select id="slang"><option value="en">English</option><option value="ta">தமிழ்</option><option value="hi">हिन्दी</option></select></label><p class="soft">Tamil and Hindi cover everything a resident needs to answer. Some map tools stay in English.</p>
+  <label>Appearance<select id="stheme"><option value="auto">Match my device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label class="tick"><input type="checkbox" id="slarge">Larger text</label><label class="tick"><input type="checkbox" id="swind">Show moving wind</label>
+  <p class="soft" id="splace"></p><button class="b" id="sforget">Forget my saved place</button><button class="b main" id="sclose">Done</button></dialog>
+<script src="/static/vendor/leaflet.js"></script><script src="/static/vendor/qrcode.js"></script><script src="/static/i18n.js"></script><script src="/static/sky.js"></script><script src="/static/app.js"></script>
+</body></html>
