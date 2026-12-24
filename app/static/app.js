@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const HERE=document.currentScript.src,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const map=L.map('map',{zoomControl:false}).setView([40.4,-79.92],11),shadeLayer=L.layerGroup().addTo(map),layer=L.layerGroup().addTo(map);L.control.zoom({position:'topleft'}).addTo(map);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap contributors, wind by Open-Meteo'}).addTo(map);Sky.init(map);
 const TOWN=[[40.318,-80.027],[40.482,-79.813]];let cur=null,timer=null,fitted=null,busy=false,picking=false,hero=0;
@@ -125,7 +125,7 @@ let game={seed:0,picks:[]};async function play(fresh){if(fresh!==undefined){show
   const y=g.you.error_km,a=g.app.error_km;$('#gh').textContent=a<y?'The app got closer':a>y?'You beat the app':"It's a tie";$('#gs').replaceChildren(row('You',y+' km off'),row('App',a+' km off'));
   g.app.picks.forEach((p,n)=>badge(g.people[p.i],n+1,'App question '+(n+1)));pinned(g.you.guess,'Your guess','--clear');pinned(g.app.guess,'App guess','--source','left');pinned(g.source,'Hidden source','--ink');if(innerWidth<=800)$('#gh').scrollIntoView()}
 const dice=()=>Math.floor(Math.random()*1e6);act('#play',()=>play(seedOf()??dice()));act('#again',()=>play(dice()));act('#same',()=>play(game.seed));
-act('#proof',async()=>{const d=await api('/static/pittsburgh.json');show('real');map.setView([40.37,-79.9],11);shade(d.cells,40.4,.5);for(const[n,p]of Object.entries(d.plants))pinned(p,n,'--ink');pinned(d.best,'Best match','--source','left');$('#realnum').textContent=d.error_km+' km';$('#realtext').textContent=`from the Clairton Coke Works. That is where the method landed when given ${d.reports.toLocaleString('en')} real reports from 2021 to 2026 and no plant locations.`});
+act('#proof',async()=>{const d=await api(new URL('pittsburgh.json',HERE).href);show('real');map.setView([40.37,-79.9],11);shade(d.cells,40.4,.5);for(const[n,p]of Object.entries(d.plants))pinned(p,n,'--ink');pinned(d.best,'Best match','--source','left');$('#realnum').textContent=d.error_km+' km';$('#realtext').textContent=`from the Clairton Coke Works. That is where the method landed when given ${d.reports.toLocaleString('en')} real reports from 2021 to 2026 and no plant locations.`});
 
 // ---- Home, settings, start-up ----
 async function welcome(){show('start');history.replaceState(null,'',location.pathname+location.search);map.fitBounds(TOWN);const me=hero;try{const d=await api('/api/one-more',{seed:36});if(hero!==me)return;setWind(d.wind);d.people.forEach((p,i)=>{const k=d.known.find(q=>q.i===i);if(k)answer(p,k.smell,{interactive:false});else grey(p,{interactive:false,fillOpacity:.4})});setTimeout(()=>{if(hero!==me)return;Sky.trace({from:knownPts(d).filter(r=>r.smell),paths:{0:d.path},lat:40.4,lon:-79.92},()=>hero===me&&shade(d.start.before.cells,40.4))},700)}catch{}}

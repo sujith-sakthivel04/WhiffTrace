@@ -1,4 +1,4 @@
-import os, tempfile, time
+import os, re, tempfile, time
 os.environ["DATABASE_URL"] = "sqlite:///" + tempfile.mkdtemp() + "/t.db"
 import numpy as np
 import pytest
@@ -291,3 +291,25 @@ def test_start_case_when_wind_is_down(monkeypatch):
     # A retry after a lost reply must say why, so the page can load the saved case instead.
     r = cl.post(f"/api/cases/{cid}/reports", json=body)
     assert r.status_code == 429 and isinstance(r.json()["detail"], str)
+
+
+def test_new_deploys_are_not_hidden_by_caches():
+    cid = cl.post("/api/demo").json()["id"]
+    linked = []
+    for path in ("/", f"/v/{cid}", f"/case/{cid}/evidence"):
+        r = cl.get(path)
+        links = re.findall(r'(?:src|href)="(/static/[^"]+)"', r.text)
+        assert links and all(x.startswith(main.ASSETS + "/") for x in links), path
+        linked += links
+    # Files loaded by other files must be relative, so they inherit the versioned address.
+    for f in main.STATIC.rglob("*"):
+        if f.suffix not in (".js", ".css") or "vendor" in f.parts:
+            continue
+        text = f.read_text("utf-8")
+        assert "/static/" not in text, f.name
+        if f.suffix == ".css":
+            linked += [f"{main.ASSETS}/{u}" for u in re.findall(r"url\(([^)]+)\)", text)]
+    for x in linked + [main.ASSETS + "/pittsburgh.json"]:
+        got = cl.get(x)
+        assert got.status_code == 200 and got.headers["cache-control"] == "no-cache", x
+    assert cl.get("/").headers["cache-control"] == "no-cache"

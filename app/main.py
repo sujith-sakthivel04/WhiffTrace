@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import numpy as np
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import sqlalchemy as sa
@@ -20,6 +20,10 @@ async def lifespan(_):
 
 app = FastAPI(title="WhiffTrace", lifespan=lifespan)
 STATIC = pathlib.Path(__file__).parent / "static"
+# Changes whenever any static file changes. It is part of every file address, so a new deploy is never
+# mixed with cached old files, and relative links inside CSS and scripts get the new address too.
+VERSION = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(STATIC.rglob("*")) if p.is_file())).hexdigest()[:10]
+ASSETS = f"/static/{VERSION}"
 WINDOW = 6 * 3600          # a live case uses the last six hours of reports
 SALT = os.getenv("DEVICE_SALT") or secrets.token_hex(16)
 KINDS = {"rotten egg", "burning", "chemical", "sewage", "garbage", "other", "none"}
@@ -602,7 +606,7 @@ def evidence(cid: str):
     span = f"Answers used were given between {when(min(r['t'] for r in a['reports'] if r['used']))} and {when(max(r['t'] for r in a['reports'] if r['used']))}." if a["used"] else ""
     sim = "<p class=warn>SIMULATED CASE. Not a real event. Do not submit.</p>" if a["demo"] else ""
     return f"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Evidence: {e(c['title'])}</title>
-<link rel=stylesheet href="/static/report.css">{sim}<h1>{e(c['title'])}</h1><p class=small>Case {e(cid)}. Generated {when(time.time())}.{' This is a past case; the finding is as of ' + when(a['as_of']) + '.' if a['historical'] else ''}</p><button onclick="print()">Print or save as PDF</button>
+<link rel=stylesheet href="{ASSETS}/report.css">{sim}<h1>{e(c['title'])}</h1><p class=small>Case {e(cid)}. Generated {when(time.time())}.{' This is a past case; the finding is as of ' + when(a['as_of']) + '.' if a['historical'] else ''}</p><button onclick="print()">Print or save as PDF</button>
 <h2>Request</h2><p>Residents ask the responsible environmental authority to monitor or inspect the area below. {span} {a['used']} answers were used, {yes} with a smell and {a['used'] - yes} without.{' Left out: ' + ', '.join(out) + '.' if out else ''}</p>
 <h2>Finding</h2><p>{e(a['message'])} {where}</p>{sketch(a)}<h2>Mapped facilities nearby</h2><ul>{sus}</ul><p>This shows where to look. It does not show that any facility is responsible.</p>
 <h2>Predictions made in advance</h2><ul>{card}{preds or ('' if card else '<li>None sealed.</li>')}</ul>
@@ -610,12 +614,27 @@ def evidence(cid: str):
 <h2>Method and limits</h2><p>Air is traced backwards along hourly wind (Open-Meteo, CC BY 4.0) from every answer. Bayesian inference combines smell and no-smell answers, allowing 5% false alarms and 15% misses. One wind is assumed for the whole area; hills, tall stacks and several sources at once can mislead it. "No smell" does not mean the air is safe. Facility data © OpenStreetMap contributors.</p></html>"""
 
 
+def page(name):
+    text = (STATIC / name).read_text("utf-8").replace('="/static/', f'="{ASSETS}/')
+    return HTMLResponse(text, headers={"Cache-Control": "no-cache"})
+
+
+@app.middleware("http")
+async def revalidate_static(request, call_next):
+    """Caches may keep a static file but must ask whether it changed before using it."""
+    r = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        r.headers["Cache-Control"] = "no-cache"
+    return r
+
+
 @app.get("/v/{cid}")
-def volunteer_page(cid: str): return FileResponse(STATIC / "volunteer.html")
+def volunteer_page(cid: str): return page("volunteer.html")
 
 
 @app.get("/")
-def home(): return FileResponse(STATIC / "index.html")
+def home(): return page("index.html")
 
 
+app.mount(ASSETS, StaticFiles(directory=STATIC), name="assets")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
