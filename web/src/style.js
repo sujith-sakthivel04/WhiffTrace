@@ -29,6 +29,7 @@ export function local(url) {
 
 // Everywhere else: take any ordinary vector style and print it in the same two inks.
 export function printed(style) {
+  const main = style.layers.find(l => l['source-layer'] === 'transportation'); if (main && style.sources[main.source]?.type === 'vector') return world(main.source, style.sources[main.source]);
   const known = {water: ['water'], landcover: ['green'], landuse: ['green'], park: ['green']}, layers = [];
   for (const l of style.layers) {
     const src = l['source-layer'] || ''; if (l.type === 'fill') {
@@ -42,4 +43,21 @@ export function printed(style) {
     }
   }
   const {sprite, ...rest} = style; return {...rest, layers};
+}
+
+// Styles that use the common OpenMapTiles layout get the same drawing as the local sheet, with our own fonts.
+function world(s, source) {
+  const c = (...n) => ['match', ['get', 'class'], n, true, false], name = {'text-field': ['coalesce', ['get', 'name:latin'], ['get', 'name']]};
+  return {version: 8, sources: {[s]: source}, layers: [
+    pattern('green', s, 'park', 'green'), pattern('wood', s, 'landcover', 'green', {filter: c('wood', 'grass')}), pattern('water', s, 'water', 'water'), line('shore', s, 'water', null, .8, CONTOUR),
+    line('stream', s, 'waterway', null, width(9, .5, 14, 1.2), CONTOUR, .7),
+    line('street', s, 'transportation', c('minor'), width(12, .25, 15, 1.1), INK, .4), line('tertiary', s, 'transportation', c('tertiary'), width(11, .35, 15, 1.8), INK, .5), line('secondary', s, 'transportation', c('secondary'), width(9, .35, 12, .8, 15, 2.6), INK, .62), line('primary', s, 'transportation', c('primary'), width(8, .5, 12, 1.2, 15, 3.4), INK, .78),
+    line('rail', s, 'transportation', c('rail', 'transit'), width(9, .5, 14, 1.1), CONTOUR, .9, {'line-dasharray': [4, 2]}),
+    line('highway-case', s, 'transportation', c('motorway', 'trunk'), width(6, 1, 8, 1.8, 12, 3.6, 15, 7), INK), line('highway', s, 'transportation', c('motorway', 'trunk'), width(6, .3, 8, .7, 12, 1.9, 15, 5), PAPER),
+    line('border', s, 'boundary', ['==', ['get', 'admin_level'], 2], 1, INK, .6, {'line-dasharray': [5, 3]}),
+    label('water-name', s, 'water_name', null, 13, {...name, 'text-font': SERIF}, {'text-color': CONTOUR}), label('river-name', s, 'waterway', null, 12, {...name, 'symbol-placement': 'line', 'text-font': SERIF, 'text-letter-spacing': .15}, {'text-color': CONTOUR}),
+    label('road-name', s, 'transportation_name', c('motorway', 'trunk', 'primary', 'secondary'), 10, {...name, 'symbol-placement': 'line', 'symbol-spacing': 420}),
+    label('place-small', s, 'place', c('suburb', 'neighbourhood', 'quarter', 'hamlet'), 10, name, {'text-color': CONTOUR}), label('place-mid', s, 'place', c('village'), 11, name),
+    label('place-town', s, 'place', c('town'), width(9, 14, 13, 20), {...name, 'text-font': SERIF}), label('place-city', s, 'place', c('city'), width(7, 18, 12, 32), {...name, 'text-font': SERIF}), label('country', s, 'place', c('country'), width(1, 11, 6, 24), {...name, 'text-font': SERIF})
+  ]};
 }
