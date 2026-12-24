@@ -349,7 +349,9 @@ def ask_volunteers(cid: str, b: AskPeople, x_owner: str = Header("")):
     except services.Upstream as e:
         raise HTTPException(503, str(e))
     if not n:
-        raise HTTPException(409, "No volunteer is free right now. Share the volunteer link, or wait for the hour's rest to pass.")
+        if witness.available(cid, demo=c["demo_seed"] is not None):
+            raise HTTPException(409, {"code": "too_close", "text": "Every volunteer you can reach is very close to an answer given in the last hour, so asking them would add little. Invite someone farther away, or try again later."})
+        raise HTTPException(409, {"code": "none_free", "text": "No volunteer is free right now. Share the volunteer link. Someone already asked can be asked again after an hour."})
     return {"asked": n, **pulse(cid)}
 
 

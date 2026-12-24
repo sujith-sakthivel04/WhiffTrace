@@ -313,3 +313,29 @@ def test_new_deploys_are_not_hidden_by_caches():
         got = cl.get(x)
         assert got.status_code == 200 and got.headers["cache-control"] == "no-cache", x
     assert cl.get("/").headers["cache-control"] == "no-cache"
+
+
+def test_asking_says_why_nobody_can_be_asked(monkeypatch):
+    monkeypatch.setattr(services, "wind", lambda *a: EAST(time.time()))
+    r = cl.post("/api/cases", json={"title": "Smell", "lat": 13, "lon": 79, "kind": "burning"}).json()
+    cid, owner = r["id"], {"x-owner": r["owner"]}
+    cl.post(f"/api/cases/{cid}/reports", json={"lat": 13, "lon": 79, "smell": True, "kind": "burning", "device": "device-close"})
+    ask = lambda: cl.post(f"/api/cases/{cid}/ask", json={"n": 1}, headers=owner)
+    assert ask().json()["detail"]["code"] == "none_free"
+    v = cl.post(f"/api/cases/{cid}/volunteers", json={"lat": 13, "lon": 79}).json()
+    assert v["token"] and cl.get(f"/api/cases/{cid}/pulse").json()["witnesses"]["available"] == 1
+    assert ask().json()["detail"]["code"] == "too_close"
+    cl.post(f"/api/cases/{cid}/volunteers", json={"lat": 13.02, "lon": 79})
+    assert ask().status_code == 201
+
+
+def test_every_language_has_every_line():
+    text = (main.STATIC / "i18n.js").read_text("utf-8")
+    body = text[text.index("const TEXT="):]
+    cut = [body.index("\n" + x + ":{") for x in ("en", "ta", "hi")] + [body.index("const mem=")]
+    keys = [set(re.findall(r'(?<=[{,\s])(\w+):["{]', body[a:b])) - {"en", "ta", "hi"} for a, b in zip(cut, cut[1:])]
+    assert keys[0] == keys[1] == keys[2] and len(keys[0]) > 50
+    used = set()
+    for name in ("app.js", "volunteer.js", "index.html", "volunteer.html"):
+        used |= set(re.findall(r"""(?:\bt\('|data-t=")(\w+)""", (main.STATIC / name).read_text("utf-8")))
+    assert used <= keys[0], used - keys[0]

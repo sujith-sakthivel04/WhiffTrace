@@ -33,6 +33,7 @@
   <div id="sim"><button class="b main" id="ask">Ask the 3 most useful people</button><button class="b" id="reveal">Reveal the hidden source</button><p class="soft">Simulated people and wind. The search method cannot see the hidden source.</p></div>
   <p class="key"><span><i style="background:var(--smell)"></i>Smells</span><span><i style="background:var(--clear)"></i>Clear</span><span><i style="background:var(--source);border:0;border-radius:2px"></i>Likely source</span><span><i style="background:var(--panel);border-width:3px"></i>Best place to ask</span></p>
 
+  <div id="asknow" hidden><p id="readytext" role="status"></p><button class="b main" id="now" data-t="asknow"></button></div>
   <details id="vol"><summary>Ask a real person</summary>
     <p id="voltext"></p>
     <button class="b main" id="blind">Ask the best volunteer</button>
@@ -43,7 +44,7 @@
     <div class="pair"><button class="b" id="pick">Tap the map</button><button class="b" id="here">Use my location</button></div><p class="soft">A forecast of smell, not of safety. Your place stays on this device; it is sent once for each forecast and never saved.</p></details>
   <details id="rep"><summary>Replay this case</summary><svg id="graph" viewBox="0 0 360 74" preserveAspectRatio="none" aria-hidden="true"></svg><input type="range" id="slide" min="0" value="0" aria-label="Step through the case"><p id="slidetext" aria-live="polite"></p><button class="b" id="runrep">Play</button></details>
   <details id="trc"><summary>How does it know?</summary><p>Each yellow answer is followed back up the wind. A source should sit where those trails overlap and no clear answer disagrees.</p><button class="b" id="trace">Follow the wind back</button></details>
-  <details id="pre"><summary>Predictions</summary><p class="soft">Lock in who should smell it one hour from now. Later answers show if it was right.</p><button class="b" id="predict">Seal a prediction</button><ul class="rows" id="preds"></ul></details>
+  <details id="pre"><summary>Predictions</summary><p class="soft">Lock in who should smell it one hour from now. Later answers show if it was right.</p><button class="b" id="predict">Seal a prediction</button><p class="soft" id="predwhy"></p><ul class="rows" id="preds"></ul></details>
   <div id="sus"><h3>Mapped sites inside the area</h3><ul class="rows"></ul><p class="soft">Places to inspect, not proof of blame.</p></div>
   <button class="b" id="share">Copy link to this case</button><a class="b" id="evidence" target="_blank" rel="noopener">Open evidence report</a>
 </section>

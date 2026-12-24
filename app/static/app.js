@@ -14,7 +14,7 @@ function dropTap(){if(tap){const w=tap;tap=null;cap('');w.no(cancelled())}}
 async function locate(btn){dropTap();const screen=hero,note=m=>tell(btn,m);
   try{const p=await where(note);if(screen!==hero)throw cancelled();note('');return p}catch(x){if(screen!==hero)throw cancelled();if(!x.location)throw x;
     note(x.message+' '+t('tapmap'));if(!cur)map.setView([20,30],2);cap(t('tapmap'));picking=false;return new Promise((ok,no)=>tap={no,ok:p=>{cap('');note('');ok(p)}})}}
-function gates(){if(cur){$('#predict').disabled=!cur.best||cur.historical;$('#blind').disabled=!cur.witnesses.available}}
+function gates(){if(cur){$('#predict').disabled=!cur.best||cur.historical;$('#predwhy').textContent=cur.best?'':t(cur.status==='waiting_for_wind'?'needwind':'needlead');$('#blind').disabled=!cur.witnesses.available}}
 function wipe(){layer.clearLayers();shadeLayer.clearLayers();Sky.clear();$('#caption').hidden=true}
 function show(id){hero++;dropTap();$$('.note').forEach(n=>n.remove());for(const s of ['start','begin','case','more','game','real'])$('#'+s).hidden=s!==id;wipe();setWind(null);say();picking=false;stopReplay();if(id!=='case'){clearTimeout(timer);cur=null;fitted=null}$('aside').scrollTop=0}
 function setWind(w){Sky.wind(w);$('#windtag').hidden=!w;if(w){$('#windtag svg').style.transform=`rotate(${+w.towards}deg)`;$('#windtag span').textContent=`${w.speed} m/s`}}
@@ -43,6 +43,7 @@ function draw(c){
   if(first){map.fitBounds(c.demo?TOWN:L.latLng(c.lat,c.lon).toBounds(14000));fitted=c.id;history.replaceState(null,'','#'+c.id);invite(c);for(const d of $$('#case details'))d.open=false;$('#hours').hidden=true;$('#strtext').textContent='Pick a place to see the chance of smelling it over the next three hours.';beat();const m=mem.get('place');if(m&&!c.demo&&c.best&&!c.historical)street(m,true)}
   if(myPlace)house(myPlace);gates()}
 function people(w){const mine=!!owners[cur.id];$('#vol').hidden=!mine||cur.historical;
+  $('#asknow').hidden=!mine||cur.historical||!w.available;$('#readytext').textContent=w.available===1?t('readyone'):t('readymany',{n:w.available});
   $('#voltext').textContent=w.available?`${w.available} ${w.available===1?'volunteer is':'volunteers are'} reachable right now. The app picks the one whose answer should teach us most. They see only the question.`:'Nobody is reachable right now. Invite someone below.';
   $('#score').replaceChildren(...(w.asked?[row('Asked',w.asked),row('Answered',w.answered),w.waiting?row('Waiting for a reply',w.waiting):'',w.no_reply?row('No reply, so the next person was asked',w.no_reply):'',w.not_sure?row('Not sure, or had left',w.not_sure):'',w.answered?row('Our forecast error',w.ours):'',w.answered?row('Error from simple guessing',w.simple):'']:[]));
   $('#scorenote').textContent=w.answered?`We write down our forecast before asking. Lower error is better.${w.answered<10?' Too few answers yet to compare.':''} Silence is never counted as “no smell”.`:''}
@@ -66,7 +67,7 @@ const seedOf=()=>{const s=new URLSearchParams(location.search).get('seed');retur
 act('#demo',async()=>{const s=seedOf(),d=await api('/api/demo'+(s===null?'':'?seed='+s),{});owners[d.id]=d.owner;mem.set('owners',owners);draw(d)});
 act('#ask',async()=>{busy=true;try{draw(await api(`/api/demo/${cur.id}/ask`,{}))}finally{busy=false}});
 act('#reveal',async()=>{const r=await api(`/api/demo/${cur.id}/reveal`);pinned([r.lat,r.lon],`Hidden source, ${r.error_km} km from the best guess`,'--ink');say(cur.best?`The best guess is ${r.error_km} km from the hidden source.`:`There is no confident lead yet. The best guess so far is ${r.error_km} km off.`)});
-act('#blind',async()=>{const r=await api(`/api/cases/${cur.id}/ask`,{n:1},ownerHead());cur.witnesses=r.witnesses;people(r.witnesses);say('Asked. Our forecast was sealed before the question went out. It closes in ten minutes.')});
+async function askOne(){const r=await api(`/api/cases/${cur.id}/ask`,{n:1},ownerHead());cur.witnesses=r.witnesses;people(r.witnesses);say(t('asked'))}act('#blind',askOne);act('#now',askOne);
 act('#predict',async()=>{draw(await api(`/api/cases/${cur.id}/predict`,{}));$('#pre').open=true;say('Prediction sealed. The dashed blue circles should smell it in one hour.')});act('#share',()=>copy(location.origin+'/#'+cur.id));
 
 // ---- My street ----
@@ -133,4 +134,7 @@ $('#home').onclick=welcome;$('#gear').onclick=()=>{$('#slang').value=prefs.lang;
 function restyle(){applyPrefs();Sky.look();if(cur)draw(cur);else if(!$('#more').hidden)more.live?more.live():more.data&&drawMore();else if(!$('#start').hidden)welcome();else if(!$('#real').hidden)$('#proof').click();else if(!$('#game').hidden)play()}
 $('#slang').onchange=e=>{prefs.lang=e.target.value;restyle()};$('#stheme').onchange=e=>{prefs.theme=e.target.value;restyle()};$('#slarge').onchange=e=>{prefs.large=e.target.checked;restyle()};$('#swind').onchange=e=>{prefs.wind=e.target.checked;applyPrefs();Sky.look()};$('#sforget').onclick=()=>{mem.set('place',null);myPlace=null;homeMark?.remove();$('#splace').textContent='No place saved.';$('#sforget').hidden=true};$('#sclose').onclick=()=>$('#settings').close();
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>prefs.theme==='auto'&&restyle());
-wordmark($('#home'));applyPrefs();Sky.look();if(location.hash.length>2)api('/api/cases/'+encodeURIComponent(location.hash.slice(1))).then(draw).catch(e=>{welcome();say(e.message)});else welcome();
+async function openHash(){const id=location.hash.slice(1);if(id.length<2||cur?.id===id&&!$('#case').hidden)return;
+  try{const c=await api('/api/cases/'+encodeURIComponent(id));if(location.hash.slice(1)!==id)return;stopReplay();show('case');cur=fitted=null;draw(c)}catch(e){welcome();say(e.message)}}
+addEventListener('hashchange',openHash);
+wordmark($('#home'));applyPrefs();Sky.look();if(location.hash.length>2)openHash();else welcome();
