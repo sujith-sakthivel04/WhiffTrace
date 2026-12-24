@@ -105,7 +105,7 @@ def main(root):
             json.dump({"note": "Relative match score, softened for display. Not a probability.",
                        "cells": [[round(LAT0 + g[1] / KY, 4), round(LON0 + g[0] / KX, 4), round(float(v), 3)] for g, v in zip(G, h) if v > .02],
                        "best": [LAT0 + G[L.argmax()][1] / KY, LON0 + G[L.argmax()][0] / KX], "plants": PLANTS,
-                       "error_km": err(L.argmax(), cl), "reports": len(q)}, open("app/static/pittsburgh.json", "w"))
+                       "error_km": err(L.argmax(), cl), "reports": len(q)}, open("web/public/pittsburgh.json", "w"))
     print(json.dumps(out, indent=1)); json.dump(out, open("results/pittsburgh.json", "w"), indent=1)
 
 

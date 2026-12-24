@@ -4,7 +4,9 @@ import numpy as np
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 import sqlalchemy as sa
 from . import mail, services, store, witness
@@ -19,7 +21,7 @@ async def lifespan(_):
 
 
 app = FastAPI(title="WhiffTrace", lifespan=lifespan)
-STATIC = pathlib.Path(__file__).parent / "static"
+STATIC = pathlib.Path(__file__).parent / "dist"   # built from web/ with `npm run build`
 # Changes whenever any static file changes. It is part of every file address, so a new deploy is never
 # mixed with cached old files, and relative links inside CSS and scripts get the new address too.
 VERSION = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(STATIC.rglob("*")) if p.is_file())).hexdigest()[:10]
@@ -249,7 +251,7 @@ class Join(BaseModel):
     lat: float | None = Field(None, ge=-85, le=85)
     lon: float | None = Field(None, ge=-180, le=180)
     minutes: int = Field(60, ge=10, le=240)
-    lang: str = Field("en", pattern="^(en|ta|hi)$")
+    lang: str = Field("en", pattern="^(en|es|fr|pt|ar|zh)$")
 
 
 class Answer(BaseModel):
@@ -592,9 +594,11 @@ def sketch(a):
     if not a["reports"]:
         return ""
     geo = Geo(a); X = lambda lon: 260 + geo.xy(0, lon)[0] * 20; Y = lambda lat: 260 - geo.xy(lat, 0)[1] * 20
-    cells = "".join(f'<rect x="{X(o) - 5:.0f}" y="{Y(l) - 5:.0f}" width="10" height="10" fill="#8a1c5c" fill-opacity="{.12 + .6 * p:.2f}"/>' for l, o, p in a["cells"])
-    dots = "".join(f'<circle cx="{X(r["lon"]):.0f}" cy="{Y(r["lat"]):.0f}" r="6" fill="{"#f2c300" if r["smell"] else "#fff"}" stroke="#0f3b44" stroke-width="2"/>' for r in a["reports"] if r["used"])
-    return f'<svg viewBox="0 0 520 520" role="img" aria-label="Map sketch of answers and the most likely area"><rect width="520" height="520" fill="#eaf0ef"/>{cells}{dots}<path d="M20 495v6h40v-6" fill="none" stroke="#0f3b44" stroke-width="2"/><text x="20" y="488" font-size="14">2 km</text><text x="490" y="28" font-size="16" font-weight="700">N</text></svg><p class=small>Yellow: smelled it. White: did not. Shaded: most likely area. {"Real answers are blurred to about 500 m." if not a["demo"] else ""}</p>'
+    mark = lambda r: f'<rect x="{X(r["lon"]) - 5:.0f}" y="{Y(r["lat"]) - 5:.0f}" width="10" height="10" fill="#D13B27" stroke="#17191A"/>' if r["smell"] else f'<circle cx="{X(r["lon"]):.0f}" cy="{Y(r["lat"]):.0f}" r="5.5" fill="#FAF7F0" stroke="#17191A" stroke-width="2"/>'
+    cells = "".join(f'<rect x="{X(o) - 5:.0f}" y="{Y(l) - 5:.0f}" width="10" height="10" fill="#D13B27" fill-opacity="{.06 + .3 * p:.2f}"/><rect x="{X(o) - 5:.0f}" y="{Y(l) - 5:.0f}" width="10" height="10" fill="url(#h)" fill-opacity="{.35 + .65 * p:.2f}"/>' for l, o, p in a["cells"])
+    dots = "".join(mark(r) for r in a["reports"] if r["used"])
+    grid = "".join(f'<path d="M{v} 0v520M0 {v}h520" stroke="#6F7D75" stroke-width=".5" opacity=".5"/>' for v in range(60, 520, 100))
+    return f'<svg viewBox="0 0 520 520" role="img" aria-label="Map sketch of answers and the most likely area"><defs><pattern id="h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M.5 0v5" stroke="#D13B27"/></pattern></defs><rect x=".5" y=".5" width="519" height="519" fill="#F4EFE4" stroke="#17191A"/>{grid}{cells}{dots}<path d="M20 495v6h40v-6" fill="none" stroke="#17191A" stroke-width="1.5"/><text x="20" y="488" font-size="14">2 km</text><path d="M497 58V34m-6 9 6-9 6 9" fill="none" stroke="#17191A" stroke-width="1.5"/><text x="492" y="28" font-size="15">N</text></svg><p class=small>Red square: smelled it. Open circle: clear air. Hatched: most likely area. {"Real answers are blurred to about 500 m." if not a["demo"] else ""}</p>'
 
 
 @app.get("/case/{cid}/evidence", response_class=HTMLResponse)
@@ -624,8 +628,21 @@ def evidence(cid: str):
 
 
 def page(name):
-    text = (STATIC / name).read_text("utf-8").replace('="/static/', f'="{ASSETS}/')
+    text = (STATIC / name).read_text("utf-8").replace('="./', f'="{ASSETS}/')
     return HTMLResponse(text, headers={"Cache-Control": "no-cache"})
+
+
+class GZipText(GZipMiddleware):
+    """Compress pages, scripts and data. The map archive is read in byte ranges, so it must go out untouched."""
+    async def __call__(self, scope, receive, send):
+        packed = scope["type"] == "http" and not scope["path"].endswith((".pmtiles", ".woff2"))
+        await (super().__call__ if packed else self.app)(scope, receive, send)
+
+
+app.add_middleware(GZipText, minimum_size=1000)
+# Only needed when the pages are hosted somewhere else, for example on Cloudflare Pages. Comma-separated addresses.
+if os.getenv("WEB_ORIGINS"):
+    app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in os.environ["WEB_ORIGINS"].split(",") if x.strip()], allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-Owner", "X-Token"])
 
 
 @app.middleware("http")

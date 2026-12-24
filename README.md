@@ -12,7 +12,7 @@ GenHacks 2026, Healthcare & Environmental track.
 5. **Silence is not "no".** No reply, "not sure" and "I've left" are never evidence. If nobody replies in ten minutes, the next best person is asked.
 6. **Say so when unsure.** No area is shown until the evidence beats "people are saying yes at random". After six quiet hours a case becomes history.
 
-For residents: a three-hour forecast for their own street, how much their answer changed the search, English, Tamil and Hindi, dark mode and larger text.
+For residents: a three-hour forecast for their own street, how much their answer changed the search, six languages (English, Spanish, French, Portuguese, Arabic, Simplified Chinese), a colour-blind safe palette, km or miles, reduced motion and larger text.
 For judges: two possible futures for one question, six questions against the app, a replay of any case, a known failure, and **your phone as a neighbour** (Run a whole case, Ask a real person, scan the code).
 
 ## Run it
@@ -21,6 +21,11 @@ python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\a
 pip install -r requirements.txt -r requirements-dev.txt
 uvicorn app.main:app --reload                          # http://localhost:8000
 pytest -q
+```
+The pages are already built into `app/dist`, so running or deploying the app needs no Node. To change them, edit `web/` and rebuild:
+```bash
+cd web && npm ci && npm run build                      # writes app/dist; commit it too
+npm run dev                                            # live preview, with the app running on port 8000
 ```
 Tip: the first button always opens the same case, and "See it get one wrong" opens a known failure. `http://localhost:8000/?seed=11` replays the same simulated case, which is handy while filming. Location access needs `localhost` or HTTPS.
 
@@ -31,9 +36,14 @@ The Dockerfile listens on `$PORT` (default 8000). Settings:
 |---|---|
 | `DATABASE_URL` | Managed PostgreSQL. Without it, data sits in a local SQLite file and may vanish on redeploy. |
 | `AGENTBOXD_API_KEY` | Optional. Turns on email questions. Needs permission to create an inbox, send, read and update messages. |
+| `WEB_ORIGINS` | Optional. Only if the pages are hosted elsewhere: their addresses, comma-separated. |
 | `DEVICE_SALT` | Any long random text. Keeps the "one answer per 3 minutes" rule working across restarts. |
 
 Run one instance: caches and the email worker live in one process.
+
+**Pages on a static host (optional).** `app/dist` also works on Cloudflare Pages or Vercel. Build with `VITE_API_BASE=https://your-app-address`, and set `WEB_ORIGINS` on the app to the pages' address. The app itself (wind, maths, database) still needs its server.
+
+**Map data.** The Pittsburgh area ships with the site as one PMTiles file (`web/public/pittsburgh.pmtiles`, 4.6 MB). Elsewhere the page loads the vector style at `VITE_FALLBACK_STYLE` (default: OpenFreeMap) and reprints it in the same two inks. If that fails too, answers and areas are drawn on plain paper. The public OpenStreetMap tile server is never used.
 
 **Email (Agentboxd).** Volunteers email `JOIN <their code>` first, so the app only writes to people who contacted it. Sends carry an idempotency key; replies are claimed, saved, then acknowledged. Only a first line that is exactly YES, NO, UNSURE, PASS or STOP counts. Addresses are deleted a day after someone's availability ends. Tested against a fake server that follows Agentboxd's published SDK (0.4.0), **not yet against the real service**.
 
@@ -82,11 +92,11 @@ Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 200`
 
 **Can the street forecast be trusted?** In simulation, places given under 10% smelled it about 5% of the time, and places given over 60% about 63%. Its error is about 20% lower than always giving the average. The simulated wind forecast is kinder than a real one, so expect worse in practice.
 
-**Tests.** 30 tests pass on SQLite. The first 25 also passed on PostgreSQL 16. With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
+**Tests.** 32 tests pass on SQLite. The first 25 also passed on PostgreSQL 16. With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
 
 ## Limits
 - Volunteers may see the case page through someone else, so "blind" is best effort.
-- Tamil and Hindi text was drafted with AI and needs a fluent reader's check.
+- Every language except English was drafted with AI and needs a fluent reader's check. The evidence report and emails are in English only.
 - One wind for the whole area. Hills, tall stacks, near-still air and several sources at once can mislead it.
 - It has not been tested on a live event with real neighbours.
 - It shows where to inspect. It never proves a facility is responsible.
@@ -95,4 +105,4 @@ Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 200`
 Smell Pittsburgh and OdourCollect collect reports. The EU D-NOSES project and Italy's NOSE system trace odours back with professional dispersion models. WhiffTrace adds: choosing the next person to ask, using "no smell" answers, refusing weak cases, and predictions sealed in advance, all in a link with no install.
 
 ## Credits
-Data: CMU CREATE Lab Smell Pittsburgh dataset (BSD-3-Clause), Open-Meteo (CC BY 4.0), OpenStreetMap contributors (ODbL). Libraries: FastAPI, NumPy, SQLAlchemy, httpx, Leaflet. Fonts: Anybody and Atkinson Hyperlegible Next (OFL). QR codes: qrcode-generator (MIT). **AI tools: Claude and Claude Code helped with the idea, code, design, translations and tests. ChatGPT reviewed the project and wrote the first versions of the challenge-question, sealed-receipt and availability experiments.** (GenHacks requires listing AI tools. Add any others you use.)
+Data: CMU CREATE Lab Smell Pittsburgh dataset (BSD-3-Clause), Open-Meteo (CC BY 4.0), OpenStreetMap contributors and Overture Maps Foundation (ODbL). Libraries: FastAPI, NumPy, SQLAlchemy, httpx, MapLibre GL JS, deck.gl, PMTiles, Vite. Fonts: Instrument Serif, IBM Plex Mono, IBM Plex Sans and IBM Plex Sans Arabic (OFL). QR codes: qrcode-generator (MIT). **AI tools: Claude and Claude Code helped with the idea, code, design, translations and tests. ChatGPT reviewed the project and wrote the first versions of the challenge-question, sealed-receipt and availability experiments.** (GenHacks requires listing AI tools. Add any others you use.)

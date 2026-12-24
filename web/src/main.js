@@ -1,0 +1,246 @@
+import {createSheet, $} from './sheet.js';
+import {KINDS, LANGS, mem, prefs, loadWords, t, smellName, num, pct, clock, dist, area, areaOf, areaUnit, speed, miles, applyPrefs, grain, api, apiUrl, where, teller} from './i18n.js';
+import {stamp, paper, tick, buzz} from './sound.js';
+
+const $$ = s => [...document.querySelectorAll(s)], TOWN = [[40.318, -80.027], [40.482, -79.813]], wait = ms => new Promise(r => setTimeout(r, ms));
+const LIVE_SITE = import.meta.env.VITE_PUBLIC_URL || 'https://whifftrace.deployxa.online';
+let cur = null, timer = null, busy = false, picking = false, hero = 0;
+let device = mem.get('device') || (crypto.randomUUID?.() || 'tab-' + Math.random().toString(36).slice(2) + 'xxxxxxxx'); mem.set('device', device);
+const owners = mem.get('owners', {}), ownerHead = () => ({'X-Owner': owners[cur.id] || ''});
+const say = m => { $('#msg').textContent = m || ''; }, tell = teller(say), still = () => prefs.still;
+const span = s => Object.assign(document.createElement('span'), {textContent: s});
+const row = (a, b) => { const e = document.createElement('li'), s = document.createElement('strong'); e.append(span(a), s); s.textContent = b; return e; };
+const hide = (o, v = true) => { for (const s of [].concat(o)) $(s).hidden = v; };
+
+const sheet = createSheet($('#stage'), {onClick: mapClick, metric: () => miles() ? [.621371, 'mi'] : [1, 'km']});
+sheet.setInset(() => innerWidth > 800 ? {left: board.offsetWidth + 60, top: 70, right: 60, bottom: 50} : {top: 78, bottom: Math.min(innerHeight * .5, peek()) + 26, left: 24, right: 24});
+
+// ---- Page changes: the headline, the area counter and the contours move from the old state to the new one ----
+// Only transform, opacity and clip-path are animated. The browser's default size animation is switched off in CSS.
+let moving = null;
+async function morph(change) {
+  if (!document.startViewTransition || still() || document.hidden) { change(); return; }
+  const names = ['.headline', '.km'], at = s => { const e = $$(s).find(e => e.offsetParent); return e && e.getBoundingClientRect(); }, before = names.map(at);
+  const v = moving = document.startViewTransition(change); v.ready.then(() => names.forEach((s, i) => { const a = before[i], b = at(s); if (!a || !b) return;
+    document.documentElement.animate({transform: [`translate(${a.left - b.left}px,${a.top - b.top}px)`, 'translate(0,0)']}, {duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', composite: 'add', pseudoElement: `::view-transition-group(${s === '.km' ? 'km' : 'headline'})`}); })).catch(() => {});
+  v.finished.catch(() => {}); await v.updateCallbackDone;
+}
+
+function act(b, fn) { $(b).addEventListener('click', async () => { const e = $(b); if (e.disabled) return; e.disabled = true; say(); tell(e, ''); try { await fn(e); } catch (x) { tell(e, x.cancel ? '' : x.message); } e.disabled = false; gates(); }); }
+// When the phone cannot give a location, the person taps their place on the map instead.
+let tap = null; const cancelled = () => Object.assign(Error('cancelled'), {cancel: true});
+function dropTap() { if (tap) { const w = tap; tap = null; cap(''); w.no(cancelled()); } }
+async function locate(btn) { dropTap(); const screen = hero, note = m => tell(btn, m);
+  try { const p = await where(note); if (screen !== hero) throw cancelled(); note(''); return p; } catch (x) { if (screen !== hero) throw cancelled(); if (!x.location) throw x;
+    note(x.message + ' ' + t('tapmap')); if (!cur) sheet.look(20, 0, 1.4); cap(t('tapmap')); drawer(false); picking = false; return new Promise((ok, no) => tap = {no, ok: p => { cap(''); note(''); ok(p); }}); } }
+function gates() { if (!cur) return; $('#predict').disabled = !cur.best || cur.historical; $('#predwhy').textContent = cur.best ? '' : t(cur.status === 'waiting_for_wind' ? 'needwind' : 'needlead'); $('#blind').disabled = !cur.witnesses.available;
+  $('#whatif').disabled = !cur.best || !cur.next.length; $('#back').disabled = $('#trace').disabled = !cur.reports.some(r => r.smell && r.used) || !Object.keys(cur.paths).length; }
+
+function wipe() { sheet.clearPins(); sheet.clearMarks(); sheet.draw(sheet.main, []); sheet.setTrails([], {}); sheet.back(0); home1 = null; split(null); cap(''); }
+function show(id) { hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real']) $('#' + s).hidden = s !== id; wipe(); setWind(null); say(); picking = false; stopReplay(); if (id !== 'case') { clearTimeout(timer); cur = null; }
+  $('#simtag').hidden = ['begin', 'real'].includes(id); $('#scroll').scrollTop = 0; document.body.dataset.at = id; }
+function setWind(w) { sheet.wind(w); sheet.rate(1); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.transform = `rotate(${+w.towards}deg)`; $('#windtag span').textContent = speed(w.speed); } }
+function cap(s, ms) { const c = $('#caption'); c.textContent = s; c.hidden = !s; clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, ms); }
+
+const answer = (p, yes, o = {}) => sheet.pin(p[0], p[1], yes ? 'yes' : 'no', o), person = (p, o = {}) => sheet.pin(p[0], p[1], 'person', o);
+const probe = (p, text, o) => sheet.pin(p[0], p[1], 'probe', {text, ...o}), named = (p, label, cls) => sheet.pin(p[0], p[1], cls, {label, name: label});
+
+// ---- Rolling area counter ----
+let shown = 0;
+function counter(km2) { $('#km').hidden = km2 == null; if (km2 == null) { shown = 0; return; } const to = areaOf(km2), from = shown || to * 1.6, t0 = performance.now(), dp = to < 10 ? 1 : 0; shown = to; $('#kmu').textContent = areaUnit(); clearInterval(counter.t);
+  const put = v => $('#kmn').textContent = num(v, dp); if (still()) return put(to); put(from); counter.t = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / 900); put(from + (to - from) * (1 - (1 - k) ** 3)); if (k === 1) clearInterval(counter.t); }, 40); }
+
+// ---- One case ----
+// Dots that would sit on top of each other become one pin that says how many answers are there.
+let answered = [], fresh = new Set();
+function answers(list) { sheet.unpin(answered); const groups = [];
+  for (const r of list) { const p = sheet.project(r.lat, r.lon), g = groups.find(g => Math.hypot(g.p.x - p.x, g.p.y - p.y) < 13); g ? g.all.push(r) : groups.push({p, all: [r]}); }
+  answered = groups.map(g => { const r = g.all[0], y = g.all.filter(r => r.smell).length, n = g.all.length - y, one = g.all.length === 1;
+    return sheet.pin(r.lat, r.lon, (one ? r.smell ? 'yes' : 'no' : y && n ? 'mixed' : y ? 'yes many' : 'no many') + (one && !r.used ? ' unused' : '') + (g.all.some(r => fresh.has(r)) ? ' landed' : ''), {text: one ? '' : g.all.length,
+      tip: one ? `${r.smell ? smellName(r.kind) : t('s_no')}, ${clock(r.t)}${r.used ? '' : ' · ' + t('notused')}` : t('dotsum', {y, n})}); }); answered.list = list; }
+let zoomed = 0; setInterval(() => { if (!document.hidden && cur && !$('#case').hidden && Math.abs(sheet.cam.z - zoomed) > .4) { zoomed = sheet.cam.z; answers(answered.list || []); } }, 400);
+const HEAD = {not_enough_evidence: 'nolead', narrowing: 'narrow', located: 'lead', waiting_for_wind: 'wind'}, SAY = {not_enough_evidence: 'd_none', narrowing: 'd_narrow', located: 'd_lead', waiting_for_wind: 'd_wind'};
+const paint = async c => !cur || cur.id !== c.id || cur.status !== c.status || $('#case').hidden ? morph(() => draw(c)) : draw(c);
+function draw(c) {
+  if ($('#case').hidden) show('case'); const first = cur?.id !== c.id, was = first ? 0 : cur.reports.length; cur = c; document.body.dataset.at = 'case'; $('#simtag').hidden = !c.demo; split(null);
+  hide(['#live', '#liveq'], c.demo || c.historical); hide(['#sim', '#reveal'], !c.demo); $('#stamps').classList.toggle('watch', c.demo || c.historical); for (const s of ['#ryes', '#rno']) $(s).disabled = c.demo || c.historical;
+  $('#head').textContent = t(c.historical ? 'past' : HEAD[c.status]); counter(c.best ? c.area_km2 : null);
+  const out = [c.older && t('old_n', {n: c.older}), c.other_smell && t('diff_n', {n: c.other_smell})].filter(Boolean);
+  $('#detail').textContent = [c.historical && t('asof', {d: new Date(c.as_of * 1000).toLocaleString(prefs.lang, {dateStyle: 'medium', timeStyle: 'short'})}), t(SAY[c.status]), t('fromn', {n: c.used}), out.length && t('leftout', {l: out.join(', ')})].filter(Boolean).join(' ');
+  sheet.clearPins(); sheet.clearMarks(); answered = []; sheet.origin(c.lat, c.lon); if (first) { sheet.touched = false; sheet.fit(c.demo ? TOWN : around(c.lat, c.lon, 7)); }
+  // As the search tightens, the view follows it, unless the person has moved the map themselves.
+  else if (c.best && c.reports.length > was && !sheet.touched) sheet.fit(frameOf([...c.cells, ...c.reports.filter(r => r.smell && r.used).map(r => [r.lat, r.lon])]));
+  sheet.draw(sheet.main, c.cells);
+  const p = c.predictions.at(-1); if (p && p.target >= c.now - 1800) for (const [a, o] of p.points) sheet.ring(sheet.main, a, o, .48, 'forecast');
+  fresh = new Set(c.reports.slice(was)); answers(c.reports);
+  c.next.forEach((n, i) => probe([n.lat, n.lon], i + 1, {tip: t(c.best ? 'tipbest' : 'tipask'), click: () => c.best ? liveFuture(c, n) : say(t('askhere'))}));
+  for (const s of c.suspects) sheet.pin(s.lat, s.lon, 'site', {tip: s.name});
+  setWind(c.wind); $('#sus').hidden = !c.suspects.length; $('#sus ul').replaceChildren(...c.suspects.map(s => row(s.name, pct(s.share))));
+  $('#preds').replaceChildren(...c.predictions.map(p => row(t('sealedfor', {t: clock(p.target)}), p.checked ? t('matched', {a: p.matched, b: p.checked}) : t('waiting'))));
+  $('#evidence').href = apiUrl(`/case/${c.id}/evidence`); $('#rep').hidden = c.reports.length < 2; $('#pre').hidden = $('#str').hidden = c.historical; people(c.witnesses); tape(c.reports, was);
+  sheet.setTrails(c.reports.filter(r => r.smell && r.used), c.paths); stopTrace(); setBack(18);
+  if (first) { history.replaceState(null, '', '#' + c.id); if (owners[c.id]) invite(c); for (const d of $$('#case details')) d.open = false; $('#hours').hidden = true; $('#strtext').textContent = t('strpick'); beat(); const m = mem.get('place'); if (m && !c.demo && c.best && !c.historical) street(m, true); }
+  if (myPlace) house(myPlace); gates(); }
+// The smallest frame that holds these areas and answers, at least a few km wide so there is context around them.
+function frameOf(points, km = 3.5) { const a = points.map(p => p[0]), o = points.map(p => p[1]), lat = (Math.min(...a) + Math.max(...a)) / 2, lon = (Math.min(...o) + Math.max(...o)) / 2, m = around(lat, lon, km); return [[Math.min(m[0][0], ...a), Math.min(m[0][1], ...o)], [Math.max(m[1][0], ...a), Math.max(m[1][1], ...o)]]; }
+const around = (lat, lon, km) => { const a = km / 110.57, o = km / (111.32 * Math.cos(lat * Math.PI / 180)); return [[lat - a, lon - o], [lat + a, lon + o]]; };
+// The strip under the stamps: every report in order, newest at the end.
+function tape(list, was) { const el = $('#ticker'), y = list.filter(r => r.smell).length; $('#ryes i').textContent = y || ''; $('#rno i').textContent = list.length - y || '';
+  el.replaceChildren(...list.map((r, i) => { const li = document.createElement('li'); li.className = (r.smell ? 'y' : 'n') + (was && i >= was ? ' in' : ''); li.style.setProperty('--i', i - was); const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b> <em></em> <span dir="ltr">${clock(r.t)} ${r.lat.toFixed(3)}, ${r.lon.toFixed(3)}</span>`; b.querySelector('em').textContent = t(r.smell ? 's_yes' : 's_no');
+    b.onclick = () => { const q = sheet.project(r.lat, r.lon), at = answered.find(p => { const z = sheet.project(p.lat, p.lon); return Math.hypot(z.x - q.x, z.y - q.y) < 14; }); if (at) sheet.point(at); }; li.append(b); return li; }));
+  el.scrollTo({left: prefs.lang === 'ar' ? -el.scrollWidth : el.scrollWidth, behavior: still() || !was ? 'auto' : 'smooth'}); if (was && list.length > was) tick(); }
+function press(yes) { const b = $(yes ? '#ryes' : '#rno'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); stamp(); buzz(18); }
+
+let heard = {};
+function arrived(w) { if (heard.id === cur.id) { if (w.answered > heard.answered) say(t('newanswer')); else if (w.not_sure > heard.not_sure) say(t('notcounted')); else if (!w.waiting && $('#msg').textContent === t('asked')) say(); }
+  heard = {id: cur.id, answered: w.answered, not_sure: w.not_sure}; }
+function people(w) { arrived(w); const mine = !!owners[cur.id]; $('#vol').hidden = !mine || cur.historical;
+  $('#asknow').hidden = !mine || cur.historical || !w.available; $('#readytext').textContent = w.available === 1 ? t('readyone') : t('readymany', {n: w.available});
+  $('#voltext').textContent = w.available ? t('volpick') : w.recent ? t('allrecent') : t('nobody');
+  $('#score').replaceChildren(...(w.asked ? [row(t('c_asked'), w.asked), row(t('c_ans'), w.answered), w.waiting ? row(t('c_wait'), w.waiting) : '', w.no_reply ? row(t('c_none'), w.no_reply) : '', w.not_sure ? row(t('c_unsure'), w.not_sure) : '', w.answered >= 10 ? row(t('c_ours'), w.ours) : '', w.answered >= 10 ? row(t('c_simple'), w.simple) : ''] : []));
+  $('#scorenote').textContent = w.asked ? `${w.answered < 10 ? t('scorewait', {n: w.answered}) : t('scorehow')} ${t('silence')}` : ''; }
+async function invite(c) { const near = /^(localhost|127\.|\[::1\])/.test(location.hostname), u = `${location.origin}/v/${c.id}`; $('#qr').hidden = $('#copyv').hidden = near;
+  if (near) { $('#invitetext').replaceChildren(t('localqr') + ' ', Object.assign(document.createElement('a'), {href: LIVE_SITE, textContent: LIVE_SITE.replace('https://', '')})); return; }
+  $('#invitetext').textContent = t(c.demo ? 'scan' : 'invitetext'); $('#copyv').onclick = () => copy(u);
+  const {default: qrcode} = await import('qrcode-generator'), q = qrcode(0, 'M'); q.addData(u); q.make(); $('#qr').innerHTML = q.createSvgTag({cellSize: 4, margin: 0, scalable: true}); }
+const copy = async u => { try { await navigator.clipboard.writeText(u); say(t('copied')); } catch { say(u); } };
+async function beat() { clearTimeout(timer); if (!cur) return; const id = cur.id; if (!document.hidden && !busy && !live) try { const p = await api(`/api/cases/${id}/pulse`); if (cur?.id === id && !playing && !busy) { if (p.reports !== cur.reports.length) { const d = await api('/api/cases/' + id); if (cur?.id === id && !busy) { const n = cur.reports.length; await paint(d); for (const r of d.reports.slice(n)) press(r.smell); } } else if (JSON.stringify(p.witnesses) !== JSON.stringify(cur.witnesses)) { cur.witnesses = p.witnesses; people(p.witnesses); gates(); } } } catch {} if (cur?.id === id) timer = setTimeout(beat, 3000); }
+document.addEventListener('visibilitychange', () => document.hidden || beat());
+const impact = i => { const f = v => num(areaOf(v), 0), u = areaUnit(); return i.before && i.after ? Math.round(i.before) === Math.round(i.after) ? t('thanks') : t(i.after < i.before ? 'narrowed' : 'widened', {a: f(i.before), b: f(i.after), u}) : !i.before && i.after ? t('firstlead') : t('thanks'); };
+async function report(smell, kind, btn) { const p = await locate(btn), d = await api(`/api/cases/${cur.id}/reports`, {...p, smell, kind: kind || cur.target, device}); press(smell); await paint(d); say(impact(d.impact)); }
+const chips = (el, fn, skip) => $(el).replaceChildren(...Object.keys(KINDS).filter(k => k !== skip).map(k => { const b = document.createElement('button'); b.textContent = smellName(k); b.dataset.kind = k; b.onclick = () => fn(k, b); return b; }));
+let kind = null, started = null; act('#new', async () => { await morph(() => show('begin')); kind = started = null; chips('#kinds', (k, b) => { kind = k; tick(); tell('#go', ''); $$('#kinds button').forEach(x => x.setAttribute('aria-pressed', x === b)); }); });
+act('#go', async btn => { if (!kind) throw Error(t('picksmell'));
+  // If the case was made but the first answer failed, pressing again sends only the answer.
+  if (started?.kind !== kind) { const p = await locate(btn); tell(btn, t('starting')); const c = await api('/api/cases', {title: 'Smell of ' + KINDS[kind], kind, ...p}); owners[c.id] = c.owner; mem.set('owners', owners); started = {id: c.id, kind, p}; }
+  const s = started; tell(btn, t('starting')); let d; try { d = await api(`/api/cases/${s.id}/reports`, {...s.p, smell: true, kind: s.kind, device}); }
+  catch (x) { if (x.status !== 429) throw Error(t('noreport') + ' ' + x.message); d = await api('/api/cases/' + s.id); }
+  started = null; tell(btn, ''); await paint(d); press(true); $('#vol').open = true; say(t('casestarted')); });
+act('#ryes', b => report(true, undefined, b)); act('#rno', b => report(false, undefined, b));
+act('#rdiff', async () => { chips('#rkinds', async k => { tell('#rkinds', ''); try { await report(true, k, '#rkinds'); $('#rkinds').hidden = true; } catch (e) { tell('#rkinds', e.cancel ? '' : e.message); } }, cur.target); $('#rkinds').hidden = !$('#rkinds').hidden; });
+const seedOf = () => { const s = new URLSearchParams(location.search).get('seed'); return s && /^\d{1,6}$/.test(s) ? +s : null; };
+act('#demo', async () => { const s = seedOf(), d = await api('/api/demo' + (s === null ? '' : '?seed=' + s), {}); owners[d.id] = d.owner; mem.set('owners', owners); await paint(d); });
+act('#ask', async () => { busy = true; try { const n = cur.reports.length, id = cur.id, d = await api(`/api/demo/${id}/ask`, {}); if (cur?.id !== id) return; for (const r of d.reports.slice(n)) { press(r.smell); if (!still()) await wait(260); if (cur?.id !== id) return; } await paint(d); } finally { busy = false; } });
+act('#reveal', async () => { const id = cur.id, r = await api(`/api/demo/${id}/reveal`); if (cur?.id !== id) return; await morph(() => { named([r.lat, r.lon], t('hidden'), 'source'); if (cur.best) sheet.link(sheet.main, cur.best, [r.lat, r.lon], 'gap'); $('#head').textContent = t('offby', {d: dist(r.error_km)}); $('#detail').textContent = t(cur.best ? 'revealed' : 'revealed0'); }); stamp(); });
+async function askOne() { const r = await api(`/api/cases/${cur.id}/ask`, {n: 1}, ownerHead()); cur.witnesses = r.witnesses; people(r.witnesses); say(t('asked')); } act('#blind', askOne); act('#now', askOne);
+act('#predict', async () => { await paint(await api(`/api/cases/${cur.id}/predict`, {})); $('#pre').open = true; stamp(); say(t('sealed')); }); act('#share', () => copy(location.origin + '/#' + cur.id));
+
+// ---- Wind the clock back. 18 is now; each step is ten minutes earlier. ----
+let auto = 0, settle = 0;
+function setBack(v) { $('#back').value = v; const m = Math.round((18 - v) * 10); $('#backt').textContent = m ? t('ago', {n: m}) : ''; sheet.back(18 - v); }
+$('#back').oninput = e => { stopTrace(); const v = +e.target.value, was = $('#back').dataset.v ?? 18; sheet.hold(true); sheet.rate(v < was ? -3.2 : 3.2); $('#back').dataset.v = v; setBack(v); clearTimeout(settle); settle = setTimeout(rest, 160); };
+function rest() { sheet.hold(false); sheet.rate(+$('#back').value >= 18 ? 1 : 0); }
+function stopTrace() { cancelAnimationFrame(auto); auto = 0; clearTimeout(settle); sheet.main.area.g.classList.remove('wait'); }
+// Runs time backwards by itself: the ink wind reverses, and each "yes" is drawn back towards where the air came from.
+function trace(from, paths, step, end) { stopTrace(); sheet.setTrails(from, paths); sheet.main.area.g.classList.add('wait'); const t0 = performance.now(), ms = still() ? 1 : 4200; sheet.rate(-3.2); paper();
+  return new Promise(ok => { const run = n => { const k = Math.min(1, (n - t0) / ms); step(Math.max(0, k) * 18); if (k < 1) auto = requestAnimationFrame(run); else { auto = 0; sheet.rate(1); sheet.main.area.g.classList.remove('wait'); sheet.back(18, true); cap(end, 9000); ok(); } }; auto = requestAnimationFrame(run); }); }
+act('#trace', async () => { drawer(false); cap(t('tracing')); trace(cur.reports.filter(r => r.smell && r.used), cur.paths, k => setBack(18 - k), t('overlap')); });
+
+// ---- My street ----
+let myPlace = null, home1 = null; function house(p) { myPlace = p; if (home1) sheet.unpin([home1]); home1 = sheet.pin(p.lat, p.lon, 'home', {tip: t('yourplace')}); }
+async function street(p, quiet) { try { const d = await api(`/api/cases/${cur.id}/street`, p), h = d.hours, m = h.reduce((a, b) => b.chance > a.chance ? b : a); house(p); $('#str').open = true; $('#hours').hidden = false;
+  $('#hours').replaceChildren(...h.map(x => { const e = document.createElement('div'), i = document.createElement('i'); i.style.height = Math.max(3, x.chance * 74) + 'px'; e.append(pct(x.chance), i, x.t === h[0].t ? t('now') : clock(x.t).replace(/\s?[ap]\.?m\.?/i, '')); return e; }));
+  $('#strtext').textContent = m.chance < .1 ? t('st_no') : t(m.chance < .4 ? 'st_maybe' : 'st_likely') + ' ' + t(m.t === h[0].t ? 'st_now' : 'st_at', {p: pct(m.chance), t: clock(m.t)}); } catch (e) { if (!quiet) throw e; } }
+act('#pick', async () => { dropTap(); picking = true; drawer(false); cap(t('tapstreet')); }); act('#here', async b => { const p = await locate(b); if (!cur.demo) mem.set('place', p); await street(p); });
+async function mapClick(at) { sheet.point(null); const p = {lat: +at.lat.toFixed(3), lon: +(((at.lon + 540) % 360) - 180).toFixed(3)};
+  if (tap) { if (sheet.cam.z < 11) { sheet.look(at.lat, at.lon, Math.min(13, sheet.cam.z + 5)); cap(t('zoomin')); return; } const w = tap; tap = null; return w.ok(p); }
+  if (!picking || !cur) return; picking = false; cap(''); say(); if (!cur.demo) mem.set('place', p); try { await street(p); drawer(true); } catch (x) { tell('#pick', x.message); } }
+
+// ---- Replay ----
+let film = null, playing = null; function stopReplay() { clearInterval(playing); playing = null; $('#runrep').textContent = t('playb'); }
+async function loadFilm() { if (film?.id === cur.id && film.n === cur.reports.length) return; const id = cur.id, n = cur.reports.length, d = await api(`/api/cases/${id}/replay`); film = {id, n, f: d.frames}; $('#slide').max = film.f.length - 1; $('#slide').value = film.f.length - 1; graph(film.f.length - 1); }
+function graph(k) { const f = film.f, m = Math.log(620), x = i => f.length < 2 ? 350 : 10 + i * 340 / (f.length - 1), y = a => 66 - Math.log(Math.max(1, a)) / m * 58, s = f.map((q, i) => `${x(i)},${y(q.area_km2)}`).join(' ');
+  $('#graph').innerHTML = `<polyline points="${s}" class="gl"/><line x1="${x(k)}" x2="${x(k)}" y1="2" y2="72" class="gc"/>`; const q = f[k]; $('#slidetext').textContent = t(q.status === 'not_enough_evidence' ? 'rep_none' : 'rep_area', {n: q.n, a: area(q.area_km2)}); }
+function frame(k) { const f = film.f[k]; $('#slide').value = k; graph(k); counter(f.status === 'not_enough_evidence' ? null : f.area_km2); sheet.draw(sheet.main, f.cells); const used = cur.reports.filter(r => r.used), old = k ? film.f[k - 1].n : 0; fresh = new Set(used.slice(old, f.n)); answers(used.slice(0, f.n)); }
+$('#rep').addEventListener('toggle', () => { if ($('#rep').open) loadFilm().catch(e => tell('#runrep', e.message)); else if (cur && film?.id === cur.id) { stopReplay(); draw(cur); } });
+$('#slide').oninput = e => { stopReplay(); if (!film) return; const v = +e.target.value; sheet.hold(true); sheet.rate(v < (film.at ?? film.f.length - 1) ? -3.2 : 3.2); film.at = v; frame(v); clearTimeout(settle); settle = setTimeout(() => { sheet.hold(false); sheet.rate(1); }, 420); };
+act('#runrep', async () => { if (playing) return stopReplay(); await loadFilm(); let k = 0; frame(0); playing = setInterval(() => { if (++k >= film.f.length) { stopReplay(); return; } frame(k); }, 1300); $('#runrep').textContent = t('stop'); });
+
+// ---- Tracing paper: "if yes" on one side of the edge, "if no" on the other ----
+let at = 50;
+// Starts the edge right through the current best guess, so both possible areas show at once.
+function lay([lat, lon]) { const m = middle(), side = innerWidth > 800 ? 100 - Math.abs(2 * m - 100) : 100, lo = m - side * .32, hi = m + side * .32, x = Math.max(lo, Math.min(hi, sheet.project(lat, lon).x / sheet.cam.w * 100)); $('#split').style.setProperty('--mid', x + '%'); slide(x); }
+function slide(p, ease) { at = Math.max(0, Math.min(100, p)); const s = $('#split'), h = $('#handle'); s.classList.toggle('ease', !!ease); h.classList.toggle('ease', !!ease); $('#side-yes').style.clipPath = `inset(0 ${100 - at}% 0 0)`; $('#side-no').style.clipPath = `inset(0 0 0 ${at}%)`; h.style.transform = `translateX(${at / 100 * sheet.cam.w}px)`; h.setAttribute('aria-valuenow', Math.round(at)); h.setAttribute('aria-valuetext', `${t('ifyes')} ${Math.round(at)}%, ${t('ifno')} ${Math.round(100 - at)}%`); }
+function split(f, before, centre, tone) { $('#split').hidden = $('#handle').hidden = !f; $('#overlay').classList.toggle('off', !!f); document.body.classList.toggle('splitting', !!f); if (!f) { sheet.draw(sheet.yes, []); sheet.draw(sheet.no, []); return; }
+  for (const k of ['yes', 'no']) { const l = sheet[k]; l.under.replaceChildren(); sheet.draw(l, f[k].cells, {ghost: f.before.cells}); sheet.ring(l, centre[0], centre[1], 2, 'circle'); if (f[k].moved_km > .1) sheet.link(l, centre, f[k].best, 'gap'); $(k === 'yes' ? '#ky' : '#kn').textContent = area(f[k].area_km2); }
+  sheet.sync(); }
+{ const h = $('#handle'); let grab = null; h.addEventListener('pointerdown', e => { e.preventDefault(); h.setPointerCapture(e.pointerId); grab = e.clientX - at / 100 * sheet.cam.w; sheet.hold(true); h.focus({preventScroll: true}); });
+  h.addEventListener('pointermove', e => { if (grab !== null) slide((e.clientX - grab) / sheet.cam.w * 100); }); for (const n of ['pointerup', 'pointercancel']) h.addEventListener(n, () => { if (grab !== null) { grab = null; sheet.hold(false); paper(); } });
+  h.addEventListener('keydown', e => { const d = {ArrowLeft: -4, ArrowRight: 4, Home: -100, End: 100}[e.key]; if (d) { e.preventDefault(); slide(at + d); } }); addEventListener('resize', () => slide(at)); }
+// The middle of the free part of the map, so the edge starts beside the clipboard and not under it.
+const middle = () => innerWidth > 800 ? (board.getBoundingClientRect()[prefs.lang === 'ar' ? 'left' : 'right'] + (prefs.lang === 'ar' ? 0 : sheet.cam.w)) / 2 / sheet.cam.w * 100 : 50;
+
+// Moves the edge aside so the reply that came true fills the free part of the map, with the handle still in reach.
+const turn = yes => { const px = 30 / sheet.cam.w * 100, m = middle(), left = innerWidth > 800 && prefs.lang !== 'ar' ? 2 * m - 100 : 0, right = innerWidth > 800 && prefs.lang === 'ar' ? 2 * m : 100; slide(yes ? right - px : left + px, true); };
+
+// ---- One more person: two possible futures ----
+const H = p => p <= 0 || p >= 1 ? 0 : -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p)), info = f => H(f.before.support) - f.p_yes * H(f.yes.support) - (1 - f.p_yes) * H(f.no.support);
+const FAIL = 38, GOOD = [36, 18, 7, 4, 35, 21, 38]; let more = {seed: 36, data: null, who: 'you', shown: false}, live = null;
+function panel(f) { $('#fut').hidden = false; for (const [k, s] of [['yes', 'y'], ['no', 'n']]) { $('#a' + s).textContent = area(f[k].area_km2); $('#b' + s).textContent = pct(f[k].support); $('#v' + s).textContent = dist(f[k].moved_km); }
+  $('#say2').textContent = t('expect', {p: pct(f.p_yes), a: area(f.before.area_km2), b: pct(f.before.support)}); $$('#who button').forEach(b => b.setAttribute('aria-pressed', b.dataset.who === more.who)); }
+const knownPts = d => d.known.map(p => ({smell: p.smell, lat: d.people[p.i][0], lon: d.people[p.i][1], t: 0}));
+function drawMore() { const d = more.data, f = d[more.who], known = new Map(d.known.map(p => [p.i, p.smell])); sheet.clearPins(); sheet.clearMarks(); sheet.origin(40.4, -79.92); setWind(d.wind); sheet.setTrails([], {}); sheet.back(0);
+  if (f) split({...f, before: d.start.before}, 0, d.start.centre); else { split(null); sheet.draw(sheet.main, d.start.before.cells); sheet.ring(sheet.main, ...d.start.centre, 2, 'circle'); }
+  d.people.forEach((p, i) => { if (f && f.i === i) { more.shown ? answer(p, d.answers[more.who], {size: 'big'}) : probe(p, '?', {name: t('beingasked')}); return; } if (known.has(i)) answer(p, known.get(i)); else person(p, more.shown || busy ? {} : {tip: t('tapask'), click: () => pickMore(i)}); });
+  if (more.shown) named(d.source, t('hidden'), 'source'); if (f) panel(f); }
+async function loadMore(seed) { await morph(() => { show('more'); sheet.fit(TOWN); for (const s of ['#fut', '#rev', '#out', '#mback']) $(s).hidden = true; for (const s of ['#mt', '#mnote', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = false; $('#mnote').textContent = t('mnote'); $('#mh').textContent = t('mh'); });
+  live = null; more = {seed, data: null, who: 'you', shown: false}; say(t('setting')); const d = await api('/api/one-more', {seed}); if (more.seed !== seed || $('#more').hidden) return; more.data = d; say(); drawMore(); }
+async function pickMore(i) { if (busy) return; busy = true; cap(''); say(t('working')); try { const seed = more.seed, d = await api('/api/one-more', {seed, pick: i}); if ($('#more').hidden || more.seed !== seed) return; more.data = d; more.who = 'you'; say(); sheet.fit(frameOf([...d.you.yes.cells, ...d.you.no.cells, d.people[d.you.i]]), false, 56); lay(d.start.centre);
+    await morph(() => { $('#mt').hidden = true; $('#rev').hidden = false; $('#mh').textContent = t('mh2'); busy = false; drawMore(); }); paper(); const r = info(d.you) / Math.max(info(d.app), 1e-6);
+    $('#say2').textContent = (d.you.i === d.app.i ? t('samepick') : r >= 1.05 ? t('better') : r >= .95 ? t('aswell') : t('partwell', {p: pct(Math.max(0, r))})) + ' ' + $('#say2').textContent; } catch (e) { say(e.message); } finally { busy = false; } }
+$$('#who button').forEach(b => b.onclick = () => { more.who = b.dataset.who; drawMore(); if (more.shown) turn(more.data.answers[more.who]); });
+act('#rev', async () => { const d = await api('/api/one-more', {seed: more.seed, pick: more.data.you.i, reveal: true}); more.data = d; more.shown = true; const a = d.answers.app, f = d.app, up = (a ? f.yes : f.no).support > f.before.support, right = d.lead_error_km <= 2, o = $('#out'), h = document.createElement('h3'), p = document.createElement('p');
+  h.textContent = t('leadoff', {d: dist(d.lead_error_km)}); p.textContent = [t(d.answers.you ? 'yousaid_y' : 'yousaid_n'), t(a ? 'appsaid_y' : 'appsaid_n'), t(up === right ? 'rightway' : up ? 'mis_wrong' : 'mis_good')].join(' ');
+  await morph(() => { $('#rev').hidden = true; o.hidden = false; o.replaceChildren(h, p); drawMore(); }); turn(d.answers[more.who]); stamp(); });
+act('#more1', () => loadMore(36)); act('#mnew', () => loadMore(GOOD[(GOOD.indexOf(more.seed) + 1) % GOOD.length])); act('#mfail', () => loadMore(FAIL));
+act('#mtrace', async () => { const d = more.data; if (d) { split(null); drawer(false); sheet.draw(sheet.main, d.start.before.cells); cap(t('tracing')); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => sheet.back(k), t('overlap')).then(() => setTimeout(() => more.data === d && !$('#more').hidden && !auto && d[more.who] && drawMore(), 2500)); } });
+async function liveFuture(c, n) { if (busy) return; busy = true; say(t('working')); try { const f = await api(`/api/cases/${c.id}/futures?lat=${n.lat}&lon=${n.lon}`); if (cur?.id !== c.id) return; clearTimeout(timer); sheet.fit(frameOf([...f.yes.cells, ...f.no.cells]), false, 56); lay(f.centre);
+    await morph(() => { const {lat, lon} = c; show('more'); sheet.origin(lat, lon); live = {c, n}; more = {who: 'you', shown: false}; $('#simtag').hidden = !c.demo; $('#mh').textContent = t('mh3'); for (const s of ['#mt', '#rev', '#out', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = true; $('#mback').hidden = false; $('#mnote').textContent = t('possible'); setWind(c.wind);
+      split(f, 0, f.centre); for (const r of c.reports) if (r.used) answer([r.lat, r.lon], r.smell); probe(f.spot, '?', {name: t('beingasked')}); panel(f); }); paper(); $('#mback').onclick = () => { live = null; morph(() => { show('case'); cur = null; draw(c); }); }; } catch (e) { say(e.message); } finally { busy = false; } }
+act('#whatif', async () => { if (cur.next[0]) await liveFuture(cur, cur.next[0]); });
+
+// ---- Six questions ----
+let game = {seed: 0, picks: []}; async function play(seed) { if (seed !== undefined) { await morph(() => { show('game'); sheet.fit(TOWN); $('#gs').replaceChildren(); $('#gh').textContent = t('gh'); }); game = {seed, picks: []}; }
+  const g = await api('/api/challenge', game); if ($('#game').hidden) return; sheet.clearPins(); sheet.clearMarks(); sheet.origin(40.4, -79.92); setWind(g.wind); const seen = new Map([...g.start, ...g.picks].map(p => [p.i, p.smell])), mine = new Set(g.picks.map(p => p.i)), done = !!g.you; $('#gt').hidden = done;
+  g.people.forEach((p, i) => { if (seen.has(i)) return answer(p, seen.get(i), mine.has(i) ? {size: 'big'} : {}); person(p, done ? {} : {tip: t('tapask'), click: async () => { if (busy) return; busy = true; say(); game.picks.push(i); try { await play(); tick(); buzz(10); } catch (e) { game.picks.pop(); say(e.message); } busy = false; }}); });
+  if (!done) { $('#gh').textContent = t('gh'); $('#gs').replaceChildren(Object.assign(document.createElement('p'), {className: 'km', innerHTML: `<b>${g.left}</b><span></span>`})); $('#gs span').textContent = t(g.left === 1 ? 'q1' : 'qn'); return; }
+  const y = g.you.error_km, a = g.app.error_km; $('#gh').textContent = t(a < y ? 'g_app' : a > y ? 'g_you' : 'g_tie'); const ul = Object.assign(document.createElement('ul'), {className: 'rows'}); ul.append(row(t('you'), t('off', {d: dist(y)})), row(t('app'), t('off', {d: dist(a)}))); $('#gs').replaceChildren(ul);
+  g.app.picks.forEach((p, n) => probe(g.people[p.i], n + 1, {tip: t('appq', {n: n + 1})})); named(g.you.guess, t('yourguess'), 'guess you'); named(g.app.guess, t('appguess'), 'guess'); named(g.source, t('hidden'), 'source'); sheet.link(sheet.main, g.you.guess, g.source, 'gap'); sheet.link(sheet.main, g.app.guess, g.source, 'gap'); }
+const dice = () => Math.floor(Math.random() * 1e6); act('#play', () => play(seedOf() ?? dice())); act('#again', () => play(dice())); act('#same', () => play(game.seed));
+async function real() { const d = await (await fetch(new URL('../pittsburgh.json', import.meta.url))).json(); await morph(() => { show('real'); sheet.origin(40.4, -79.9); sheet.fit([[40.27, -80.02], [40.46, -79.8]]); sheet.draw(sheet.main, d.cells, {step: 1}); for (const [n, p] of Object.entries(d.plants)) named(p, n, 'site'); named(d.best, t('bestmatch'), 'guess'); $('#realnum').innerHTML = `<b>${dist(d.error_km).split(' ')[0]}</b><span>${miles() ? 'mi' : 'km'}</span>`; $('#realtext').textContent = t('realtext', {n: num(d.reports)}); }); }
+act('#proof', real);
+
+// ---- Home, settings, start-up ----
+let first = null;
+async function welcome() { await morph(() => { live = null; show('start'); sheet.fit(TOWN); }); history.replaceState(null, '', location.pathname + location.search); const me = hero;
+  try { const d = first ||= await api('/api/one-more', {seed: 36}); if (hero !== me) return; sheet.origin(40.4, -79.92); setWind(d.wind); d.people.forEach((p, i) => { const k = d.known.find(q => q.i === i); k ? answer(p, k.smell) : person(p); });
+    await wait(600); if (hero !== me) return; sheet.draw(sheet.main, d.start.before.cells); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => hero === me && sheet.back(k), t('simexample')); } catch {} }
+$('#home').onclick = welcome;
+const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'real') real(); else if (id === 'game') play(); sheet.sync(); };
+const panelAgain = () => { const {c, n} = live; live = null; cur = c; liveFuture(c, n); };
+function legend() { $('#slang').replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $$('.seg[data-pref] button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const p = mem.get('place'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
+const knobs = () => ({quality: prefs.quality, still: prefs.still, wind: prefs.wind});
+async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); legend(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) redraw(); if (k === 'large') sheet.sync(); }
+$$('.seg[data-pref] button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; prefs[k] = b.value; tick(); changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
+$('#slang').onchange = e => { prefs.lang = e.target.value; changed('lang'); };
+$('#sforget').onclick = () => { mem.set('place', null); myPlace = null; if (home1) sheet.unpin([home1]); home1 = null; legend(); };
+$('#legend').addEventListener('beforetoggle', e => { if (e.newState === 'open') { legend(); paper(); } });
+if (!('popover' in HTMLElement.prototype)) { const l = $('#legend'); l.hidden = true; $('#gear').onclick = () => { legend(); l.hidden = !l.hidden; }; $('#sclose').onclick = () => l.hidden = true; }
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('#legend').matches(':popover-open')) $('#legend').hidePopover(); });
+
+// ---- The clipboard is a drawer on phones. It only ever moves by transform. ----
+const board = $('#board'); let up = false; function peek() { return innerHeight * .47; }
+function drawer(open) { up = open; board.classList.toggle('up', open); $('#grip').setAttribute('aria-expanded', open); board.style.transform = ''; }
+{ const g = $('#grip'); let y0 = null, moved = 0; g.addEventListener('pointerdown', e => { if (innerWidth > 800) return; g.setPointerCapture(e.pointerId); y0 = e.clientY; moved = 0; board.classList.add('drag'); sheet.hold(true); });
+  g.addEventListener('pointermove', e => { if (y0 === null) return; moved = e.clientY - y0; const h = board.offsetHeight, base = up ? 0 : h - peek(); board.style.transform = `translateY(${Math.max(0, Math.min(h - 60, base + moved))}px)`; });
+  const drop = () => { if (y0 === null) return; y0 = null; board.classList.remove('drag'); sheet.hold(false); drawer(Math.abs(moved) < 6 ? !up : moved < 0); paper(); }; g.addEventListener('pointerup', drop); g.addEventListener('pointercancel', drop);
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drawer(!up); } }); }
+
+async function openHash() { const id = location.hash.slice(1); if (id.length < 2 || cur?.id === id && !$('#case').hidden) return;
+  try { const c = await api('/api/cases/' + encodeURIComponent(id)); if (location.hash.slice(1) !== id) return; stopReplay(); live = null; await morph(() => { show('case'); cur = null; draw(c); }); } catch (e) { await welcome(); say(e.message); } }
+addEventListener('hashchange', openHash);
+async function startEngine() { try { const {createEngine} = await import('./engine.js'); const e = await createEngine($('#map'), sheet, {onClick: mapClick, opts: knobs(), onLost: v => document.body.classList.toggle('plain', v)}); sheet.attach(e); sheet.sync(); window.__engine = e; } catch (e) { console.warn('The map could not start. Showing plain paper.', e); document.body.classList.add('plain'); } }
+applyRoot(); grain(); await loadWords(); applyPrefs(); legend(); slide(50); if (location.hash.length > 2) openHash(); else welcome();
+('requestIdleCallback' in window ? requestIdleCallback : setTimeout)(startEngine);
+function applyRoot() { const r = document.documentElement; r.dataset.ink = prefs.ink; r.dataset.still = prefs.still ? '1' : '0'; r.dataset.text = prefs.large ? 'large' : 'normal'; }

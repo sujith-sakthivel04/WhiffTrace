@@ -1,0 +1,114 @@
+// The survey sheet: camera, contours, trails, pins and callouts.
+// It draws on plain paper by itself. The map engine (engine.js) is attached later and drives the same camera.
+import {Contours} from './contours.js';
+
+const NS = 'http://www.w3.org/2000/svg', BASE = 12, RAD = Math.PI / 180;
+export const $ = (s, r = document) => r.querySelector(s);
+export const svg = (n, a = {}) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+const X = (lon, z) => (lon + 180) / 360 * 512 * 2 ** z;
+const Y = (lat, z) => (.5 - Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2)) / (2 * Math.PI)) * 512 * 2 ** z;
+const LON = (x, z) => x / (512 * 2 ** z) * 360 - 180;
+const LAT = (y, z) => (2 * Math.atan(Math.exp((.5 - y / (512 * 2 ** z)) * 2 * Math.PI)) - Math.PI / 2) / RAD;
+
+export function createSheet(stage, {onClick, metric, label}) {
+  const cam = {lat: 40.4, lon: -79.92, z: 10.5, w: 1, h: 1};
+  const pinBox = $('#pins', stage), callout = $('#callout', stage), over = $('#overlay', stage), grat = $('#graticule', stage);
+  let engine = null, origin = {lat: 40.4, lon: -79.92}, inset = () => ({}), pins = [], active = null, wind = null;
+  const main = layer(over), yes = layer($('#side-yes svg', stage)), no = layer($('#side-no svg', stage));
+  const trails = svg('g', {class: 'trails'}); main.g.prepend(trails);
+
+  function layer(root) {
+    const g = svg('g'), under = svg('g', {class: 'under'}); root.append(g); g.append(under);
+    return {root, g, under, area: new Contours(g, root.id || root.parentNode.id)};
+  }
+  const project = (lat, lon) => ({x: X(lon, cam.z) - X(cam.lon, cam.z) + cam.w / 2, y: Y(lat, cam.z) - Y(cam.lat, cam.z) + cam.h / 2});
+  const unproject = (x, y) => ({lat: LAT(Y(cam.lat, cam.z) + y - cam.h / 2, cam.z), lon: LON(X(cam.lon, cam.z) + x - cam.w / 2, cam.z)});
+  // Drawing coordinates: pixels at a fixed zoom, measured from the case centre. Panning only moves the group.
+  const plot = (lat, lon) => [X(lon, BASE) - X(origin.lon, BASE), Y(lat, BASE) - Y(origin.lat, BASE)];
+  const kmPx = lat => (Y(lat, BASE) - Y(lat + 1 / 110.57, BASE));
+
+  let lastK = 0;
+  function sync() {
+    const o = project(origin.lat, origin.lon), k = 2 ** (cam.z - BASE);
+    for (const l of [main, yes, no]) l.g.setAttribute('transform', `translate(${o.x} ${o.y}) scale(${k})`);
+    if (Math.abs(k - lastK) > 1e-6) { lastK = k; for (const l of [main, yes, no]) l.area.scale(k); }
+    for (const p of pins) { const q = project(p.lat, p.lon); p.el.style.left = q.x + 'px'; p.el.style.top = q.y + 'px'; }
+    if (active) place();
+    graticule();
+  }
+  // Crosses and edge labels like a printed survey sheet, plus the scale bar.
+  function graticule() {
+    const a = unproject(0, 0), b = unproject(cam.w, cam.h), span = b.lon - a.lon, steps = [30, 10, 5, 2, 1, .5, .2, .1, .05, .02, .01, .005];
+    const step = steps.find(s => span / s >= 3) || .005, dp = step >= 1 ? 0 : step >= .1 ? 1 : step >= .01 ? 2 : 3; let d = '', out = '';
+    for (let lo = Math.ceil(a.lon / step) * step; lo < b.lon; lo += step) { const x = project(cam.lat, lo).x;
+      out += `<text x="${x + 4}" y="11">${Math.abs(lo).toFixed(dp)}°${lo < 0 ? 'W' : 'E'}</text>`; d += `M${x} 0v7`;
+      for (let la = Math.ceil(b.lat / step) * step; la < a.lat; la += step) { const y = project(la, lo).y; d += `M${x - 5} ${y}h10M${x} ${y - 5}v10`; } }
+    grat.innerHTML = `<path d="${d}"/>${out}`;
+    const [f, u] = metric(), per = 40075.017 * Math.cos(cam.lat * RAD) / (512 * 2 ** cam.z) * f, nice = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find(n => n / per > 55) || 5000;
+    const bar = $('#scale', stage); bar.style.width = nice / per + 'px'; bar.textContent = nice + ' ' + u;
+  }
+  function look(lat, lon, z, still) { Object.assign(cam, {lat, lon, z}); if (engine) engine.look(cam, still); else sync(); }
+  function fit([[s, w], [n, e]], still, room = 0) {
+    const p = {top: 40, right: 40, bottom: 40, left: 40, ...inset()}; p.top += room;
+    const W = Math.max(80, cam.w - p.left - p.right), H = Math.max(80, cam.h - p.top - p.bottom);
+    const z = Math.min(16, Math.log2(Math.min(W / (X(e, 0) - X(w, 0)), H / (Y(s, 0) - Y(n, 0)))));
+    const cx = (X(e, z) + X(w, z)) / 2 - (p.left - p.right) / 2, cy = (Y(s, z) + Y(n, z)) / 2 - (p.top - p.bottom) / 2;
+    look(LAT(cy, z), LON(cx, z), z, still);
+  }
+  function size() { const r = stage.getBoundingClientRect(); cam.w = r.width; cam.h = r.height; engine?.resize(); sync(); }
+  new ResizeObserver(size).observe(stage);
+  // Without the engine (still loading, or no WebGL2) a click on the paper still gives a place.
+  stage.addEventListener('click', e => { if (engine || e.target.closest('button,[role=slider]')) return; const r = stage.getBoundingClientRect(); onClick(unproject(e.clientX - r.left, e.clientY - r.top)); });
+
+  // ---- Pins and the one shared callout ----
+  function pin(lat, lon, cls, {text = '', name = '', label: l = '', size: s = '', click, tip} = {}) {
+    const el = document.createElement(click || tip ? 'button' : 'div'); el.className = 'pin ' + cls; if (s) el.dataset.size = s;
+    if (el.type) el.type = 'button';
+    const i = document.createElement('i'); i.textContent = text; el.append(i);
+    if (l) { const b = document.createElement('b'); b.textContent = l; el.append(b); }
+    if (name || tip) el.setAttribute('aria-label', name || tip); else el.setAttribute('aria-hidden', 'true');
+    const p = {lat, lon, el, tip}; pins.push(p); pinBox.append(el);
+    const q = project(lat, lon); el.style.left = q.x + 'px'; el.style.top = q.y + 'px';
+    if (tip) { el.onpointerenter = el.onfocus = () => point(p); el.onpointerleave = el.onblur = () => active === p && point(null); }
+    if (click) el.onclick = e => { e.stopPropagation(); click(e); }; else if (tip) el.onclick = e => { e.stopPropagation(); point(p); };
+    return p;
+  }
+  function unpin(list) { for (const p of list) { p.el.remove(); if (active === p) point(null); } pins = pins.filter(p => !list.includes(p)); }
+  function point(p) {
+    if (active) active.el.classList.remove('active'); active = p; callout.hidden = !p; if (!p) return;
+    p.el.classList.add('active'); callout.textContent = p.tip; place();
+  }
+  // Browsers without CSS anchor positioning get a plain absolute place, flipped by hand near the edges.
+  const anchored = CSS.supports('position-try-fallbacks', 'flip-block');
+  function place() {
+    if (anchored) return; const q = project(active.lat, active.lon), w = callout.offsetWidth, h = callout.offsetHeight;
+    callout.style.left = Math.max(6, Math.min(cam.w - w - 6, q.x - w / 2)) + 'px'; callout.style.top = (q.y - h - 16 < 4 ? q.y + 16 : q.y - h - 16) + 'px';
+  }
+
+  // ---- Trails: each "yes" followed back up the wind. k is how far back, in steps of ten minutes. ----
+  let runs = [];
+  function setTrails(from, paths) {
+    trails.replaceChildren(); runs = []; const first = Object.keys(paths)[0]; if (first === undefined) return;
+    for (const r of from) { const p = paths[String(r.t)] || paths[first], [x, y] = plot(r.lat, r.lon), u = kmPx(r.lat), pts = p.map(q => [x - q[0] * u, y - q[1] * -u, q[2] * u]);
+      const line = svg('path', {'vector-effect': 'non-scaling-stroke'}), puff = svg('circle', {'vector-effect': 'non-scaling-stroke', fill: 'url(#puff)'}); trails.append(puff, line); runs.push({pts, line, puff}); }
+  }
+  function back(k, done) {
+    trails.classList.toggle('done', !!done);
+    trails.style.display = k > 0 ? '' : 'none'; if (k <= 0) return;
+    for (const {pts, line, puff} of runs) { const e = Math.min(k, pts.length - 1), i = Math.floor(e), f = e - i, a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)], m = a.map((v, j) => v + (b[j] - v) * f);
+      line.setAttribute('d', 'M' + pts.slice(0, i + 1).concat([m]).map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')); puff.setAttribute('cx', m[0]); puff.setAttribute('cy', m[1]); puff.setAttribute('r', m[2]); }
+  }
+  function ring(l, lat, lon, km, cls) { const [x, y] = plot(lat, lon); l.under.append(svg('circle', {cx: x, cy: y, r: km * kmPx(lat), class: cls, 'vector-effect': 'non-scaling-stroke'})); }
+  function link(l, a, b, cls) { const p = plot(...a), q = plot(...b); l.under.append(svg('line', {x1: p[0], y1: p[1], x2: q[0], y2: q[1], class: cls, 'vector-effect': 'non-scaling-stroke'})); }
+  const clearMarks = () => { for (const l of [main, yes, no]) l.under.replaceChildren(); };
+
+  return {
+    touched: false, cam, main, yes, no, project, unproject, fit, look, pin, unpin, point, setTrails, back, ring, link, clearMarks, sync,
+    get pins() { return pins; }, get engine() { return engine; },
+    origin(lat, lon) { if (lat === origin.lat && lon === origin.lon) return; origin = {lat, lon}; sync(); },
+    draw(l, cells, o = {}) { l.area.set(cells, origin, plot, o); },
+    clearPins() { unpin([...pins]); }, setInset(f) { inset = f; },
+    wind(w) { wind = w; engine?.wind(w); }, rate(r) { engine?.rate(r); }, hold(v) { engine?.hold(v); }, options(o) { engine?.options(o); },
+    attach(e) { engine = e; engine.wind(wind); }, moved(c) { Object.assign(cam, c); sync(); }
+  };
+}

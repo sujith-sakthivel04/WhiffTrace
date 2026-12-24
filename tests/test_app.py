@@ -1,4 +1,4 @@
-import os, re, tempfile, time
+import os, pathlib, posixpath, re, tempfile, time
 os.environ["DATABASE_URL"] = "sqlite:///" + tempfile.mkdtemp() + "/t.db"
 import numpy as np
 import pytest
@@ -308,7 +308,8 @@ def test_new_deploys_are_not_hidden_by_caches():
         text = f.read_text("utf-8")
         assert "/static/" not in text, f.name
         if f.suffix == ".css":
-            linked += [f"{main.ASSETS}/{u}" for u in re.findall(r"url\(([^)]+)\)", text)]
+            here = main.ASSETS + "/" + f.relative_to(main.STATIC).parent.as_posix()
+            linked += [posixpath.normpath(posixpath.join(here, u)) for u in re.findall(r"url\(([^)]+)\)", text) if not u.strip("'\"").startswith("data:")]
     for x in linked + [main.ASSETS + "/pittsburgh.json"]:
         got = cl.get(x)
         assert got.status_code == 200 and got.headers["cache-control"] == "no-cache", x
@@ -330,15 +331,34 @@ def test_asking_says_why_nobody_can_be_asked(monkeypatch):
 
 
 def test_every_language_has_every_line():
-    text = (main.STATIC / "i18n.js").read_text("utf-8")
-    body = text[text.index("const TEXT="):]
-    cut = [body.index("\n" + x + ":{") for x in ("en", "ta", "hi")] + [body.index("const mem=")]
-    keys = [set(re.findall(r'(?<=[{,\s])(\w+):["{]', body[a:b])) - {"en", "ta", "hi"} for a, b in zip(cut, cut[1:])]
-    assert keys[0] == keys[1] == keys[2] and len(keys[0]) > 50
-    used = set()
-    for name in ("app.js", "volunteer.js", "index.html", "volunteer.html"):
-        used |= set(re.findall(r"""(?:\bt\('|data-t=")(\w+)""", (main.STATIC / name).read_text("utf-8")))
-    assert used <= keys[0], used - keys[0]
+    import json
+    src = pathlib.Path(main.__file__).parent.parent / "web"
+    words = {f.stem: json.loads(f.read_text("utf-8")) for f in (src / "src" / "locales").glob("*.json")}
+    assert set(words) == {"en", "es", "fr", "pt", "ar", "zh"}
+    slots = lambda s: sorted(re.findall(r"\{(\w)\}", s))
+    for lang, w in words.items():
+        assert set(w) == set(words["en"]) and set(w["k"]) == set(words["en"]["k"]), lang
+        assert all(v and slots(v) == slots(words["en"][k]) for k, v in w.items() if k != "k"), lang
+    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "index.html", "volunteer.html"))
+    used = set(re.findall(r"""(?:\bt\('|data-[tl]=")(\w+)""", code))
+    assert len(used) > 50 and used <= set(words["en"]), used - set(words["en"])
+    # Every language the pages offer must be accepted when a volunteer joins.
+    assert all(main.Join(lang=x).lang == x for x in words)
+
+
+def test_the_built_pages_match_the_budget():
+    """The first download stays small, the map engine waits, and only one language is fetched."""
+    first = re.findall(r'(?:src|href)="\./(assets/[^"]+\.js)"', (main.STATIC / "index.html").read_text("utf-8"))
+    code = {f: (main.STATIC / f).read_text("utf-8") for f in first}
+    assert first and sum(len(x) for x in code.values()) < 90_000 and not any("maplibregl" in x for x in code.values())
+    assert len(list((main.STATIC / "assets").glob("??-*.js"))) == 6
+    css = "".join(f.read_text("utf-8") for f in (main.STATIC / "assets").glob("*.css") if "engine" not in f.name)
+    assert "backdrop-filter" not in css and "#F4EFE4".lower() in css.lower()
+
+
+def test_map_archive_is_sent_in_parts():
+    r = cl.get(main.ASSETS + "/pittsburgh.pmtiles", headers={"Range": "bytes=0-6", "Accept-Encoding": "gzip"})
+    assert r.status_code == 206 and r.content == b"PMTiles" and "content-encoding" not in r.headers
 
 
 def test_recent_answer_is_not_nobody_and_score_waits_for_ten(monkeypatch):
