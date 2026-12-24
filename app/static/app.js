@@ -7,10 +7,16 @@ const owners=mem.get('owners',{}),ownerHead=()=>({'X-Owner':owners[cur.id]||''})
 const say=m=>$('#msg').textContent=m||'',css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim(),pct=v=>Math.round(v*100)+'%',clock=s=>new Date(s*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 const tip=s=>Object.assign(document.createElement('span'),{textContent:s});
 const row=(a,b)=>{const e=document.createElement('li'),s=document.createElement('strong');e.append(tip(a),s);s.textContent=b;return e};
-function act(b,fn){$(b).addEventListener('click',async()=>{const e=$(b);if(e.disabled)return;e.disabled=true;say();try{await fn()}catch(x){say(x.message)}e.disabled=false;gates()})}
+function act(b,fn){$(b).addEventListener('click',async()=>{const e=$(b);if(e.disabled)return;e.disabled=true;say();tell(e,'');try{await fn(e)}catch(x){tell(e,x.cancel?'':x.message)}e.disabled=false;gates()})}
+// When the phone cannot give a location, the person taps their place on the map instead.
+let tap=null;const cancelled=()=>Object.assign(Error('cancelled'),{cancel:true});
+function dropTap(){if(tap){const w=tap;tap=null;cap('');w.no(cancelled())}}
+async function locate(btn){dropTap();const screen=hero,note=m=>tell(btn,m);
+  try{const p=await where(note);if(screen!==hero)throw cancelled();note('');return p}catch(x){if(screen!==hero)throw cancelled();if(!x.location)throw x;
+    note(x.message+' '+t('tapmap'));if(!cur)map.setView([20,30],2);cap(t('tapmap'));picking=false;return new Promise((ok,no)=>tap={no,ok:p=>{cap('');note('');ok(p)}})}}
 function gates(){if(cur){$('#predict').disabled=!cur.best||cur.historical;$('#blind').disabled=!cur.witnesses.available}}
 function wipe(){layer.clearLayers();shadeLayer.clearLayers();Sky.clear();$('#caption').hidden=true}
-function show(id){hero++;for(const s of ['start','begin','case','more','game','real'])$('#'+s).hidden=s!==id;wipe();setWind(null);say();picking=false;stopReplay();if(id!=='case'){clearTimeout(timer);cur=null;fitted=null}$('aside').scrollTop=0}
+function show(id){hero++;dropTap();$$('.note').forEach(n=>n.remove());for(const s of ['start','begin','case','more','game','real'])$('#'+s).hidden=s!==id;wipe();setWind(null);say();picking=false;stopReplay();if(id!=='case'){clearTimeout(timer);cur=null;fitted=null}$('aside').scrollTop=0}
 function setWind(w){Sky.wind(w);$('#windtag').hidden=!w;if(w){$('#windtag svg').style.transform=`rotate(${+w.towards}deg)`;$('#windtag span').textContent=`${w.speed} m/s`}}
 const dot=(p,o)=>L.circleMarker(p,{radius:8,color:css('--ink'),weight:2,fillOpacity:1,...o}).addTo(layer);
 const answer=(p,yes,o={})=>dot(p,{fillColor:css(yes?'--smell':'--clear'),...o}),grey=(p,o={})=>dot(p,{radius:5.5,color:css('--panel'),weight:1.5,fillColor:css('--soft'),fillOpacity:.75,...o});
@@ -46,11 +52,16 @@ const copy=async u=>{try{await navigator.clipboard.writeText(u);say('Link copied
 async function beat(){clearTimeout(timer);if(!cur)return;const id=cur.id;if(!document.hidden&&!busy&&$('#more').hidden)try{const p=await api(`/api/cases/${id}/pulse`);if(cur?.id===id&&!playing){if(p.reports!==cur.reports.length)draw(await api('/api/cases/'+id));else if(JSON.stringify(p.witnesses)!==JSON.stringify(cur.witnesses)){cur.witnesses=p.witnesses;people(p.witnesses);gates()}}}catch{}if(cur?.id===id)timer=setTimeout(beat,3000)}
 document.addEventListener('visibilitychange',()=>document.hidden||beat());
 const impact=i=>i.before&&i.after?Math.round(i.before)===Math.round(i.after)?t('thanks'):t(i.after<i.before?'narrowed':'widened',{a:Math.round(i.before),b:Math.round(i.after)}):!i.before&&i.after?t('firstlead'):t('thanks');
-async function report(smell,kind){const p=await where(),d=await api(`/api/cases/${cur.id}/reports`,{...p,smell,kind:kind||cur.target,device});draw(d);say(impact(d.impact))}
+async function report(smell,kind,btn){const p=await locate(btn),d=await api(`/api/cases/${cur.id}/reports`,{...p,smell,kind:kind||cur.target,device});draw(d);say(impact(d.impact))}
 const chips=(el,fn,skip)=>$(el).replaceChildren(...Object.keys(TEXT.en.k).filter(k=>k!==skip).map(k=>{const b=document.createElement('button');b.textContent=smellName(k);b.dataset.kind=k;b.onclick=()=>fn(k,b);return b}));
-let kind=null;act('#new',async()=>{show('begin');kind=null;$('#go').disabled=true;chips('#kinds',(k,b)=>{kind=k;$$('#kinds button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#go').disabled=false})});
-act('#go',async()=>{const p=await where(),c=await api('/api/cases',{title:'Smell of '+TEXT.en.k[kind],kind,...p});owners[c.id]=c.owner;mem.set('owners',owners);draw(await api(`/api/cases/${c.id}/reports`,{...p,smell:true,kind,device}));$('#vol').open=true;say('Case started. Invite neighbours to answer.')});
-act('#ryes',()=>report(true));act('#rno',()=>report(false));act('#rdiff',async()=>{chips('#rkinds',async k=>{try{await report(true,k);$('#rkinds').hidden=true}catch(e){say(e.message)}},cur.target);$('#rkinds').hidden=!$('#rkinds').hidden});
+let kind=null,started=null;act('#new',async()=>{show('begin');kind=started=null;chips('#kinds',(k,b)=>{kind=k;tell('#go','');$$('#kinds button').forEach(x=>x.setAttribute('aria-pressed',x===b))})});
+act('#go',async btn=>{if(!kind)throw Error(t('picksmell'));
+  // If the case was made but the first answer failed, pressing again sends only the answer.
+  if(started?.kind!==kind){const p=await locate(btn);tell(btn,t('starting'));const c=await api('/api/cases',{title:'Smell of '+TEXT.en.k[kind],kind,...p});owners[c.id]=c.owner;mem.set('owners',owners);started={id:c.id,kind,p}}
+  const s=started;tell(btn,t('starting'));let d;try{d=await api(`/api/cases/${s.id}/reports`,{...s.p,smell:true,kind:s.kind,device})}
+  catch(x){if(x.status!==429)throw Error(t('noreport')+' '+x.message);d=await api('/api/cases/'+s.id)}
+  started=null;tell(btn,'');draw(d);$('#vol').open=true;say('Case started. Invite neighbours to answer.')});
+act('#ryes',b=>report(true,undefined,b));act('#rno',b=>report(false,undefined,b));act('#rdiff',async()=>{chips('#rkinds',async k=>{tell('#rkinds','');try{await report(true,k,'#rkinds');$('#rkinds').hidden=true}catch(e){tell('#rkinds',e.cancel?'':e.message)}},cur.target);$('#rkinds').hidden=!$('#rkinds').hidden});
 const seedOf=()=>{const s=new URLSearchParams(location.search).get('seed');return s&&/^\d{1,6}$/.test(s)?+s:null};
 act('#demo',async()=>{const s=seedOf(),d=await api('/api/demo'+(s===null?'':'?seed='+s),{});owners[d.id]=d.owner;mem.set('owners',owners);draw(d)});
 act('#ask',async()=>{busy=true;try{draw(await api(`/api/demo/${cur.id}/ask`,{}))}finally{busy=false}});
@@ -63,8 +74,11 @@ let myPlace=null,homeMark=null;function house(p){myPlace=p;homeMark?.remove();ho
 async function street(p,quiet){try{const d=await api(`/api/cases/${cur.id}/street`,p),h=d.hours,m=h.reduce((a,b)=>b.chance>a.chance?b:a);house(p);$('#str').open=true;$('#hours').hidden=false;
   $('#hours').replaceChildren(...h.map(x=>{const e=document.createElement('div'),i=document.createElement('i');i.style.height=Math.max(3,x.chance*74)+'px';e.append(pct(x.chance),i,x.t===h[0].t?'Now':clock(x.t).replace(/\s?[ap]m/i,''));return e}));
   $('#strtext').textContent=m.chance<.1?'Unlikely to reach this place in the next three hours.':`${m.chance<.4?'It might reach this place':'It will probably reach this place'}. The highest chance is ${pct(m.chance)}, ${m.t===h[0].t?'right now':'around '+clock(m.t)}.`}catch(e){if(!quiet)throw e}}
-act('#pick',async()=>{picking=true;cap('Tap your street on the map.')});act('#here',async()=>{const p=await where();if(!cur.demo)mem.set('place',p);await street(p)});
-map.on('click',async e=>{if(!picking||!cur)return;picking=false;cap('');say();const p={lat:+e.latlng.lat.toFixed(3),lon:+e.latlng.lng.toFixed(3)};if(!cur.demo)mem.set('place',p);try{await street(p)}catch(x){say(x.message)}});
+act('#pick',async()=>{dropTap();picking=true;cap('Tap your street on the map.')});act('#here',async b=>{const p=await locate(b);if(!cur.demo)mem.set('place',p);await street(p)});
+map.on('click',async e=>{if(tap){
+    if(map.getZoom()<12){map.setView(e.latlng,Math.min(14,map.getZoom()+5));cap(t('zoomin'));return}
+    const w=tap,at=e.latlng.wrap();tap=null;return w.ok({lat:+at.lat.toFixed(3),lon:+at.lng.toFixed(3)})}
+  if(!picking||!cur)return;picking=false;cap('');say();const p={lat:+e.latlng.lat.toFixed(3),lon:+e.latlng.lng.toFixed(3)};if(!cur.demo)mem.set('place',p);try{await street(p)}catch(x){tell('#pick',x.message)}});
 
 // ---- Replay ----
 let film=null,playing=null;function stopReplay(){clearInterval(playing);playing=null;$('#runrep').textContent='Play'}
@@ -72,7 +86,7 @@ async function loadFilm(){if(film?.id===cur.id&&film.n===cur.reports.length)retu
 function graph(k){const f=film.f,m=Math.log(620),x=i=>f.length<2?350:10+i*340/(f.length-1),y=a=>66-Math.log(Math.max(1,a))/m*58,s=f.map((q,i)=>`${x(i)},${y(q.area_km2)}`).join(' ');$('#graph').innerHTML=`<polygon points="${x(0)},72 ${s} ${x(f.length-1)},72" fill="var(--well)"/><polyline points="${s}" fill="none" stroke="var(--source)" stroke-width="3" vector-effect="non-scaling-stroke"/><line x1="${x(k)}" x2="${x(k)}" y1="2" y2="72" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
   $('#slidetext').textContent=`After ${f[k].n} answers: ${f[k].status==='not_enough_evidence'?'not enough evidence, so no area is shown.':`${Math.round(f[k].area_km2)} km² left to search.`}`}
 function frame(k){const f=film.f[k];$('#slide').value=k;graph(k);layer.clearLayers();shade(f.cells,cur.lat);const used=cur.reports.filter(r=>r.used),old=k?film.f[k-1].n:0;used.slice(0,f.n).forEach((r,i)=>answer([r.lat,r.lon],r.smell,i>=old?{radius:12,weight:4}:{}));if(myPlace)house(myPlace)}
-$('#rep').addEventListener('toggle',()=>{if($('#rep').open)loadFilm().catch(e=>say(e.message));else if(cur){stopReplay();draw(cur)}});$('#slide').oninput=e=>{stopReplay();film&&frame(+e.target.value)};
+$('#rep').addEventListener('toggle',()=>{if($('#rep').open)loadFilm().catch(e=>tell('#runrep',e.message));else if(cur){stopReplay();draw(cur)}});$('#slide').oninput=e=>{stopReplay();film&&frame(+e.target.value)};
 act('#runrep',async()=>{if(playing)return stopReplay();await loadFilm();let k=0;frame(0);playing=setInterval(()=>{if(++k>=film.f.length){stopReplay();return}frame(k)},1100);$('#runrep').textContent='Stop'});
 
 // ---- Follow the wind back ----

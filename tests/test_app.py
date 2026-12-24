@@ -276,3 +276,18 @@ def test_phone_joins_simulation_street_and_replay():
     assert f[-1]["area_km2"] == b["area_km2"] and f[-1]["n"] == len(b["reports"]) and len(b["paths"]) >= 4
     h = cl.post(f"/api/cases/{cid}/street", json={"lat": 40.4, "lon": -79.92}).json()["hours"]
     assert len(h) == 7 and all(0 <= x["chance"] <= 1 for x in h)
+
+
+def test_start_case_when_wind_is_down(monkeypatch):
+    def down(*a): raise services.Upstream("Wind data is unavailable right now.")
+    monkeypatch.setattr(services, "wind", down)
+    r = cl.post("/api/cases", json={"title": "Smell", "lat": 12, "lon": 78, "kind": "burning"})
+    assert r.status_code == 201
+    cid = r.json()["id"]
+    body = {"lat": 12, "lon": 78, "smell": True, "kind": "burning", "device": "device-first"}
+    r = cl.post(f"/api/cases/{cid}/reports", json=body)
+    assert r.status_code == 201 and r.json()["status"] == "waiting_for_wind" and r.json()["message"]
+    assert len(r.json()["reports"]) == 1
+    # A retry after a lost reply must say why, so the page can load the saved case instead.
+    r = cl.post(f"/api/cases/{cid}/reports", json=body)
+    assert r.status_code == 429 and isinstance(r.json()["detail"], str)
