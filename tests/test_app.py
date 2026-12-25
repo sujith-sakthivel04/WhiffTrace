@@ -1,10 +1,10 @@
 import os, pathlib, posixpath, re, tempfile, time
-os.environ["DATABASE_URL"] = "sqlite:///" + tempfile.mkdtemp() + "/t.db"
+os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or "sqlite:///" + tempfile.mkdtemp() + "/t.db"
 import numpy as np
 import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
-from app import mail, main, services, store, witness
+from app import guard, mail, main, services, store, witness
 from app.engine import Case, Report, Wind, make_grid
 
 cl = TestClient(main.app)
@@ -336,12 +336,12 @@ def test_every_language_has_every_line():
     import json
     src = pathlib.Path(main.__file__).parent.parent / "web"
     words = {f.stem: json.loads(f.read_text("utf-8")) for f in (src / "src" / "locales").glob("*.json")}
-    assert set(words) == {"en", "es", "fr", "pt", "ar", "zh"}
+    assert set(words) == {"en", "es", "fr", "pt", "de", "tr", "ru", "id", "ar", "zh", "ja", "ko"}
     slots = lambda s: sorted(re.findall(r"\{(\w)\}", s))
     for lang, w in words.items():
         assert set(w) == set(words["en"]) and set(w["k"]) == set(words["en"]["k"]), lang
         assert all(v and slots(v) == slots(words["en"][k]) for k, v in w.items() if k != "k"), lang
-    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "index.html", "volunteer.html"))
+    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "src/poster.js", "index.html", "volunteer.html", "poster.html"))
     used = set(re.findall(r"""(?:\bt\('|data-[tl]=")(\w+)""", code))
     assert len(used) > 50 and used <= set(words["en"]), used - set(words["en"])
     # Every language the pages offer must be accepted when a volunteer joins.
@@ -353,7 +353,7 @@ def test_the_built_pages_match_the_budget():
     first = re.findall(r'(?:src|href)="\./(assets/[^"]+\.js)"', (main.STATIC / "index.html").read_text("utf-8"))
     code = {f: (main.STATIC / f).read_text("utf-8") for f in first}
     assert first and sum(len(x) for x in code.values()) < 90_000 and not any("maplibregl" in x for x in code.values())
-    assert len(list((main.STATIC / "assets").glob("??-*.js"))) == 6
+    assert len(list((main.STATIC / "assets").glob("??-*.js"))) == 12
     css = "".join(f.read_text("utf-8") for f in (main.STATIC / "assets").glob("*.css") if "engine" not in f.name)
     # The 3D terraces wait with the map engine, and only one of deck.gl's layers comes along.
     engine = "".join(f.read_text("utf-8") for f in (main.STATIC / "assets").glob("engine-*.js"))
@@ -386,3 +386,143 @@ def test_recent_answer_is_not_nobody_and_score_waits_for_ten(monkeypatch):
     assert state()["recent"] and state()["available"] == 0
     page = cl.get(f"/case/{cid}/evidence").text
     assert "Forecast score appears after 10 answers (1 so far)" in page and "Average forecast error" not in page
+
+
+# ---- Limits, privacy and what happens after a case ----
+def open_case(monkeypatch, kind="burning", lat=11.0, lon=77.0):
+    monkeypatch.setattr(services, "wind", lambda *a: EAST(time.time())); monkeypatch.setattr(services, "places", lambda *a: [])
+    c = cl.post("/api/cases", json={"lat": lat, "lon": lon, "kind": kind}).json()
+    return c["id"], {"X-Owner": c["owner"]}
+
+
+def reply(cid, who, smell=True, lat=11.0, lon=77.0):
+    return cl.post(f"/api/cases/{cid}/reports", json={"lat": lat, "lon": lon, "smell": smell, "kind": "burning", "device": "phone-of-" + who})
+
+
+def test_one_visitor_cannot_flood_but_others_are_untouched():
+    me, other = {"CF-Connecting-IP": "8.8.4.4"}, {"CF-Connecting-IP": "9.9.9.9"}; bad = {"seed": 1, "picks": [999]}
+    codes = [cl.post("/api/challenge", json=bad, headers=me).status_code for _ in range(401)]
+    assert codes[0] == 422 and codes[399] == 422 and codes[400] == 429
+    r = cl.post("/api/challenge", json=bad, headers=me)
+    assert int(r.headers["Retry-After"]) > 0 and r.json()["detail"]["code"] == "too_many"
+    assert cl.post("/api/challenge", json=bad, headers=other).status_code == 422
+    assert cl.get("/api/health", headers=me).status_code == 200                    # reading is never blocked
+    assert guard.too_many("x", "POST", "/api/cases", now=0) == 0
+    assert guard.visitor(type("R", (), {"headers": {}, "client": type("C", (), {"host": "10.0.0.5"})})) is None   # only a proxy is visible: nobody is limited
+
+
+def test_large_bodies_and_browser_headers():
+    r = cl.post("/api/near", content=b"x" * 30_000, headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
+    for path in ("/", "/privacy", "/api/health", "/api/cases/none"):
+        h = cl.get(path).headers
+        assert h["X-Content-Type-Options"] == "nosniff" and "frame-ancestors 'self'" in h["Content-Security-Policy"]
+
+
+def test_errors_give_a_reference_and_no_details(monkeypatch):
+    def boom(*a): raise RuntimeError("secret detail")
+    monkeypatch.setattr(main, "analyse", boom); cid = cl.post("/api/cases", json={"lat": 1, "lon": 1}).json()["id"]
+    r = TestClient(main.app, raise_server_exceptions=False).get(f"/api/cases/{cid}")
+    assert r.status_code == 500 and r.json()["detail"]["ref"] and "secret" not in r.text
+
+
+def test_wind_outage_uses_the_last_forecast(monkeypatch):
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"hourly": {"time": [0, 3600], "wind_speed_10m": [2, 2], "wind_direction_10m": [270, 270]}}
+    calls = []
+    def down(*a, **k): calls.append(1); raise services.httpx.ConnectError("down")
+    services._cache.clear(); services._down.clear(); since = time.time()
+    monkeypatch.setattr(services.httpx, "get", lambda *a, **k: R()); w = services.wind(5, 5, since); key = next(iter(services._cache))
+    monkeypatch.setattr(services.httpx, "get", down); services._cache[key] = (time.time() - 3600, w)
+    assert services.wind(5, 5, since) is w and services.wind(5, 5, since) is w and len(calls) == 1      # one try a minute, not one per visitor
+    services._cache[key] = (time.time() - 7 * 3600, w)
+    with pytest.raises(services.Upstream): services.wind(5, 5, since)
+    services._cache.clear(); services._down.clear()
+
+
+def test_public_seal_does_not_give_away_the_place(monkeypatch):
+    cid, _ = open_case(monkeypatch); reply(cid, "ann", lat=11.0123, lon=77.0456)
+    raw = store.answers(cid)[0]; page = cl.get(f"/case/{cid}/evidence").text + cl.get(f"/case/{cid}/answers.csv").text
+    assert raw["hash"][:12] not in page and main.seals(store.get_case(cid), [raw])[0] in page
+
+
+def test_answers_can_be_taken_back(monkeypatch):
+    cid, _ = open_case(monkeypatch); reply(cid, "ann", lat=11.0123); reply(cid, "bob", False); before = cl.get(f"/api/cases/{cid}/pulse").json()["rev"]
+    r = cl.post(f"/api/cases/{cid}/withdraw", json={"device": "phone-of-ann"}).json()
+    assert r["withdrawn"] == 1 and len(r["case"]["reports"]) == 1 and r["case"]["chain_ok"] and r["case"]["withdrawn"] == 1
+    old = next(x for x in store.rows(store.reports, cid) if x["id"] in store.gone(cid))
+    assert old["lat"] is None and old["lon"] is None and old["device"] == "withdrawn"
+    p = cl.get(f"/api/cases/{cid}/pulse").json()
+    assert p["rev"] > before and p["rev"] == cl.get(f"/api/cases/{cid}").json()["rev"] and p["reports"] == 1
+    assert cl.post(f"/api/cases/{cid}/withdraw", json={"device": "phone-of-ann"}).json()["withdrawn"] == 0
+    assert reply(cid, "cat").json()["chain_ok"] and "1 answers were taken back" in cl.get(f"/case/{cid}/evidence").text
+    with store.db.begin() as c:      # changing an answer that still counts is still noticed
+        c.execute(sa.update(store.reports).where(store.reports.c.case_id == cid, store.reports.c.lat.is_not(None)).values(smell=False))
+    assert cl.get(f"/api/cases/{cid}").json()["chain_ok"] is False
+
+
+def test_volunteer_can_erase_everything(monkeypatch):
+    cid, own = open_case(monkeypatch); reply(cid, "ann")
+    tok = {"X-Token": cl.post(f"/api/cases/{cid}/volunteers", json={"lat": 11.03, "lon": 77.03}).json()["token"]}
+    cl.get("/api/me", headers=tok); assert cl.post(f"/api/cases/{cid}/ask", json={"n": 1}, headers=own).status_code == 201
+    q = cl.get("/api/me", headers=tok).json()["question"]["id"]; cl.post("/api/me/answer", json={"check": q, "answer": "no"}, headers=tok)
+    assert len(store.answers(cid)) == 2 and cl.post("/api/me/erase", headers=tok).json()["withdrawn"] == 1 and len(store.answers(cid)) == 1
+    k = witness.one(sa.select(store.checks).where(store.checks.c.id == q)); v = witness.one(sa.select(store.volunteers).where(store.volunteers.c.id == k["volunteer_id"]))
+    assert '"xy": null' in k["snapshot"] and v["lat"] is None and v["stopped"]
+
+
+def test_a_case_can_be_deleted_only_while_it_is_yours_alone(monkeypatch):
+    cid, own = open_case(monkeypatch); reply(cid, "ann"); me = {"device": "phone-of-ann"}
+    assert cl.post(f"/api/cases/{cid}/delete", json=me).status_code == 403
+    reply(cid, "bob"); assert cl.post(f"/api/cases/{cid}/delete", json=me, headers=own).status_code == 409
+    cl.post(f"/api/cases/{cid}/withdraw", json={"device": "phone-of-bob"})
+    assert cl.post(f"/api/cases/{cid}/delete", json=me, headers=own).json()["deleted"]
+    assert cl.get(f"/api/cases/{cid}").status_code == 404 and not store.rows(store.reports, cid)
+
+
+def test_neighbours_find_a_live_case_nearby(monkeypatch):
+    cid, _ = open_case(monkeypatch, lat=21, lon=31); look = lambda **k: [c["id"] for c in cl.post("/api/near", json={"lat": 21.02, "lon": 31.02, "kind": "burning", **k}).json()["cases"]]
+    assert look() == []                                      # nothing has been answered there yet
+    reply(cid, "ann", lat=21, lon=31)
+    assert look() == [cid] and look(kind="sewage") == [] and look(lat=21.2) == [] and look(kind="other") == [cid]
+    r = cl.post("/api/near", json={"lat": 21.02, "lon": 31.02}); assert set(r.json()["cases"][0]) == {"id", "target", "km", "last", "answers"}
+    with store.db.begin() as c: c.execute(sa.update(store.reports).where(store.reports.c.case_id == cid).values(t=time.time() - 7 * 3600))
+    assert look() == []
+    cl.post("/api/demo?seed=3"); assert cl.post("/api/near", json={"lat": 40.4, "lon": -79.92}).json()["cases"] == []   # never a simulated one
+
+
+def test_outcome_is_a_fixed_choice_by_the_starter(monkeypatch):
+    cid, own = open_case(monkeypatch); reply(cid, "ann")
+    assert cl.post(f"/api/cases/{cid}/outcome", json={"what": "found"}).status_code == 403
+    assert cl.post(f"/api/cases/{cid}/outcome", json={"what": "Factory X did it"}, headers=own).status_code == 422
+    cl.post(f"/api/cases/{cid}/outcome", json={"what": "sent"}, headers=own)
+    assert cl.post(f"/api/cases/{cid}/outcome", json={"what": "found"}, headers=own).json()["outcome"]["what"] == "found"
+    page = cl.get(f"/case/{cid}/evidence").text; assert "found a source" in page and "has not checked it" in page
+
+
+def test_places_are_forgotten_without_email():
+    with store.db.begin() as c: c.execute(store.volunteers.insert().values(case_id="old", token="t-old", code="c-old", lat=1, lon=1, until=time.time() - 90000, stopped=False))
+    witness.forget_old(); assert witness.one(sa.select(store.volunteers).where(store.volunteers.c.token == "t-old"))["lat"] is None
+
+
+def test_salt_survives_a_restart():
+    assert store.keep("device_salt", lambda: "new") == store.keep("device_salt", lambda: "newer") != "new"
+
+
+def test_poster_worker_and_install_files():
+    cid = cl.post("/api/demo?seed=133").json()["id"]
+    page = cl.get(f"/poster/{cid}"); assert page.status_code == 200 and "noindex" in page.text
+    # The poster is built from what a volunteer may know. It must not learn the lead or the answers.
+    assert set(cl.get(f"/api/join/{cid}").json()) == {"demo", "target", "email"}
+    w = cl.get("/sw.js"); assert w.status_code == 200 and "javascript" in w.headers["content-type"] and w.headers["cache-control"] == "no-cache"
+    assert "fetch" not in w.text            # it never stores or serves pages, so nobody gets stuck on an old version
+    m = re.search(r'rel="manifest" href="([^"]+)"', cl.get("/").text)[1]; r = cl.get(m)
+    assert r.headers["content-type"].startswith("application/manifest+json")
+    for i in r.json()["icons"]: assert cl.get(posixpath.join(posixpath.dirname(m), i["src"])).status_code == 200
+
+
+def test_a_volunteer_can_join_in_every_language():
+    names = {f.stem for f in (pathlib.Path(__file__).parents[1] / "web/src/locales").glob("*.json")}
+    allowed = main.Join.model_json_schema()["properties"]["lang"]["pattern"]
+    assert names == set(allowed.strip("^$()").split("|"))

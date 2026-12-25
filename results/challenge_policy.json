@@ -1,0 +1,13 @@
+{
+ "cases": 150,
+ "ordinary": {
+  "named_an_area": 34,
+  "within_2km": 26,
+  "share_within_2km": 0.765
+ },
+ "challenge": {
+  "named_an_area": 37,
+  "within_2km": 32,
+  "share_within_2km": 0.865
+ }
+}

@@ -108,13 +108,6 @@ def receive(msg, geo_of, target_of):
     return witness.answer(v, k["id"], got, target_of(k["case_id"]), "email", geo_of(k["case_id"]))[0]
 
 
-def forget_old():
-    """Drop email addresses and places a day after someone's availability ended."""
-    V = store.volunteers
-    with store.db.begin() as c:
-        c.execute(V.update().where(V.c.until < time.time() - 86400).values(email=None, lat=None, lon=None, stopped=True))
-
-
 def step(geo_of, target_of, wait=0):
     flush(target_of); done = []
     for lease in client.claim(wait):
@@ -134,11 +127,9 @@ def start(geo_of, target_of):
     client = Agentboxd(key, os.getenv("AGENTBOXD_BASE_URL", "https://api.agentboxd.com"))
 
     def loop():
-        last = 0
         while True:
             try:
                 step(geo_of, target_of, wait=5)
-                if time.time() - last > 3600: forget_old(); last = time.time()
             except Exception as e:
                 log.warning("Mail loop will retry: %s", type(e).__name__); time.sleep(15)
     threading.Thread(target=loop, daemon=True, name="agentboxd").start()

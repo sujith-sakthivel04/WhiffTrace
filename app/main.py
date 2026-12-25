@@ -1,36 +1,50 @@
-import collections, functools, hashlib, html, json, math, os, pathlib, secrets, time
+import collections, csv, mimetypes, functools, hashlib, hmac, html, io, json, math, os, pathlib, secrets, threading, time
 from datetime import datetime, timezone
 import numpy as np
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 import sqlalchemy as sa
-from . import mail, services, store, witness
+from . import guard, mail, services, store, witness
 from .engine import Case, Report, make_grid
 from .questions import challenge as test_lead, futures
 from .simulate import World
 
+def tidy():
+    """Once an hour, forget where volunteers were once their time is long over."""
+    while True:
+        try:
+            witness.forget_old()
+        except Exception as e:
+            guard.log.warning("Clean-up will retry: %s", type(e).__name__)
+        time.sleep(3600)
+
+
 @asynccontextmanager
 async def lifespan(_):
     mail.start(lambda cid: Geo(need(cid)), target_of)
+    threading.Thread(target=tidy, daemon=True, name="tidy").start()
     yield
 
 
 app = FastAPI(title="WhiffTrace", lifespan=lifespan)
+guard.install(app)
 STATIC = pathlib.Path(__file__).parent / "dist"   # built from web/ with `npm run build`
 # Changes whenever any static file changes. It is part of every file address, so a new deploy is never
 # mixed with cached old files, and relative links inside CSS and scripts get the new address too.
 VERSION = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(STATIC.rglob("*")) if p.is_file())).hexdigest()[:10]
 ASSETS = f"/static/{VERSION}"
 WINDOW = 6 * 3600          # a live case uses the last six hours of reports
-SALT = os.getenv("DEVICE_SALT") or secrets.token_hex(16)
+SALT = os.getenv("DEVICE_SALT") or store.keep("device_salt", lambda: secrets.token_hex(16))
 KINDS = {"rotten egg", "burning", "chemical", "sewage", "garbage", "other", "none"}
 # People describe one smell in different words, so only clearly different families are kept apart.
 FAMILY = {"rotten egg": "rotten", "sewage": "rotten", "garbage": "rotten", "burning": "burning", "chemical": "chemical"}
+OUTCOMES = {"sent": "The report was sent to an authority.", "found": "Someone inspected and found a source.",
+            "nothing": "Someone inspected and found nothing.", "stopped": "The smell stopped."}
 MESSAGES = {"not_enough_evidence": "There is nothing solid to point at yet.",
             "narrowing": "The source is probably inside the shaded area.",
             "located": "This lead survived the latest answers. Treat it as a place to start looking: the true source can be a few km outside it."}
@@ -90,7 +104,7 @@ def target_of(cid):
     m = witness.one(sa.select(store.case_meta).where(store.case_meta.c.case_id == cid))
     if m:
         return m["target"]
-    return next((r["kind"] for r in store.rows(store.reports, cid) if r["smell"]), "other")
+    return next((r["kind"] for r in store.answers(cid) if r["smell"]), "other")
 
 
 def matches(kind, target):
@@ -114,7 +128,7 @@ _solved = collections.OrderedDict()
 
 
 def solve(c, rs=None):
-    geo = Geo(c); rs = store.rows(store.reports, c["id"]) if rs is None else rs
+    geo = Geo(c); rs = store.answers(c["id"]) if rs is None else rs
     used, now, _ = split(c, rs); wind, cand = context(c)
     key = (c["id"], tuple(r["id"] for r in used), id(wind))
     case = _solved.get(key)
@@ -154,14 +168,25 @@ def witnesses(c):
     return {**witness.scorecard(c["id"]), "available": len(witness.available(c["id"], demo=demo)), "recent": witness.recently_answered(c["id"], demo)}
 
 
+def outcome(cid):
+    return witness.one(sa.select(store.outcomes.c.what, store.outcomes.c.t).where(store.outcomes.c.case_id == cid))
+
+
+def seals(c, rs):
+    """The marks printed beside each answer. They are keyed with a secret of this case: a bare hash of a short record
+    could be reversed by trying every place, and would give away more than the blurred location."""
+    m = witness.one(sa.select(store.case_meta.c.owner).where(store.case_meta.c.case_id == c["id"])); key = (m["owner"] if m else SALT).encode()
+    return [hmac.new(key, r["hash"].encode(), "sha256").hexdigest()[:12] for r in rs]
+
+
 def analyse(c):
-    rs = store.rows(store.reports, c["id"])
-    used, at, why = split(c, rs); keep = {r["id"] for r in used}
+    rs = store.answers(c["id"])
+    out = store.gone(c["id"]); used, at, why = split(c, rs); keep = {r["id"] for r in used}
     # Public points on real cases are blurred to about 500 m.
     blur = (lambda v: round(v, 3)) if c["demo_seed"] is not None else store.rough
     pub = [{"t": r["t"], "used": r["id"] in keep, "lat": blur(r["lat"]), "lon": blur(r["lon"]), "smell": r["smell"], "kind": r["kind"]} for r in rs]
     base = {"id": c["id"], "title": c["title"], "lat": c["lat"], "lon": c["lon"], "demo": c["demo_seed"] is not None, "now": now_of(c), "target": target_of(c["id"]), **why, "as_of": at,
-            "witnesses": witnesses(c), "reports": pub, "paths": {}, "chain_ok": store.chain_ok(rs)}
+            "witnesses": witnesses(c), "reports": pub, "paths": {}, "chain_ok": store.chain_ok(store.rows(store.reports, c["id"]), out), "rev": len(rs) + 2 * len(out), "withdrawn": len(out), "outcome": outcome(c["id"])}
     try:
         case, geo, wind, cand, now, rs = solve(c, rs)
     except services.Upstream as e:
@@ -185,7 +210,7 @@ def analyse(c):
 def health():
     with store.db.connect() as c:
         c.execute(sa.text("select 1"))
-    return {"ok": True}
+    return {"ok": True, "version": VERSION}
 
 
 def create(title, lat, lon, seed=None, clock=None, created=None, target="other"):
@@ -198,10 +223,10 @@ def create(title, lat, lon, seed=None, clock=None, created=None, target="other")
     return c, owner
 
 
-def must_own(cid, key):
+def must_own(cid, key, what="Only the person who started this case can ask volunteers."):
     m = witness.one(sa.select(store.case_meta).where(store.case_meta.c.case_id == cid))
     if not m or not key or not secrets.compare_digest(m["owner"], witness.sha(key)):
-        raise HTTPException(403, "Only the person who started this case can ask volunteers.")
+        raise HTTPException(403, what)
 
 
 @app.post("/api/cases", status_code=201)
@@ -210,6 +235,27 @@ def new_case(b: NewCase):
         raise HTTPException(422, "Unknown smell type")
     c, owner = create(b.title, b.lat, b.lon, target=b.kind)
     return {"id": c["id"], "owner": owner}
+
+
+class Near(BaseModel):
+    lat: float = Field(ge=-85, le=85)
+    lon: float = Field(ge=-180, le=180)
+    kind: str = "other"
+
+
+@app.post("/api/near")
+def near(b: Near):
+    """Live cases about a similar smell within 5 km, so neighbours add to one search instead of starting three.
+    The place is used once and not saved. Shows the kind of smell, never the title someone typed."""
+    here, C, R = Geo({"lat": b.lat, "lon": b.lon}), store.cases.c, store.reports.c; now = time.time()
+    q = (sa.select(C.id, C.lat, C.lon, sa.func.max(R.t).label("last"), sa.func.count().label("answers")).join(store.reports, R.case_id == C.id)
+         .where(C.demo_seed.is_(None), sa.func.abs(C.lat - b.lat) < .06, sa.func.abs(C.lon - b.lon) < 6 / here.kx, R.device != "withdrawn").group_by(C.id, C.lat, C.lon).having(sa.func.max(R.t) > now - WINDOW))
+    out = []
+    for c in witness.many(q):
+        km = math.hypot(*here.xy(store.rough(c["lat"]), store.rough(c["lon"]))); target = target_of(c["id"])
+        if km <= 5 and matches(b.kind, target):
+            out.append({"id": c["id"], "target": target, "km": round(km * 2) / 2, "last": c["last"], "answers": c["answers"]})
+    return {"cases": sorted(out, key=lambda c: (-c["answers"], c["km"]))[:3]}
 
 
 @app.get("/api/cases/{cid}")
@@ -226,7 +272,7 @@ def new_report(cid: str, b: NewReport):
         raise HTTPException(422, "Unknown smell type")
     if math.hypot(*Geo(c).xy(b.lat, b.lon)) > 12:
         raise HTTPException(422, "You are more than 12 km from this case. Start a new one instead.")
-    dev = hashlib.sha256((SALT + b.device).encode()).hexdigest()[:24]
+    dev = mark(b.device)
     with store.db.connect() as x:
         last = x.execute(sa.select(sa.func.max(store.reports.c.t)).where(store.reports.c.device == dev, store.reports.c.case_id == cid)).scalar()
     if last and time.time() - last < 180:
@@ -235,6 +281,52 @@ def new_report(cid: str, b: NewReport):
     store.add_report({"case_id": cid, "t": time.time(), "lat": round(b.lat, 3), "lon": round(b.lon, 3), "smell": b.smell,
                       "kind": b.kind if b.smell else "none", "note": b.note, "device": dev})
     return {**analyse(c), "impact": {"before": before, "after": area_now(c)}}
+
+
+def mark(device): return hashlib.sha256((SALT + device).encode()).hexdigest()[:24]
+
+
+class Mine(BaseModel):
+    device: str = Field(min_length=8, max_length=80)
+
+
+def forget(cid):
+    for k in [k for k in list(_solved) if k[0] == cid]: _solved.pop(k, None)
+    frames.cache_clear()
+
+
+@app.post("/api/cases/{cid}/withdraw")
+def withdraw(cid: str, b: Mine):
+    """Take back every answer this device gave in this case."""
+    c = need(cid)
+    if c["demo_seed"] is not None:
+        raise HTTPException(400, "This is a simulated case. It holds no real answers.")
+    n = store.withdraw(cid, mark(b.device)); forget(cid)
+    return {"withdrawn": n, "case": analyse(c)}
+
+
+@app.post("/api/cases/{cid}/delete")
+def delete_case(cid: str, b: Mine, x_owner: str = Header("")):
+    """Delete a case for good. Not possible once someone else has answered: their evidence is not ours to remove."""
+    c = need(cid); must_own(cid, x_owner, "Only the person who started this case can delete it.")
+    if c["demo_seed"] is None and any(r["device"] != mark(b.device) for r in store.answers(cid)):
+        raise HTTPException(409, {"code": "others", "text": "Other people have answered, so the case stays. You can still take back your own answers."})
+    store.delete_case(cid); forget(cid)
+    return {"deleted": True}
+
+
+class Outcome(BaseModel):
+    what: str = Field(pattern="^(sent|found|nothing|stopped)$")
+
+
+@app.post("/api/cases/{cid}/outcome")
+def set_outcome(cid: str, b: Outcome, x_owner: str = Header("")):
+    """What happened next, in the words of the person who started the case. A fixed choice, so nobody can be named or blamed."""
+    c = need(cid); must_own(cid, x_owner, "Only the person who started this case can say what happened."); O = store.outcomes
+    with store.db.begin() as x:
+        if not x.execute(O.update().where(O.c.case_id == cid).values(what=b.what, t=time.time())).rowcount:
+            x.execute(O.insert().values(case_id=cid, what=b.what, t=time.time()))
+    return analyse(c)
 
 
 def area_now(c):
@@ -252,7 +344,7 @@ class Join(BaseModel):
     lat: float | None = Field(None, ge=-85, le=85)
     lon: float | None = Field(None, ge=-180, le=180)
     minutes: int = Field(60, ge=10, le=240)
-    lang: str = Field("en", pattern="^(en|es|fr|pt|ar|zh)$")
+    lang: str = Field("en", pattern="^(en|es|fr|pt|de|tr|ru|id|ar|zh|ja|ko)$")
 
 
 class Answer(BaseModel):
@@ -309,6 +401,13 @@ def my_answer(b: Answer, x_token: str = Header()):
     return {"state": state, "impact": impact if matches(kind, target) or b.answer == "no" else None}
 
 
+@app.post("/api/me/erase")
+def my_erase(x_token: str = Header()):
+    """Leave, and take back every answer given as this volunteer."""
+    v = person(x_token); n = witness.erase(v); forget(v["case_id"])
+    return {"withdrawn": n}
+
+
 @app.post("/api/me/leave")
 def my_leave(x_token: str = Header()):
     witness.leave(person(x_token)["id"]); return {"ok": True}
@@ -336,7 +435,7 @@ def ask_people(c, n, spare=2):
 def replace_silent(c):
     """When someone does not reply in time, ask the next best person instead."""
     for k in witness.expire(c["id"]):
-        if k["spare"] > 0 and not split(c, store.rows(store.reports, c["id"]))[2]["historical"]:
+        if k["spare"] > 0 and not split(c, store.answers(c["id"]))[2]["historical"]:
             try:
                 ask_people(c, 1, k["spare"] - 1)
             except (services.Upstream, HTTPException):
@@ -350,7 +449,7 @@ class AskPeople(BaseModel):
 @app.post("/api/cases/{cid}/ask", status_code=201)
 def ask_volunteers(cid: str, b: AskPeople, x_owner: str = Header("")):
     c = need(cid); must_own(cid, x_owner); replace_silent(c)
-    if split(c, store.rows(store.reports, cid))[2]["historical"]:
+    if split(c, store.answers(cid))[2]["historical"]:
         raise HTTPException(409, "This case is over. Start a new one.")
     try:
         n = ask_people(c, b.n)
@@ -369,7 +468,9 @@ def pulse(cid: str):
     c = need(cid); replace_silent(c)
     with store.db.connect() as x:
         n = x.execute(sa.select(sa.func.count()).select_from(store.reports).where(store.reports.c.case_id == cid)).scalar()
-    return {"reports": n, "witnesses": witnesses(c)}
+    gone, what = len(store.gone(cid)), outcome(cid)
+    # Goes up with every new answer and every one taken back, so one of each is still noticed.
+    return {"reports": n - gone, "rev": n + gone, "outcome": what and what["what"], "witnesses": witnesses(c)}
 
 
 # ---- Personal forecast and replay ----
@@ -396,7 +497,7 @@ def street(cid: str, b: Street):
 
 @functools.lru_cache(32)
 def frames(cid, _last, _n):
-    c = need(cid); rs = store.rows(store.reports, cid); used, _, _ = split(c, rs); geo = Geo(c); wind = context(c)[0]
+    c = need(cid); rs = store.answers(cid); used, _, _ = split(c, rs); geo = Geo(c); wind = context(c)[0]
     ends = [i + 1 for i in range(len(used)) if i + 1 == len(used) or used[i + 1]["t"] - used[i]["t"] > 60]
     if len(ends) > 12:
         ends = sorted({ends[int(round(q))] for q in np.linspace(0, len(ends) - 1, 12)})
@@ -412,7 +513,7 @@ def frames(cid, _last, _n):
 @app.get("/api/cases/{cid}/replay")
 def replay(cid: str):
     """How the belief changed as answers came in."""
-    rs = store.rows(store.reports, cid) if need(cid) else []
+    rs = store.answers(cid) if need(cid) else []
     if not rs:
         raise HTTPException(409, "Nothing to replay yet.")
     try:
@@ -604,9 +705,9 @@ def sketch(a):
 
 @app.get("/case/{cid}/evidence", response_class=HTMLResponse)
 def evidence(cid: str):
-    c = need(cid); a = analyse(c); rs = store.rows(store.reports, cid); e = html.escape; w = a["witnesses"]
+    c = need(cid); a = analyse(c); rs = store.answers(cid); e = html.escape; w = a["witnesses"]
     when = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%d %b %Y %H:%M UTC")
-    yes = sum(r["smell"] for r in a["reports"] if r["used"]); hashes = [r["hash"][:12] for r in rs]
+    yes = sum(r["smell"] for r in a["reports"] if r["used"]); hashes = seals(c, rs)
     body = "".join(f"<tr><td>{when(r['t'])}</td><td>{r['lat']:.3f}, {r['lon']:.3f}</td><td>{'Smell: ' + e(r['kind']) if r['smell'] else 'No smell'}{'' if r['used'] else ' (not used)'}</td><td><code>{h}</code></td></tr>" for r, h in zip(a["reports"], hashes))
     sus = "".join(f"<li>{e(s['name'])} ({e(s['kind'].replace('_', ' '))}): {s['share']:.0%} of the probability falls within 1 km</li>" for s in a["suspects"]) or "<li>No mapped facility stands out.</li>"
     preds = "".join(f"<li>Sealed {when(p['made'])} for {when(p['target'])} (seal {p['seal']}): {p['matched']} of {p['checked']} later reports matched.</li>" for p in a["predictions"])
@@ -618,14 +719,26 @@ def evidence(cid: str):
     where = f"Centre of the most likely area: {a['best'][0]:.4f}, {a['best'][1]:.4f}. The area holding 80% of the model's belief covers {a['area_km2']} km²." if a["best"] else "No location is given, because the evidence is not strong enough. The answers below still show when and where the smell was noticed."
     out = [f"{a['older']} older than six hours"] * bool(a["older"]) + [f"{a['other_smell']} about a different smell"] * bool(a["other_smell"])
     span = f"Answers used were given between {when(min(r['t'] for r in a['reports'] if r['used']))} and {when(max(r['t'] for r in a['reports'] if r['used']))}." if a["used"] else ""
+    back = f" {a['withdrawn']} answers were taken back by the people who gave them and are not shown." if a["withdrawn"] else ""
+    after = f"<h2>What happened next</h2><p>{OUTCOMES[a['outcome']['what']]} Noted {when(a['outcome']['t'])} by the person who started this case. WhiffTrace has not checked it.</p>" if a["outcome"] else ""
     sim = "<p class=warn>SIMULATED CASE. Not a real event. Do not submit.</p>" if a["demo"] else ""
     return f"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Evidence: {e(c['title'])}</title>
 <link rel=stylesheet href="{ASSETS}/report.css">{sim}<h1>{e(c['title'])}</h1><p class=small>Case {e(cid)}. Generated {when(time.time())}.{' This is a past case; the finding is as of ' + when(a['as_of']) + '.' if a['historical'] else ''}</p><button onclick="print()">Print or save as PDF</button>
 <h2>Request</h2><p>Residents ask the responsible environmental authority to monitor or inspect the area below. {span} {a['used']} answers were used, {yes} with a smell and {a['used'] - yes} without.{' Left out: ' + ', '.join(out) + '.' if out else ''}</p>
 <h2>Finding</h2><p>{e(a['message'])} {where}</p>{sketch(a)}<h2>Mapped facilities nearby</h2><ul>{sus}</ul><p>This shows where to look. It does not show that any facility is responsible.</p>
 <h2>Predictions made in advance</h2><ul>{card}{preds or ('' if card else '<li>None sealed.</li>')}</ul>
-<h2>Answers</h2><p>Record chain: {'intact' if a['chain_ok'] else 'BROKEN, records were changed'}.</p><table><tr><th>Time<th>Approx. place<th>Answer<th>Seal</tr>{body}</table>
+{after}<h2>Answers</h2><p>Record chain: {'intact' if a['chain_ok'] else 'BROKEN, records were changed'}.{back} <a href="answers.csv">Download the answers (CSV)</a></p><table><tr><th>Time<th>Approx. place<th>Answer<th>Seal</tr>{body}</table>
 <h2>Method and limits</h2><p>Air is traced backwards along hourly wind (Open-Meteo, CC BY 4.0) from every answer. Bayesian inference combines smell and no-smell answers, allowing 5% false alarms and 15% misses. One wind is assumed for the whole area; hills, tall stacks and several sources at once can mislead it. "No smell" does not mean the air is safe. Facility data © OpenStreetMap contributors.</p></html>"""
+
+
+@app.get("/case/{cid}/answers.csv")
+def answers_csv(cid: str):
+    """The same answers as in the report, for a spreadsheet. Places are blurred, and typed notes are left out."""
+    c = need(cid); a = analyse(c); out = io.StringIO(); w = csv.writer(out)
+    w.writerow(["time_utc", "approx_lat", "approx_lon", "smell", "kind", "used", "seal", "simulated"])
+    for r, h in zip(a["reports"], seals(c, store.answers(cid))):
+        w.writerow([datetime.fromtimestamp(r["t"], timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), f"{r['lat']:.3f}", f"{r['lon']:.3f}", "yes" if r["smell"] else "no", r["kind"], "yes" if r["used"] else "no", h, "yes" if a["demo"] else "no"])
+    return Response(out.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="whifftrace-{c["id"]}.csv"'})
 
 
 def page(name):
@@ -659,9 +772,24 @@ async def revalidate_static(request, call_next):
 def volunteer_page(cid: str): return page("volunteer.html")
 
 
+@app.get("/privacy")
+def privacy_page(): return page("index.html")
+
+
 @app.get("/")
 def home(): return page("index.html")
 
 
+@app.get("/poster/{cid}")
+def poster_page(cid: str): return page("poster.html")
+
+
+@app.get("/sw.js")
+def worker():
+    """The alert helper. It has to sit at the root, or it could not reach the volunteer page."""
+    return Response((STATIC / "sw.js").read_bytes(), media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 app.mount(ASSETS, StaticFiles(directory=STATIC), name="assets")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

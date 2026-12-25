@@ -46,8 +46,14 @@ export function createSheet(stage, {onClick, metric, label}) {
     for (const l of [main, yes, no]) l.g.setAttribute('transform', `translate(${o.x} ${o.y}) scale(${k})`);
     if (Math.abs(k - lastK) > 1e-6) { lastK = k; for (const l of [main, yes, no]) l.area.scale(k); }
     for (const p of pins) { const q = project(p.lat, p.lon, p.up); p.el.style.left = q.x + 'px'; p.el.style.top = q.y + 'px'; if (p.wide) p.el.classList.toggle('flip', q.x + p.wide > cam.w - (cam.w > 800 ? 8 : 62) && q.x > p.wide + 8); }
-    if (active) place(); if (spot) pinTag();
+    apart(); if (active) place(); if (spot) pinTag();
     graticule();
+  }
+  // Names of places that sit close together move down or up, so none covers another.
+  function apart() {
+    const taken = []; for (const p of pins) { if (!p.wide) continue; const b = p.el.querySelector('b'), q = project(p.lat, p.lon, p.up), x = p.el.classList.contains('flip') ? q.x - p.wide : q.x + 15, h = p.tall;
+      const hit = d => taken.some(r => x < r.x + r.w + 4 && r.x < x + p.wide + 4 && q.y - 13 + d < r.y + r.h + 3 && r.y < q.y - 13 + d + h + 3), dy = [0, h + 4, -h - 4, 2 * h + 8, -2 * h - 8].find(d => !hit(d)) ?? 0;
+      taken.push({x, y: q.y - 13 + dy, w: p.wide, h}); b.style.transform = dy ? `translateY(${dy}px)` : ''; }
   }
   // Crosses and edge labels like a printed survey sheet, plus the scale bar.
   function graticule() {
@@ -90,7 +96,7 @@ export function createSheet(stage, {onClick, metric, label}) {
     if (l) { const b = document.createElement('b'); b.textContent = l; el.append(b); }
     if (name || tip) el.setAttribute('aria-label', name || tip); else el.setAttribute('aria-hidden', 'true');
     const p = {lat, lon, el, tip, up: tilted && engine ? engine.height(lat, lon) : 0}; pins.push(p); pinBox.append(el);
-    p.wide = l ? el.querySelector('b').offsetWidth + 16 : 0; const q = project(lat, lon, p.up); el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; if (l) sync();
+    p.wide = l ? el.querySelector('b').offsetWidth + 16 : 0; p.tall = l ? el.querySelector('b').offsetHeight : 0; const q = project(lat, lon, p.up); el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; if (l) sync();
     if (tip) { el.onpointerenter = el.onfocus = () => point(p); el.onpointerleave = el.onblur = () => active === p && point(null); }
     if (click) el.onclick = e => { e.stopPropagation(); click(e); }; else if (tip) el.onclick = e => { e.stopPropagation(); point(p); };
     return p;

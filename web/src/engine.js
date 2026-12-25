@@ -7,7 +7,7 @@ import {MapboxOverlay} from '@deck.gl/mapbox';
 import {PMTiles, Protocol} from 'pmtiles';
 import {InkLayer} from './ink-layer.js';
 import {Relief, light} from './relief.js';
-import {local, printed, repaint, windInk, PATTERNS} from './style.js';
+import {local, printed, repaint, hush, windInk, PATTERNS} from './style.js';
 
 const BOX = [-80.42, 40.05, -79.4, 40.76];
 const ARCHIVE = import.meta.env.VITE_PMTILES_URL || new URL(/* @vite-ignore */ '../pittsburgh.pmtiles', import.meta.url).href;
@@ -33,7 +33,7 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   const image = name => cache[name] ||= (() => { const k = document.createElement('canvas'); k.width = k.height = 32; const g = k.getContext('2d'); PATTERNS[name](g); return g.getImageData(0, 0, 32, 32); })();
   map.setMissingStyleImageResolver?.(id => { if (PATTERNS[id] && !map.hasImage(id)) map.addImage(id, image(id)); });
   // Pick the sheet that covers the view: our own archive, else the wider world. If neither loads, the plain paper stays.
-  const sheetStyle = () => which === 'local' ? local(ARCHIVE, o.theme) : printed(world, o.theme); let drawn = '';
+  const sheetStyle = () => which === 'local' ? local(ARCHIVE, o.theme, o.calm) : printed(world, o.theme, o.calm); let drawn = '';
   // A new theme repaints the layers that are there. If the sheet is still arriving, it is repainted when it lands.
   async function retheme() { const want = o.theme; if (drawn === want || !drawn) return; await Promise.all((want === 'print' ? PRINT : FLAT).map(f => document.fonts.load(f))).catch(() => {}); if (want !== o.theme || !map.style?._loaded || !map.getStyle()?.layers.length) return; drawn = want; repaint(map, sheetStyle()); }
   map.on('style.load', retheme);
@@ -87,6 +87,6 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
     zoom(d) { map.easeTo({zoom: map.getZoom() + d, duration: o.still ? 0 : 260}); }, north() { turn = 0; field = null; }, halt() { map.stop(); },
     model(d, marks) { const eye = {km: 40075.017 * Math.cos(sheet.cam.lat * Math.PI / 180) / (512 * 2 ** sheet.cam.z), free: sheet.free()}, a = relief.show(d, eye), b = relief.ground(marks, eye); if ((a || b) && !raf) draw(); return a; }, raise(v) { if (!relief.raise(v)) return false; if (!raf) draw(); return true; }, height: (lat, lon) => relief.height(lat, lon), recolour() { relief.look(); if (!raf) draw(); },
     resize() { map.resize(); if (!raf) draw(); }, wind(w) { wind = w; go(); }, rate(r) { aim = r; }, hold(v) { held = v; },
-    options(n) { const q = n.quality !== o.quality; o = {...o, ...n}; retheme(); if (q) { drop = false; frames = slow = 0; map.setPixelRatio(ratio(o.quality)); overlay.setProps({useDevicePixels: ratio(o.quality)}); } go(); },
+    options(n) { const q = n.quality !== o.quality, c = !!n.calm !== !!o.calm; o = {...o, ...n}; retheme(); if (c && drawn === o.theme && map.style?._loaded) hush(map, o.theme, o.calm); if (q) { drop = false; frames = slow = 0; map.setPixelRatio(ratio(o.quality)); overlay.setProps({useDevicePixels: ratio(o.quality)}); } go(); },
     stats: () => ({strokes: wind && o.wind ? calm() ? 'arrows' : QUALITY[drop ? 'low' : o.quality][1] : 0, running: !!raf, sheet: which, theme: drawn, time, rate, drop, ratio: map.getPixelRatio(), pitch: map.getPitch(), terraces: relief.sets.filter(s => !s.gone).flatMap(s => s.data).reduce((m, d) => Math.max(m, d.n + 1), 0)})};
 }

@@ -1,0 +1,9 @@
+{
+ "cases": 150,
+ "random_choices_per_case": 10,
+ "app_closer": 0.513,
+ "tie": 0.189,
+ "random_closer": 0.298,
+ "app_median_error_km": 3.2,
+ "random_median_error_km": 4.7
+}

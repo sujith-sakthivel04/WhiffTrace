@@ -4,7 +4,8 @@ import httpx
 from .engine import Wind
 
 log = logging.getLogger("whifftrace")
-_cache = {}
+_cache, _down = {}, {}
+STALE = 6 * 3600           # an older wind forecast is still far better than none
 
 
 class Upstream(Exception):
@@ -16,9 +17,23 @@ def _cached(key, ttl, fn):
     if hit and time.time() - hit[0] < ttl:
         return hit[1]
     if len(_cache) > 500:
-        _cache.clear()
+        _cache.clear(); _down.clear()
     val = fn(); _cache[key] = (time.time(), val)
     return val
+
+
+def _sturdy(key, ttl, fn):
+    """Like _cached, but if the service fails, the last good answer is used for a few hours, and the service gets a minute's rest."""
+    hit = _cache.get(key); err = _down.get(key)
+    if err is None or time.time() - err[0] > 60:
+        try:
+            val = _cached(key, ttl, fn); _down.pop(key, None)
+            return val
+        except Upstream as e:
+            err = _down[key] = (time.time(), str(e)); log.warning("Wind service failed")
+    if hit and time.time() - hit[0] < STALE:
+        return hit[1]
+    raise Upstream(err[1])
 
 
 def wind(lat, lon, since):
@@ -38,7 +53,7 @@ def wind(lat, lon, since):
             return Wind([t for t, *_ in rows], [-s * math.sin(d) for _, s, d in rows], [-s * math.cos(d) for _, s, d in rows])
         except (httpx.HTTPError, KeyError, ValueError) as e:
             raise Upstream("Wind data is unavailable right now. Reports are saved; try again shortly.") from e
-    return _cached(("wind", lat, lon, days), 900, get)
+    return _sturdy(("wind", lat, lon, days), 900, get)
 
 
 def places(lat, lon, radius_km=12):
@@ -58,8 +73,11 @@ def places(lat, lon, radius_km=12):
             if "lat" in c:
                 out.append({"name": g.get("name", "Unnamed " + kind.replace("_", " ")), "kind": kind, "lat": c["lat"], "lon": c["lon"]})
         return out
+    key = ("places", round(lat, 2), round(lon, 2))
+    if time.time() - _down.get(key, (0,))[0] < 600:    # it failed a moment ago: do not make everyone wait again
+        return []
     try:
-        return _cached(("places", round(lat, 2), round(lon, 2)), 86400, get)
+        return _cached(key, 86400, get)
     except (httpx.HTTPError, KeyError, ValueError) as e:
-        log.warning("OpenStreetMap lookup failed: %s", e)
+        _down[key] = (time.time(), ""); log.warning("OpenStreetMap lookup failed: %s", type(e).__name__)
         return []

@@ -2,6 +2,7 @@
 <html lang="en" dir="ltr" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WhiffTrace: find where a smell comes from</title><meta name="description" content="Neighbours answer yes or no. WhiffTrace follows the wind back and shows where a smell may come from.">
 <meta name="theme-color" content="#FFFFFF">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23F4EFE4' stroke='%2317191A' stroke-width='2' d='M1 1h30v30H1z'/><path d='M5 13h14a3.5 3.5 0 1 0-3.5-3.5M5 19h18a3.5 3.5 0 1 1-3.5 3.5' fill='none' stroke='%23D13B27' stroke-width='2.6'/></svg>">
 <link rel="preload" href="./fonts/bricolage-grotesque-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script>try{var t=JSON.parse(localStorage.getItem("nw.prefs")).look;if(t=="dark"||t=="print")document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -24,7 +25,7 @@
   <div id="scale"></div><p id="caption" role="status" hidden></p>
 </div>
 
-<header class="mast"><button id="home">WhiffTrace</button><span class="sim" id="simtag" data-t="simtag" hidden></span><button id="gear" popovertarget="legend" data-t="settings">Settings</button></header>
+<header class="mast"><button id="home">WhiffTrace</button><span class="sim" id="simtag" data-t="simtag" hidden></span><label id="langpick"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z"/></svg><b aria-hidden="true">EN</b><select id="mlang" data-l="lang" aria-label="Language"></select></label><button id="gear" popovertarget="legend" data-l="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span data-t="settings">Settings</span></button></header>
 
 <aside id="board"><button id="grip" data-l="drawer"><i></i></button><div class="clip" aria-hidden="true"></div>
 <div id="scroll"><div id="msg" role="status" aria-live="polite"></div>
@@ -32,6 +33,7 @@
 <section id="start">
   <h1 class="headline" data-t="tag">Something stinks. Find out where it’s coming from.</h1><p data-t="lede">Neighbours answer one question: can you smell it? WhiffTrace follows the wind back from every answer and shows where to look.</p>
   <button class="b main" id="new" data-t="start">I smell something now</button>
+  <div id="yours" hidden><h3 data-t="yours"></h3><ul class="links"></ul></div>
   <h3 data-t="tryit">Try it with a simulated smell</h3>
   <ul class="links">
     <li><button id="demo"><b data-t="m_demo">Run a whole case</b><span data-t="m_demo2">Watch the search narrow, and join in with your phone.</span></button></li>
@@ -39,9 +41,12 @@
     <li><button id="play"><b data-t="m_play">Beat the app in six questions</b><span data-t="m_play2">Same people, same wind. Can you get closer?</span></button></li>
     <li><button id="proof"><b data-t="m_proof">Real reports from Pittsburgh</b><span data-t="m_proof2">What the method found in 52,322 real smell reports.</span></button></li>
   </ul>
+  <button class="quiet" id="priv" data-t="privacy"></button>
 </section>
 
-<section id="begin" hidden><h2 class="headline" data-t="what"></h2><div class="chips" id="kinds"></div><p class="soft" data-t="place"></p><button class="b main" id="go" data-t="go"></button><p class="soft" data-t="unwell"></p></section>
+<section id="begin" hidden><h2 class="headline" data-t="what"></h2><div class="chips" id="kinds"></div><p class="soft" data-t="place"></p><button class="b main" id="go" data-t="go"></button>
+  <div id="near" hidden><h3 data-t="nearh"></h3><p class="soft" data-t="neart"></p><ul class="links"></ul><button class="b" id="fresh" data-t="fresh"></button></div>
+  <p class="soft" data-t="n_open"></p><p class="soft" data-t="unwell"></p></section>
 
 <section id="case" hidden>
   <h2 class="headline" id="head"></h2>
@@ -51,19 +56,23 @@
   <div id="live"><button class="b" id="rdiff" data-t="different"></button><div class="chips" id="rkinds" hidden></div><p class="soft" data-t="safe"></p></div>
   <div id="sim"><button class="b main" id="ask" data-t="ask3"></button><p class="soft" data-t="simnote"></p></div>
   <div class="tape"><ol id="ticker" tabindex="0" data-l="ticker"></ol></div>
-  <div id="rewind"><label for="back"><span data-t="earlier"></span><output id="backt"></output><span data-t="now"></span></label><input type="range" id="back" min="0" max="18" step="0.1" value="18"><button class="b" id="trace" data-t="follow"></button></div>
-  <div class="pair"><button class="b" id="whatif" data-t="whatif"></button><button class="b" id="reveal" data-t="reveal"></button></div>
+  <div class="seg" id="groups" role="group"><button data-group="ask" data-t="g_ask"></button><button data-group="explore" data-t="g_explore"></button><button data-group="share" data-t="g_share"></button></div>
+  <div data-pane="explore"><div id="rewind"><label for="back"><span data-t="earlier"></span><output id="backt"></output><span data-t="now"></span></label><input type="range" id="back" min="0" max="18" step="0.1" value="18"><button class="b" id="trace" data-t="follow"></button></div>
+  <div class="pair"><button class="b" id="whatif" data-t="whatif"></button><button class="b" id="reveal" data-t="reveal"></button></div></div>
   <div id="asknow" hidden><p id="readytext" role="status"></p><button class="b main" id="now" data-t="asknow"></button></div>
-  <details id="vol"><summary data-t="d_vol"></summary>
+  <div data-pane="ask"><details id="vol"><summary data-t="d_vol"></summary>
     <p id="voltext"></p><button class="b main" id="blind" data-t="askbest"></button>
-    <div id="invite"><p id="invitetext"></p><div class="qr" id="qr"></div><button class="b" id="copyv" data-t="copyv"></button></div>
-    <ul class="rows" id="score"></ul><p class="soft" id="scorenote"></p></details>
-  <details id="str"><summary data-t="d_str"></summary><p id="strtext"></p><div class="hours" id="hours" hidden></div>
+    <div id="invite"><p id="invitetext"></p><div class="qr" id="qr"></div><button class="b" id="copyv" data-t="copyv"></button><a class="b" id="poster" target="_blank" rel="noopener" data-t="poster"></a></div>
+    <ul class="rows" id="score"></ul><p class="soft" id="scorenote"></p></details></div>
+  <div data-pane="explore"><details id="str"><summary data-t="d_str"></summary><p id="strtext"></p><div class="hours" id="hours" hidden></div>
     <div class="pair"><button class="b" id="pick" data-t="tapmapb"></button><button class="b" id="here" data-t="useloc"></button></div><p class="soft" data-t="strnote"></p></details>
   <details id="rep"><summary data-t="d_rep"></summary><svg id="graph" viewBox="0 0 360 74" preserveAspectRatio="none" aria-hidden="true"></svg><input type="range" id="slide" min="0" value="0" data-l="stepl"><p id="slidetext" aria-live="polite"></p><button class="b" id="runrep" data-t="playb"></button></details>
-  <details id="pre"><summary data-t="d_pre"></summary><p class="soft" data-t="pretext"></p><button class="b" id="predict" data-t="seal"></button><p class="soft" id="predwhy"></p><ul class="rows" id="preds"></ul></details>
-  <div id="sus" hidden><h3 data-t="sites"></h3><ul class="rows"></ul><p class="soft" data-t="sitesnote"></p></div>
-  <button class="b" id="share" data-t="copycase"></button><a class="b" id="evidence" target="_blank" rel="noopener" data-t="evidence"></a>
+  <details id="pre"><summary data-t="d_pre"></summary><p class="soft" data-t="pretext"></p><button class="b" id="predict" data-t="seal"></button><p class="soft" id="predwhy"></p><ul class="rows" id="preds"></ul></details></div>
+  <div data-pane="share"><details id="after"><summary data-t="d_after"></summary><p id="aftert"></p><div id="afterpick"><p class="soft" data-t="after_ask"></p><div class="chips" id="fates2"></div></div><p class="soft" id="aftern" data-t="afternote"></p></details>
+  <details id="letter"><summary data-t="d_letter"></summary><textarea id="lettertext" data-l="d_letter"></textarea><div class="pair"><button class="b" id="lettercopy" data-t="copytext"></button><a class="b" id="lettermail" data-t="openmail"></a></div></details>
+  <details id="data"><summary data-t="d_data"></summary><p class="soft" data-t="datat"></p><button class="b" id="takeback" data-t="takeback"></button><button class="b" id="delcase" data-t="delcase"></button></details></div>
+  <div data-pane="explore"><div id="sus" hidden><h3 data-t="sites"></h3><ul class="rows"></ul><p class="soft" data-t="sitesnote"></p></div></div>
+  <div data-pane="share"><button class="b" id="share" data-t="copycase"></button><a class="b" id="evidence" target="_blank" rel="noopener" data-t="evidence"></a><a class="b" id="csv" download data-t="csv"></a></div>
 </section>
 
 <section id="more" hidden>
@@ -83,14 +92,16 @@
   <p class="soft" id="mnote"></p>
 </section>
 
-<section id="game" hidden><h2 class="headline" id="gh"></h2><p id="gt" data-t="gt"></p><div id="gs"></div><button class="b main" id="again" data-t="again"></button><button class="b" id="same" data-t="same"></button><p class="soft" data-t="gamenote"></p></section>
+<section id="game" hidden><h2 class="headline" id="gh"></h2><p id="gt" data-t="gt"></p><div id="gs"></div><button class="b main" id="again" data-t="again"></button><button class="b" id="same" data-t="same"></button><button class="b" id="dare" data-t="dare"></button><p class="soft" data-t="gamenote"></p></section>
 
 <section id="real" hidden><h2 class="headline" data-t="realh"></h2><p class="km" id="realnum"></p><p id="realtext"></p><p data-t="real2"></p><p class="soft" data-t="real3"></p></section>
+
+<section id="privacy" hidden><h2 class="headline" data-t="privacy"></h2><h3 data-t="pv1h"></h3><p data-t="pv1"></p><h3 data-t="pv2h"></h3><p data-t="pv2"></p><h3 data-t="pv3h"></h3><p data-t="pv3"></p><h3 data-t="pv4h"></h3><p data-t="pv4"></p><h3 data-t="pv5h"></h3><p data-t="pv5"></p><h3 data-t="pv6h"></h3><p data-t="pv6"></p></section>
 </div></aside>
 
 <div id="legend" popover="manual" role="region" data-l="settings">
-  <div class="fold"><h2 data-t="legendh"></h2><button id="sclose" popovertarget="legend" popovertargetaction="hide" data-t="done"></button></div>
-  <ul class="key"><li><i class="pin yes"></i><span data-t="s_yes"></span></li><li><i class="pin no"></i><span data-t="s_no"></span></li><li><i class="band"></i><span data-t="k_area"></span></li><li><i class="pin probe">1</i><span data-t="k_ask"></span></li></ul>
+  <div class="fold"><h2 data-t="settings"></h2><button id="sclose" popovertarget="legend" popovertargetaction="hide" data-t="done"></button></div>
+  <h3 data-t="legendh"></h3><ul class="key"><li><i class="pin yes"></i><span data-t="s_yes"></span></li><li><i class="pin no"></i><span data-t="s_no"></span></li><li><i class="band"></i><span data-t="k_area"></span></li><li><i class="pin probe">1</i><span data-t="k_ask"></span></li></ul>
   <label class="field"><span data-t="lang"></span><select id="slang"></select></label>
   <fieldset><legend data-t="theme"></legend><div class="seg" data-pref="look"><button value="light" data-t="th_light"></button><button value="dark" data-t="th_dark"></button><button value="print" data-t="th_print"></button></div></fieldset>
   <fieldset><legend data-t="palette"></legend><div class="seg" data-pref="ink"><button value="stamp" data-t="p_stamp"></button><button value="safe" data-t="p_safe"></button></div></fieldset>
@@ -98,6 +109,7 @@
   <fieldset><legend data-t="quality"></legend><div class="seg" data-pref="quality"><button value="auto" data-t="q_auto"></button><button value="high" data-t="q_high"></button><button value="low" data-t="q_low"></button></div></fieldset>
   <label class="tick"><input type="checkbox" data-pref="sound"><span data-t="sound"></span></label><label class="tick"><input type="checkbox" data-pref="vibrate"><span data-t="vibrate"></span></label>
   <label class="tick"><input type="checkbox" data-pref="still"><span data-t="still"></span></label><label class="tick"><input type="checkbox" data-pref="large"><span data-t="large"></span></label><label class="tick"><input type="checkbox" data-pref="wind"><span data-t="showwind"></span></label>
+  <button class="b" id="install" data-t="install" hidden></button>
   <p class="soft" id="splace"></p><button class="b" id="sforget" data-t="forget"></button>
 </div>
 <script type="module" src="./src/main.js"></script></body></html>

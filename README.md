@@ -10,9 +10,16 @@ GenHacks 2026, Healthcare & Environmental track.
 3. **Ask the right person.** Volunteers opt in. The app asks the reachable volunteer whose answer should teach it most, on their open page or by email.
 4. **Ask blind.** The forecast is sealed before the question goes out. The volunteer never sees the map, the forecast or other answers. New reports cannot change the seal.
 5. **Silence is not "no".** No reply, "not sure" and "I've left" are never evidence. If nobody replies in ten minutes, the next best person is asked.
-6. **Say so when unsure.** No area is shown until the evidence beats "people are saying yes at random". After six quiet hours a case becomes history.
+6. **One search, not five.** Someone who reports a smell is first shown live cases about a similar smell within 5 km, so neighbours add to one case.
+7. **Say so when unsure.** No area is shown until the evidence beats "people are saying yes at random". After six quiet hours a case becomes history.
 
-For residents: a three-hour forecast for their own street, how much their answer changed the search, six languages (English, Spanish, French, Portuguese, Arabic, Simplified Chinese), three looks (Light, Dark and Survey Print), a 3D map where higher means more likely, a colour-blind safe palette, km or miles, reduced motion and larger text.
+For residents: a three-hour forecast for their own street, how much their answer changed the search, twelve languages (English, Spanish, French, Portuguese, German, Turkish, Russian, Indonesian, Arabic, Simplified Chinese, Japanese, Korean; all but English were drafted with AI and have not been checked by native speakers), three looks (Light, Dark and Survey Print), a 3D map where higher means more likely, a colour-blind safe palette, km or miles, reduced motion and larger text.
+**After a case:** the person who started it can note what happened (sent to an authority, inspected, stopped), as a fixed choice that never names anyone. The evidence report shows it, and the blurred answers can be downloaded as CSV.
+
+**To reach more people:** a printable poster with the volunteer QR code in one or two languages, a ready-made message to the authority that the person edits and sends themselves, an alert when a volunteer's question arrives while the page is open in the background, a Listen button that reads the question aloud where the device has a voice for the language, and an install button in browsers that offer it.
+
+**Your data:** no account. Anyone can take back their own answers, volunteers can leave and erase theirs, and a case nobody else has answered can be deleted. An erased answer keeps only its empty place in the record chain. The Privacy page says what is stored, in all twelve languages.
+
 For judges: two possible futures for one question, six questions against the app, a replay of any case, a known failure, and **your phone as a neighbour** (Run a whole case, Ask a real person, scan the code).
 
 ## Run it
@@ -37,9 +44,12 @@ The Dockerfile listens on `$PORT` (default 8000). Settings:
 | `DATABASE_URL` | Managed PostgreSQL. Without it, data sits in a local SQLite file and may vanish on redeploy. |
 | `AGENTBOXD_API_KEY` | Optional. Turns on email questions. Needs permission to create an inbox, send, read and update messages. |
 | `WEB_ORIGINS` | Optional. Only if the pages are hosted elsewhere: their addresses, comma-separated. |
-| `DEVICE_SALT` | Any long random text. Keeps the "one answer per 3 minutes" rule working across restarts. |
+| `DEVICE_SALT` | Optional. Any long random text used to scramble device codes. Without it the app makes one and keeps it in the database. Do not change it once people have answered. |
+| `ALERT_URL` | Optional. A Slack or Discord webhook. Gets the error type and a reference when something breaks, at most once every five minutes. |
 
-Run one instance: caches and the email worker live in one process.
+Run one instance: caches, visitor limits and the email worker live in one process.
+
+**When things go wrong.** Each visitor has generous limits on starting cases, answering and simulations (`app/guard.py`). If the wind service fails, the last forecast is used for up to six hours. Unexpected errors show a short reference that is also in the log. `/api/health` checks the database, so an uptime monitor can watch it.
 
 **Pages on a static host (optional).** `app/dist` also works on Cloudflare Pages or Vercel. Build with `VITE_API_BASE=https://your-app-address`, and set `WEB_ORIGINS` on the app to the pages' address. The app itself (wind, maths, database) still needs its server.
 
@@ -75,11 +85,11 @@ This test pools years of reports. It validates the wind-tracing idea, not the li
 
 It stays silent in most cases, and can still be wrong.
 
-**Can you beat the app?** Against random questions in 80 cases, the app's six questions won 59%, tied 21% and lost 20%.
+**Can you beat the app?** In 150 simulated cases, each played against ten random sets of six questions, the app got closer 51% of the time, tied 19% and lost 30%. Its median error was 3.2 km, against 4.7 km for random questions.
 
-Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 200` and `python -m scripts.backtest_pittsburgh data/pgh` (needs pandas; download command is in the script).
+Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 300`, `python -m scripts.beat_the_app 150`, `python -m scripts.challenge_policy 150` and `python -m scripts.backtest_pittsburgh data/pgh` (needs pandas; download command is in the script).
 
-**Does deliberately challenging the lead help?** We tested it, and no. In 150 tuning cases, switching to challenge questions once a lead appeared gave 78% of first declarations within 2 km, against 79% for ordinary questions. Challenge questions are used only in the one-more-question demo, to explain the evidence. What did help was a stricter rule: the lead must move 1 km or less and lose no support when three new answers arrive.
+**Does deliberately challenging the lead help?** Not clearly. In 150 simulated cases, ordinary questions named an area 34 times and were within 2 km in 26 of them (76%). Switching to challenge questions once a lead appeared named one 37 times, 32 of them within 2 km (86%). That gap is too small to rule out chance, so the app keeps ordinary questions. Challenge questions are used only in the one-more-question demo, to explain the evidence. What did help was a stricter rule: the lead must move 1 km or less and lose no support when three new answers arrive.
 
 **Does asking reachable people help?** Six invitations each, 200 simulated cases. Reply chances are invented, not measured. The start is 5.3 km off.
 
@@ -92,7 +102,7 @@ Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 200`
 
 **Can the street forecast be trusted?** In simulation, places given under 10% smelled it about 5% of the time, and places given over 60% about 63%. Its error is about 20% lower than always giving the average. The simulated wind forecast is kinder than a real one, so expect worse in practice.
 
-**Tests.** 32 tests pass on SQLite. The first 25 also passed on PostgreSQL 16. With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
+**Tests.** 46 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
 
 ## Limits
 - Volunteers may see the case page through someone else, so "blind" is best effort.

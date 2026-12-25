@@ -58,6 +58,21 @@ def leave(vid):
         c.execute(K.update().where(K.c.volunteer_id == vid, K.c.state == "pending").values(state="away"))
 
 
+def erase(v):
+    """Leave, and also take back every answer this person gave."""
+    leave(v["id"]); n = store.withdraw(v["case_id"], "volunteer-" + str(v["id"]))
+    with store.db.begin() as c:
+        for k in c.execute(sa.select(K.c.id, K.c.snapshot).where(K.c.volunteer_id == v["id"])).mappings().all():
+            c.execute(K.update().where(K.c.id == k["id"]).values(snapshot=json.dumps({**json.loads(k["snapshot"]), "xy": None}, sort_keys=True)))
+    return n
+
+
+def forget_old():
+    """Drop email addresses and places a day after someone's availability ended."""
+    with store.db.begin() as c:
+        c.execute(V.update().where(V.c.until < time.time() - 86400, sa.or_(V.c.stopped == sa.false(), V.c.lat.is_not(None), V.c.email.is_not(None))).values(email=None, lat=None, lon=None, stopped=True))
+
+
 def available(case_id, demo=False):
     now, rest, most = time.time(), 0 if demo else REST, 10 if demo else MOST     # practice phones can go again
     busy = {}
