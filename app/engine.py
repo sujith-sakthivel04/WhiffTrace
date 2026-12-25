@@ -19,6 +19,7 @@ FALSE_YES, MISS = 0.05, 0.15   # noses are imperfect
 TURNS = np.radians([-24, -12, 0, 12, 24.0])
 TURN_P = np.array([.08, .24, .36, .24, .08])
 STRENGTHS = np.array([1, 2, 4, 8, 16.0])  # unknown source strength, averaged over
+BLOCK = 8                                 # points worked out together; changes speed only
 
 
 @dataclass
@@ -62,20 +63,43 @@ def exposure(sources, px, py, t, wind):
     sig = SIGMA0 + SPREAD * dist
     px, py = np.atleast_1d(px).astype(float), np.atleast_1d(py).astype(float)
     best = np.zeros((len(px), len(sources)))
+    x, y = px[:, None], py[:, None]
+    sx, sy = sources[None, :, 0].copy(), sources[None, :, 1].copy()
+    r, q = np.empty_like(best), np.empty_like(best)   # reused for every step: new arrays each time cost more than the maths
     for a in range(len(dx)):
-        r2 = (px[:, None] - dx[a] - sources[None, :, 0]) ** 2 + (py[:, None] - dy[a] - sources[None, :, 1]) ** 2
-        np.maximum(best, SIGMA0 / sig[a] * np.exp(-r2 / (2 * sig[a] ** 2)), out=best)
+        np.subtract(x - dx[a], sx, out=r)
+        np.subtract(y - dy[a], sy, out=q)
+        r *= r
+        q *= q
+        r += q                                        # squared distance
+        np.negative(r, out=r)
+        r /= 2 * sig[a] ** 2
+        np.exp(r, out=r)
+        r *= SIGMA0 / sig[a]
+        np.maximum(best, r, out=best)
     return best
 
 
 def p_smell(k):
     """Chance of a 'yes', for every source strength. Adds a trailing axis."""
-    return FALSE_YES + (1 - FALSE_YES - MISS) * (1 - np.exp(-STRENGTHS * k[..., None]))
+    p = -STRENGTHS * k[..., None]
+    np.exp(p, out=p)
+    np.subtract(1, p, out=p)
+    p *= 1 - FALSE_YES - MISS
+    p += FALSE_YES
+    return p
 
 
 def entropy(p):
     p = np.clip(p, 1e-9, 1 - 1e-9)
-    return -p * np.log(p) - (1 - p) * np.log(1 - p)
+    a = np.log(p)
+    a *= p
+    q = 1 - p
+    b = np.log(q)
+    b *= q
+    a += b
+    a *= -1
+    return a
 
 
 class Case:
@@ -97,6 +121,7 @@ class Case:
         # Rival explanation: no single source, everyone says yes with one unknown rate.
         log_null = math.lgamma(k + 1) + math.lgamma(n - k + 1) - math.lgamma(n + 2)
         self.log_bf = float(m + np.log(w.sum() / (len(grid) * len(STRENGTHS))) - log_null)
+        self._asked = None                       # the last answer of next_checks, which pages ask for again
 
     def region(self, mass=0.8):
         """Smallest set of cells holding `mass` of the probability."""
@@ -136,17 +161,24 @@ class Case:
     def _chances(self, pts, t):
         """Predicted chance of 'smell' at each point, and the average uncertainty that is just noise."""
         keep = self.region(0.995)                # skip places already ruled out (much faster)
-        mean = noise = 0
+        mean, noise = np.zeros(len(pts)), np.zeros(len(pts))
+        places = self.grid[keep]
         for w, j in zip(self.winds, self.joint):
-            p = p_smell(exposure(self.grid[keep], pts[:, 0], pts[:, 1], t, w))
-            mean = mean + np.einsum("csq,sq->c", p, j[keep])
-            noise = noise + np.einsum("csq,sq->c", entropy(p), j[keep])
+            j = j[keep]
+            for i in range(0, len(pts), BLOCK):   # a few points at a time stays in the processor's cache
+                p = p_smell(exposure(places, pts[i:i + BLOCK, 0], pts[i:i + BLOCK, 1], t, w))
+                mean[i:i + BLOCK] += np.einsum("csq,sq->c", p, j)
+                noise[i:i + BLOCK] += np.einsum("csq,sq->c", entropy(p), j)
         z = self.joint[:, keep].sum()
         return mean / z, noise / z
 
     def next_checks(self, cand, t, n=3, apart=1.0):
         """Where would one more yes/no answer teach us the most? (expected information gain, nats)"""
         cand = np.asarray(cand, float)
+        key = (t, n, apart, cand.tobytes())
+        last = self._asked   # read once: another request may replace it
+        if last and last[0] == key:
+            return list(last[1])
         mean, noise = self._chances(cand, t)
         gain = entropy(mean) - noise
         for r in self.reports:      # same spot within the hour adds little new evidence, so do not re-ask
@@ -160,7 +192,8 @@ class Case:
                 out.append((int(i), float(gain[i]), float(mean[i])))
             if len(out) == n:
                 break
-        return out
+        self._asked = key, out
+        return list(out)
 
     def forecast(self, pts, t):
         """Chance that a person at each point smells it at time t (uses the forecast wind)."""
