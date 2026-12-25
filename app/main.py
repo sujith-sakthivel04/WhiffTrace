@@ -2,7 +2,7 @@ import collections, csv, mimetypes, functools, hashlib, hmac, html, io, json, ma
 from datetime import datetime, timezone
 import numpy as np
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -10,7 +10,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 import sqlalchemy as sa
 from . import guard, mail, services, store, witness
-from .engine import Case, Report, make_grid
+from .engine import Case, Report, Wind, make_grid
 from .questions import challenge as test_lead, futures
 from .simulate import World
 
@@ -45,6 +45,7 @@ KINDS = {"rotten egg", "burning", "chemical", "sewage", "garbage", "other", "non
 FAMILY = {"rotten egg": "rotten", "sewage": "rotten", "garbage": "rotten", "burning": "burning", "chemical": "chemical"}
 OUTCOMES = {"sent": "The report was sent to an authority.", "found": "Someone inspected and found a source.",
             "nothing": "Someone inspected and found nothing.", "stopped": "The smell stopped."}
+VISITS = {"received": "The report was received.", "inspected": "The area was inspected. No result has been given yet.", "found": "The area was inspected and a source was found.", "nothing": "The area was inspected and nothing was found."}
 MESSAGES = {"not_enough_evidence": "There is nothing solid to point at yet.",
             "narrowing": "The source is probably inside the shaded area.",
             "located": "This lead survived the latest answers. Treat it as a place to start looking: the true source can be a few km outside it."}
@@ -165,11 +166,17 @@ def score_predictions(c, rs, geo):
 
 def witnesses(c):
     demo = c["demo_seed"] is not None
-    return {**witness.scorecard(c["id"]), "available": len(witness.available(c["id"], demo=demo)), "recent": witness.recently_answered(c["id"], demo)}
+    return {**witness.scorecard(c["id"]), "available": len(witness.available(c["id"], demo=demo)), "recent": witness.recently_answered(c["id"], demo), "here": len(witness.reachable(c["id"]))}
 
 
 def outcome(cid):
     return witness.one(sa.select(store.outcomes.c.what, store.outcomes.c.t).where(store.outcomes.c.case_id == cid))
+
+
+def visit(cid):
+    """The newest thing reported back through the inspector link."""
+    V = store.visits
+    return witness.one(sa.select(V.c.what, V.c.t).where(V.c.case_id == cid).order_by(V.c.id.desc()).limit(1))
 
 
 def seals(c, rs):
@@ -179,6 +186,11 @@ def seals(c, rs):
     return [hmac.new(key, r["hash"].encode(), "sha256").hexdigest()[:12] for r in rs]
 
 
+def wind_at(wind, t):
+    u, v = float(np.interp(t, wind.t, wind.u)), float(np.interp(t, wind.t, wind.v))
+    return {"speed": round(math.hypot(u, v), 1), "towards": round(math.degrees(math.atan2(u, v)) % 360)}
+
+
 def analyse(c):
     rs = store.answers(c["id"])
     out = store.gone(c["id"]); used, at, why = split(c, rs); keep = {r["id"] for r in used}
@@ -186,7 +198,7 @@ def analyse(c):
     blur = (lambda v: round(v, 3)) if c["demo_seed"] is not None else store.rough
     pub = [{"t": r["t"], "used": r["id"] in keep, "lat": blur(r["lat"]), "lon": blur(r["lon"]), "smell": r["smell"], "kind": r["kind"]} for r in rs]
     base = {"id": c["id"], "title": c["title"], "lat": c["lat"], "lon": c["lon"], "demo": c["demo_seed"] is not None, "now": now_of(c), "target": target_of(c["id"]), **why, "as_of": at,
-            "witnesses": witnesses(c), "reports": pub, "paths": {}, "chain_ok": store.chain_ok(store.rows(store.reports, c["id"]), out), "rev": len(rs) + 2 * len(out), "withdrawn": len(out), "outcome": outcome(c["id"])}
+            "witnesses": witnesses(c), "reports": pub, "paths": {}, "chain_ok": store.chain_ok(store.rows(store.reports, c["id"]), out), "rev": len(rs) + 2 * len(out), "withdrawn": len(out), "outcome": outcome(c["id"]), "visit": visit(c["id"])}
     try:
         case, geo, wind, cand, now, rs = solve(c, rs)
     except services.Upstream as e:
@@ -197,13 +209,13 @@ def analyse(c):
     if status == "located" and not base["demo"]:   # never name a facility on weak evidence
         pl = [{**p, "x": geo.xy(p["lat"], p["lon"])[0], "y": geo.xy(p["lat"], p["lon"])[1]} for p in services.places(c["lat"], c["lon"])]
         sus = [{k: p[k] for k in ("name", "kind", "lat", "lon", "share")} for p in case.suspects(pl)[:5] if p["share"] >= .02]
-    u, v = float(np.interp(now, wind.t, wind.u)), float(np.interp(now, wind.t, wind.v))
+    for p in pub:
+        p["wind"] = wind_at(wind, p["t"])
     return {**base, "status": status, "message": MESSAGES[status], "paths": paths(wind, [r["t"] for r in used]), "area_km2": round(area, 1), "log_bf": round(case.log_bf, 2),
             "cells": [[*geo.ll(case.grid[i]), round(float(case.post[i] / top), 3)] for i in reg] if show else [],
             "best": geo.ll(case.best()) if show else None,
             "next": [{"lat": geo.ll(cand[i])[0], "lon": geo.ll(cand[i])[1], "gain": round(g, 3), "chance": round(p, 2)} for i, g, p in case.next_checks(cand, now)] if used and live else [],
-            "suspects": sus, "predictions": score_predictions(c, rs, geo),
-            "wind": {"speed": round(math.hypot(u, v), 1), "towards": round(math.degrees(math.atan2(u, v)) % 360)}}
+            "suspects": sus, "predictions": score_predictions(c, rs, geo), "wind": wind_at(wind, now)}
 
 
 @app.get("/api/health")
@@ -329,6 +341,64 @@ def set_outcome(cid: str, b: Outcome, x_owner: str = Header("")):
     return analyse(c)
 
 
+# ---- The inspector page: where to look first, and a way to report back ----
+class Visit(BaseModel):
+    what: str = Field(pattern="^(received|inspected|found|nothing)$")
+
+
+def inspector_key(cid):
+    """Made from the case's own secret, so it needs no storage and cannot be guessed from the case link."""
+    m = witness.one(sa.select(store.case_meta.c.owner).where(store.case_meta.c.case_id == cid))
+    if not m:
+        raise HTTPException(403, {"code": "i_bad", "text": "This inspector link does not work."})
+    return hmac.new((SALT + m["owner"]).encode(), b"inspector " + cid.encode(), "sha256").hexdigest()[:24]
+
+
+def must_inspect(cid, key):
+    if not hmac.compare_digest(inspector_key(cid).encode(), key.encode()):
+        raise HTTPException(403, {"code": "i_bad", "text": "This inspector link does not work."})
+
+
+def first_places(c, n=3, apart=1.2):
+    """Up to three spots inside the likely area, the most probable first and well apart. Places to look, not suspects."""
+    case, geo = solve(c)[:2]; reg = case.region(); out = []
+    for i in reg[np.argsort(-case.post[reg])]:
+        if all(np.hypot(*(case.grid[i] - case.grid[j])) >= apart for j in out):
+            out.append(i)
+        if len(out) == n:
+            break
+    near = lambda i: float(case.post[np.hypot(*(case.grid - case.grid[i]).T) <= 1].sum())
+    return [{"lat": geo.ll(case.grid[i])[0], "lon": geo.ll(case.grid[i])[1], "share": round(near(i), 3)} for i in out]
+
+
+def inspection(c):
+    a = analyse(c)
+    return {k: a[k] for k in ("id", "lat", "lon", "demo", "now", "as_of", "historical", "target", "status", "area_km2", "cells", "best", "reports", "wind", "used", "outcome", "visit", "suspects")} | {
+        "places": first_places(c) if a["best"] else []}
+
+
+@app.post("/api/cases/{cid}/inspector")
+def inspector_link(cid: str, x_owner: str = Header("")):
+    need(cid); must_own(cid, x_owner, "Only the person who started this case can invite an inspector.")
+    return {"key": inspector_key(cid)}
+
+
+@app.get("/api/inspect/{cid}")
+def read_inspection(cid: str, x_key: str = Header("")):
+    c = need(cid); must_inspect(cid, x_key)
+    return inspection(c)
+
+
+@app.post("/api/inspect/{cid}")
+def report_visit(cid: str, b: Visit, x_key: str = Header("")):
+    """What an inspector found, as a fixed choice, so nobody can be named or blamed."""
+    c = need(cid); must_inspect(cid, x_key); last = visit(cid)
+    if not last or last["what"] != b.what:
+        with store.db.begin() as x:
+            x.execute(store.visits.insert().values(case_id=cid, what=b.what, t=time.time()))
+    return inspection(c)
+
+
 def area_now(c):
     """Search area in km2, or None while there is no lead."""
     try:
@@ -423,9 +493,13 @@ def ask_people(c, n, spare=2):
         return 0
     if c["demo_seed"] is not None:      # each phone plays the part of a simulated neighbour
         w, people = world(c["demo_seed"], c["created"])
-        for v, (i, *_) in zip(vs, case.next_checks(cand, now, n)):
-            witness.seal(case, geo, geo.xy(*geo.ll(people[i])), now, v, c["id"], spare, card=w.smell(*people[i], now))
-        return n
+        # Phones that join one after another each get their own place, not one that another phone is still answering for.
+        taken = [json.loads(k["snapshot"])["xy"] for k in witness.many(sa.select(store.checks.c.snapshot).where(store.checks.c.case_id == c["id"], store.checks.c.state == "pending"))]
+        free = np.array([i for i, p in enumerate(people) if all(np.hypot(p[0] - q[0], p[1] - q[1]) > .15 for q in taken if q)])
+        got = case.next_checks(people[free], now, n)
+        for v, (i, *_) in zip(vs, got):
+            p = people[free[i]]; witness.seal(case, geo, geo.xy(*geo.ll(p)), now, v, c["id"], spare, card=w.smell(*p, now))
+        return len(got)
     xy = np.array([geo.xy(v["lat"], v["lon"]) for v in vs]); got = case.next_checks(xy, now, n, apart=.4)
     for i, *_ in got:
         witness.seal(case, geo, xy[i], now, vs[i], c["id"], spare)
@@ -462,15 +536,47 @@ def ask_volunteers(cid: str, b: AskPeople, x_owner: str = Header("")):
     return {"asked": n, **pulse(cid)}
 
 
+@functools.lru_cache(64)
+def windtry(cid, _last, _n, towards, speed):
+    c = need(cid); rs = store.answers(cid); used, now, _ = split(c, rs); geo = Geo(c); wind = context(c)[0]
+    # The whole wind history is turned and scaled, so that the wind at this moment becomes the chosen one.
+    have = wind_at(wind, now)
+    u, v = float(np.interp(now, wind.t, wind.u)), float(np.interp(now, wind.t, wind.v))
+    if math.hypot(u, v) < 0.2:
+        a = math.radians(towards); n = np.ones_like(wind.t)
+        new = Wind(wind.t, speed * math.sin(a) * n, speed * math.cos(a) * n)
+    else:
+        turned = wind.turned(math.radians(have["towards"] - towards)); k = min(10.0, speed / math.hypot(u, v))
+        new = Wind(wind.t, turned.u * k, turned.v * k)
+    # Real cases are tried with the same blurred places the map shows, so a trial reveals nothing more.
+    blur = (lambda x: x) if c["demo_seed"] is not None else store.rough
+    case = Case([Report(*geo.xy(blur(r["lat"]), blur(r["lon"])), r["t"], r["smell"]) for r in used], new, make_grid(0, 0))
+    status, area = case.status(); reg = case.region(); top = case.post[reg].max(); show = status != "not_enough_evidence"
+    return {"status": status, "area_km2": round(area, 1), "best": geo.ll(case.best()) if show else None,
+            "cells": [[*geo.ll(case.grid[i]), round(float(case.post[i] / top), 3)] for i in reg] if show else []}
+
+
+@app.get("/api/cases/{cid}/windtry")
+def wind_try(cid: str, towards: float = Query(ge=0, le=360), speed: float = Query(ge=0.5, le=15)):
+    """What the map would show if the wind were different. Changes and saves nothing."""
+    need(cid); rs = store.answers(cid)
+    if not rs:
+        raise HTTPException(409, "Nothing to try yet.")
+    try:
+        return windtry(cid, rs[-1]["id"], len(rs), round(towards), round(speed, 1))
+    except services.Upstream as e:
+        raise HTTPException(503, str(e))
+
+
 @app.get("/api/cases/{cid}/pulse")
 def pulse(cid: str):
     """Cheap check for changes, so open pages can refresh within seconds."""
     c = need(cid); replace_silent(c)
     with store.db.connect() as x:
         n = x.execute(sa.select(sa.func.count()).select_from(store.reports).where(store.reports.c.case_id == cid)).scalar()
-    gone, what = len(store.gone(cid)), outcome(cid)
+    gone, what, seen = len(store.gone(cid)), outcome(cid), visit(cid)
     # Goes up with every new answer and every one taken back, so one of each is still noticed.
-    return {"reports": n - gone, "rev": n + gone, "outcome": what and what["what"], "witnesses": witnesses(c)}
+    return {"reports": n - gone, "rev": n + gone, "outcome": what and what["what"], "visit": seen and seen["what"], "witnesses": witnesses(c)}
 
 
 # ---- Personal forecast and replay ----
@@ -721,6 +827,8 @@ def evidence(cid: str):
     span = f"Answers used were given between {when(min(r['t'] for r in a['reports'] if r['used']))} and {when(max(r['t'] for r in a['reports'] if r['used']))}." if a["used"] else ""
     back = f" {a['withdrawn']} answers were taken back by the people who gave them and are not shown." if a["withdrawn"] else ""
     after = f"<h2>What happened next</h2><p>{OUTCOMES[a['outcome']['what']]} Noted {when(a['outcome']['t'])} by the person who started this case. WhiffTrace has not checked it.</p>" if a["outcome"] else ""
+    if a["visit"]:
+        after += f"<h2>Reported back</h2><p>{VISITS[a['visit']['what']]} Noted {when(a['visit']['t'])} by someone with the inspector link. WhiffTrace has not checked who they are.</p>"
     sim = "<p class=warn>SIMULATED CASE. Not a real event. Do not submit.</p>" if a["demo"] else ""
     return f"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Evidence: {e(c['title'])}</title>
 <link rel=stylesheet href="{ASSETS}/report.css">{sim}<h1>{e(c['title'])}</h1><p class=small>Case {e(cid)}. Generated {when(time.time())}.{' This is a past case; the finding is as of ' + when(a['as_of']) + '.' if a['historical'] else ''}</p><button onclick="print()">Print or save as PDF</button>
@@ -756,7 +864,7 @@ class GZipText(GZipMiddleware):
 app.add_middleware(GZipText, minimum_size=1000)
 # Only needed when the pages are hosted somewhere else, for example on Cloudflare Pages. Comma-separated addresses.
 if os.getenv("WEB_ORIGINS"):
-    app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in os.environ["WEB_ORIGINS"].split(",") if x.strip()], allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-Owner", "X-Token"])
+    app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in os.environ["WEB_ORIGINS"].split(",") if x.strip()], allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-Owner", "X-Token", "X-Key"])
 
 
 @app.middleware("http")
@@ -782,6 +890,10 @@ def home(): return page("index.html")
 
 @app.get("/poster/{cid}")
 def poster_page(cid: str): return page("poster.html")
+
+
+@app.get("/inspect/{cid}")
+def inspect_page(cid: str): return page("inspect.html")
 
 
 @app.get("/sw.js")

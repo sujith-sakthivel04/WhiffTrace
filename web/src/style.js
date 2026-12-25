@@ -4,16 +4,16 @@ const INK = '#17191A', CONTOUR = '#6F7D75', PAPER = '#F4EFE4';
 const inks = {street: INK, tertiary: INK, secondary: INK, primary: INK, case: INK, rail: CONTOUR, shore: CONTOUR, border: INK, label: INK, soft: CONTOUR, paper: PAPER};
 const THEMES = {
   print: {...inks, small: ['IBM Plex Mono'], big: ['Instrument Serif'], wind: [23, 25, 26, .58]},
-  light: {flat: true, street: '#E6E8EC', tertiary: '#DCDFE4', secondary: '#CFD3DA', primary: '#BEC3CC', case: '#A3AAB5', rail: '#CFD3DA', shore: '#C5D0DB', border: '#8A919C', label: '#111317', soft: '#5B626E', paper: '#FFFFFF', water: '#E8EEF3', green: '#F2F5F1', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [17, 19, 23, .4]},
-  dark: {flat: true, street: '#1C2128', tertiary: '#242A33', secondary: '#2E3540', primary: '#3D4653', case: '#566170', rail: '#2E3540', shore: '#2A3847', border: '#6B7480', label: '#D5D9DF', soft: '#949CA8', paper: '#0B0D10', water: '#141B23', green: '#0F1513', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [243, 245, 247, .4]}
+  light: {flat: true, street: '#E6E8EC', tertiary: '#DCDFE4', secondary: '#CFD3DA', primary: '#BEC3CC', case: '#A3AAB5', rail: '#CFD3DA', shore: '#C5D0DB', border: '#8A919C', label: '#111317', soft: '#5B626E', paper: '#F2F3EF', water: '#D5E5F0', green: '#E2EDDA', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [17, 19, 23, .36]},
+  dark: {flat: true, street: '#1C2128', tertiary: '#242A33', secondary: '#2E3540', primary: '#3D4653', case: '#566170', rail: '#2E3540', shore: '#2A3847', border: '#6B7480', label: '#D5D9DF', soft: '#949CA8', paper: '#0B0D10', water: '#132333', green: '#111D15', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [243, 245, 247, .38]}
 };
 export const windInk = theme => THEMES[theme].wind;
 const width = (...s) => ['interpolate', ['exponential', 1.5], ['zoom'], ...s];
 
 // Small repeating patterns, drawn once.
 export const PATTERNS = {
-  water: g => { g.strokeStyle = CONTOUR; g.lineWidth = 1; g.globalAlpha = .62; for (let y = 2.5; y < 32; y += 4) { g.beginPath(); g.moveTo(0, y); g.lineTo(32, y); g.stroke(); } },
-  green: g => { g.fillStyle = CONTOUR; g.globalAlpha = .5; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.fillRect(x * 8 + (y % 2) * 4 + 1, y * 8 + 3, 1.4, 1.4); }
+  water: g => { g.fillStyle = CONTOUR; g.globalAlpha = .1; g.fillRect(0, 0, 32, 32); g.strokeStyle = CONTOUR; g.lineWidth = 1; g.globalAlpha = .62; for (let y = 2.5; y < 32; y += 4) { g.beginPath(); g.moveTo(0, y); g.lineTo(32, y); g.stroke(); } },
+  green: g => { g.fillStyle = CONTOUR; g.globalAlpha = .07; g.fillRect(0, 0, 32, 32); g.globalAlpha = .5; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.fillRect(x * 8 + (y % 2) * 4 + 1, y * 8 + 3, 1.4, 1.4); }
 };
 const area = (T, id, source, layer, name, extra = {}) => ({id, type: 'fill', source, 'source-layer': layer, paint: T.flat ? {'fill-color': T[name], 'fill-antialias': false} : {'fill-pattern': name}, ...extra});
 // The opacity is the print's way to make a lighter line. The flat themes have a colour for each line instead.

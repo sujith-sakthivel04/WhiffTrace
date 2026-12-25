@@ -20,6 +20,10 @@ For residents: a three-hour forecast for their own street, how much their answer
 
 **Your data:** no account. Anyone can take back their own answers, volunteers can leave and erase theirs, and a case nobody else has answered can be deleted. An erased answer keeps only its empty place in the record chain. The Privacy page says what is stored, in all twelve languages.
 
+**For the authority:** the person who started a case can pass on an inspector link. It opens a page with the likely area, up to three places to look first with directions, and four fixed ways to report back: received, inspected, source found, nothing found. The case then shows its progress from first report to result. Updates are marked as unchecked, because anyone with the link can send them.
+
+**To see it quickly:** "Show me how it works" on the home page plays one simulated case in six short steps. **The live room** puts a simulated case on a big screen: people scan the code, each phone plays a different neighbour, and the map changes as they answer. It exists only for simulated cases, because in a real case nobody may see the map before they answer.
+
 For judges: two possible futures for one question, six questions against the app, a replay of any case, a known failure, and **your phone as a neighbour** (Run a whole case, Ask a real person, scan the code).
 
 ## Run it
@@ -102,7 +106,7 @@ Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 300`
 
 **Can the street forecast be trusted?** In simulation, places given under 10% smelled it about 5% of the time, and places given over 60% about 63%. Its error is about 20% lower than always giving the average. The simulated wind forecast is kinder than a real one, so expect worse in practice.
 
-**Tests.** 46 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
+**Tests.** 48 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
 
 ## Limits
 - Volunteers may see the case page through someone else, so "blind" is best effort.

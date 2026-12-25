@@ -25,6 +25,8 @@ checks = sa.Table("checks", meta, sa.Column("id", sa.String, primary_key=True), 
 # Answers people took back. The row keeps its place in the chain, but its place, note and device are erased.
 withdrawn = sa.Table("withdrawn", meta, sa.Column("report_id", sa.Integer, primary_key=True, autoincrement=False), sa.Column("case_id", sa.String, index=True), sa.Column("t", sa.Float))
 outcomes = sa.Table("outcomes", meta, sa.Column("case_id", sa.String, primary_key=True), sa.Column("what", sa.String), sa.Column("t", sa.Float))
+# What someone with the inspector link reported back. Every step is kept, and the newest one counts.
+visits = sa.Table("visits", meta, sa.Column("id", sa.Integer, primary_key=True), sa.Column("case_id", sa.String, index=True), sa.Column("what", sa.String), sa.Column("t", sa.Float))
 settings = sa.Table("settings", meta, sa.Column("name", sa.String, primary_key=True), sa.Column("value", sa.String))
 meta.create_all(db)
 
@@ -76,7 +78,7 @@ def withdraw(case_id, device):
 
 def delete_case(case_id):
     with db.begin() as c:
-        for t in (reports, predictions, volunteers, checks, withdrawn, outcomes, case_meta):
+        for t in (reports, predictions, volunteers, checks, withdrawn, outcomes, visits, case_meta):
             c.execute(t.delete().where(t.c.case_id == case_id))
         c.execute(cases.delete().where(cases.c.id == case_id))
 

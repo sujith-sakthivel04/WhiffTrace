@@ -5,7 +5,7 @@ export default defineConfig({
   base: './',
   build: {
     outDir: '../app/dist', emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1300,
-    rollupOptions: {input: {index: resolve(import.meta.dirname, 'index.html'), volunteer: resolve(import.meta.dirname, 'volunteer.html'), poster: resolve(import.meta.dirname, 'poster.html')}}
+    rollupOptions: {input: {index: resolve(import.meta.dirname, 'index.html'), volunteer: resolve(import.meta.dirname, 'volunteer.html'), poster: resolve(import.meta.dirname, 'poster.html'), inspect: resolve(import.meta.dirname, 'inspect.html')}}
   },
   worker: {format: 'es'},
   server: {proxy: {'/api': 'http://localhost:8000', '/case': 'http://localhost:8000'}}

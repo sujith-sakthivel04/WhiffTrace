@@ -1,4 +1,4 @@
-import os, pathlib, posixpath, re, tempfile, time
+import json, os, pathlib, posixpath, re, tempfile, time
 os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or "sqlite:///" + tempfile.mkdtemp() + "/t.db"
 import numpy as np
 import pytest
@@ -341,7 +341,7 @@ def test_every_language_has_every_line():
     for lang, w in words.items():
         assert set(w) == set(words["en"]) and set(w["k"]) == set(words["en"]["k"]), lang
         assert all(v and slots(v) == slots(words["en"][k]) for k, v in w.items() if k != "k"), lang
-    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "src/poster.js", "index.html", "volunteer.html", "poster.html"))
+    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "src/poster.js", "src/guide.js", "src/room.js", "src/progress.js", "src/inspect.js", "index.html", "volunteer.html", "poster.html", "inspect.html"))
     used = set(re.findall(r"""(?:\bt\('|data-[tl]=")(\w+)""", code))
     assert len(used) > 50 and used <= set(words["en"]), used - set(words["en"])
     # Every language the pages offer must be accepted when a volunteer joins.
@@ -526,3 +526,58 @@ def test_a_volunteer_can_join_in_every_language():
     names = {f.stem for f in (pathlib.Path(__file__).parents[1] / "web/src/locales").glob("*.json")}
     allowed = main.Join.model_json_schema()["properties"]["lang"]["pattern"]
     assert names == set(allowed.strip("^$()").split("|"))
+
+
+def test_inspector_page_needs_its_key_and_takes_fixed_choices(monkeypatch):
+    monkeypatch.setattr(services, "places", lambda *a: [])
+    d = cl.post("/api/demo?seed=133").json(); cid = d["id"]; own = {"X-Owner": d["owner"]}
+    for _ in range(3):
+        cl.post(f"/api/demo/{cid}/ask", json={})
+    page = cl.get(f"/inspect/{cid}"); assert page.status_code == 200 and "noindex" in page.text
+    assert cl.post(f"/api/cases/{cid}/inspector", json={}).status_code == 403
+    key = cl.post(f"/api/cases/{cid}/inspector", json={}, headers=own).json()["key"]; head = {"X-Key": key}
+    assert key not in cl.get(f"/api/cases/{cid}").text and d["owner"] != key
+    other = cl.post("/api/demo?seed=134").json()["id"]
+    for path, h in ((cid, {}), (cid, {"X-Key": "é".encode()}), (other, head)):
+        r = cl.get(f"/api/inspect/{path}", headers=h); assert r.status_code == 403 and r.json()["detail"]["code"] == "i_bad"
+    i = cl.get(f"/api/inspect/{cid}", headers=head).json(); assert 1 <= len(i["places"]) <= 3
+    # Places to look first lie inside the shown area and apart from each other, most likely first.
+    cells = [(c[0], c[1]) for c in i["cells"]]
+    km = lambda a, b: np.hypot((a[0] - b[0]) * 110.57, (a[1] - b[1]) * 111.32 * np.cos(np.radians(a[0])))
+    spots = [(p["lat"], p["lon"]) for p in i["places"]]
+    assert all(min(km(s, c) for c in cells) < .5 and 0 < p["share"] <= 1 for s, p in zip(spots, i["places"]))
+    assert all(km(a, b) > 1.1 for n, a in enumerate(spots) for b in spots[:n])
+    say = lambda w, h=head: cl.post(f"/api/inspect/{cid}", json={"what": w}, headers=h)
+    assert say("received", {}).status_code == 403 and say("the factory did it").status_code == 422
+    assert cl.get(f"/api/cases/{cid}/pulse").json()["visit"] is None
+    assert say("received").json()["visit"]["what"] == "received" and say("nothing").status_code == 200
+    assert cl.get(f"/api/cases/{cid}/pulse").json()["visit"] == "nothing" and cl.get(f"/api/cases/{cid}").json()["visit"]["what"] == "nothing"
+    assert "has not checked who they are" in cl.get(f"/case/{cid}/evidence").text
+    # People who may be asked learn nothing from any of this.
+    assert set(cl.get(f"/api/join/{cid}").json()) == {"demo", "target", "email"}
+    store.delete_case(cid)
+    with store.db.connect() as x:
+        assert not x.execute(sa.select(store.visits).where(store.visits.c.case_id == cid)).all()
+
+
+def test_phones_in_the_live_room_each_get_their_own_place():
+    d = cl.post("/api/demo?seed=133").json(); cid = d["id"]; own = {"X-Owner": d["owner"]}; spots = []
+    for n in range(1, 8):
+        assert cl.post(f"/api/cases/{cid}/volunteers", json={"minutes": 60}).status_code == 201
+        w = cl.post(f"/api/cases/{cid}/ask", json={"n": 1}, headers=own).json()["witnesses"]; assert w["here"] == n
+    with store.db.connect() as x:
+        spots = [tuple(json.loads(s)["xy"]) for s, in x.execute(sa.select(store.checks.c.snapshot).where(store.checks.c.case_id == cid))]
+    assert len(spots) >= 7 and len(set(spots)) == len(spots)
+
+
+def test_wind_trial_moves_the_map_and_changes_nothing():
+    d = cl.post("/api/demo?seed=1", json={}).json()
+    for _ in range(3):
+        d = cl.post(f"/api/demo/{d['id']}/ask", json={}).json()
+    assert all(set(r["wind"]) == {"speed", "towards"} for r in d["reports"])
+    url = f"/api/cases/{d['id']}/windtry"
+    same = cl.get(url, params={"towards": d["wind"]["towards"], "speed": max(.5, d["wind"]["speed"])}).json()
+    other = cl.get(url, params={"towards": (d["wind"]["towards"] + 120) % 360, "speed": 3}).json()
+    assert same["best"] and other["cells"] != same["cells"]
+    assert cl.get(f"/api/cases/{d['id']}").json()["cells"] == d["cells"]
+    assert cl.get(url, params={"towards": 400, "speed": 3}).status_code == 422

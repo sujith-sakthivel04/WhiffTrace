@@ -1,8 +1,10 @@
-// The likely area. Survey Print draws hatched concentric bands; Light and Dark draw two plain ones:
-// the zone holding 80% of the belief, and the core holding 50%. Each new answer slides the edges to their new place.
+// The likely area. Survey Print draws hatched concentric bands. Light and Dark draw a dashed line round the zone
+// holding 80% of the belief, and inside it three translucent bands: places at least 25%, 55% and 85% as likely as
+// the most likely one. Each new answer slides the edges to their new place.
 import {svg} from './sheet.js';
 export const R = 40, N = 2 * R + 1, idx = (i, j) => j * N + i;
 const LEVELS = [0, .3, .55, .8];
+export const BANDS = [.25, .55, .85];
 
 // Signed distance (in cells) to the edge of a set of cells: negative inside. Two-pass chamfer.
 export function distance(inside) {
@@ -45,19 +47,16 @@ export class Contours {
   constructor(parent) {
     this.id = 'c' + made++; const defs = svg('defs'); parent.append(defs); this.hatch = []; this.g = svg('g', {class: 'bands'}); parent.append(this.g);
     [[9, 45], [7, 45], [5.5, 45], [4, 45]].forEach(([gap, turn], n) => { const p = svg('pattern', {id: `${this.id}h${n}`, width: gap, height: gap, patternUnits: 'userSpaceOnUse'}); p.append(svg('rect', {width: gap, height: gap, class: `tint t${n}`}), svg('line', {x1: .5, x2: .5, y2: gap, class: `hatch s${n}`})); defs.append(p); this.hatch.push([p, turn]); });
-    this.ghost = svg('path', {class: 'ghost', 'vector-effect': 'non-scaling-stroke'}); this.fill = LEVELS.map((_, n) => svg('path', {class: 'band', fill: `url(#${this.id}h${n})`, 'fill-rule': 'evenodd'})); this.line = LEVELS.map((_, n) => svg('path', {class: `edge e${n}`, 'vector-effect': 'non-scaling-stroke'}));
-    this.zone = svg('path', {class: 'zone', 'fill-rule': 'evenodd'}); this.core = svg('path', {class: 'core', 'fill-rule': 'evenodd'});
-    this.g.append(this.zone, this.core, ...this.fill, ...this.line); parent.append(this.ghost); this.now = null; this.ref = '';
+    this.ghost = svg('path', {class: 'ghost', 'vector-effect': 'non-scaling-stroke'}); this.fill = LEVELS.map((_, n) => svg('path', {class: `band p${n}`, fill: `url(#${this.id}h${n})`, 'fill-rule': 'evenodd'})); this.line = LEVELS.map((_, n) => svg('path', {class: `edge e${n}`, 'vector-effect': 'non-scaling-stroke'}));
+    this.soft = ['zone', 'b1', 'b2', 'b3'].map(c => svg('path', {class: c, 'fill-rule': 'evenodd'}));
+    this.g.append(...this.soft, ...this.fill, ...this.line); parent.append(this.ghost); this.now = null; this.ref = '';
   }
   scale(k) { for (const [p, turn] of this.hatch) p.setAttribute('patternTransform', `scale(${1 / k}) rotate(${turn})`); }
   fields(cells, origin, step) {
     const {px, py, rel, all, at} = raster(cells, origin, step);
     const soft = cells.length > 40 ? blur(rel) : rel, top = Math.max(...soft) || 1;
     if (!print()) {
-      // The cells hold 80% of the belief, so the strongest ones that add up to 5/8 of that hold 50%.
-      const order = cells.map((c, n) => n).sort((a, b) => cells[b][2] - cells[a][2]), sum = cells.reduce((s, c) => s + c[2], 0), core = new Uint8Array(N * N); let had = 0;
-      for (const n of order) { if (had >= sum * .625) break; had += cells[n][2]; if (at[n] >= 0) core[at[n]] = 1; }
-      return {px, py, f: [[all, cells.length], [core, cells.length * .4]].map(([m, n]) => { let s = distance(m); for (let k = n > 60 ? 3 : n > 14 ? 1 : 0; k--;) s = blur(s); return s; })};
+      return {px, py, f: [0, ...BANDS].map(l => { const m = l ? Uint8Array.from(soft, (v, k) => all[k] && v / top >= l ? 1 : 0) : all, n = m.reduce((a, v) => a + v, 0); let s = distance(m); for (let k = n > 60 ? 3 : n > 14 ? 1 : 0; k--;) s = blur(s); return s; })};
     }
     return {px, py, f: LEVELS.map((l, n) => { const inside = n ? Uint8Array.from(soft, (v, k) => all[k] && v / top >= l ? 1 : 0) : all, s = distance(inside); return cells.length > 14 ? blur(s) : s; })};
   }
@@ -69,10 +68,10 @@ export class Contours {
     const at = (F, [i, j]) => { const p = plot(origin.lat + (R - j + F.py) * step / 110.57, origin.lon + (i - R + F.px) * step / kx); return p[0].toFixed(1) + ' ' + p[1].toFixed(1); };
     const d = (F, f) => rings(f).map(r => 'M' + r.map(p => at(F, p)).join('L') + 'Z').join('');
     this.ghost.setAttribute('d', ghost?.length ? (G => d(G, G.f[0]))(this.fields(ghost, origin, step)) : '');
-    if (!cells.length) { this.now = null; this.g.style.opacity = 0; [this.zone, this.core, ...this.fill, ...this.line].forEach(p => p.setAttribute('d', '')); return; }
+    if (!cells.length) { this.now = null; this.g.style.opacity = 0; [...this.soft, ...this.fill, ...this.line].forEach(p => p.setAttribute('d', '')); return; }
     const to = this.fields(cells, origin, step), fresh = !this.now || this.ref !== ref, from = fresh ? to.f.map((f, n) => f.map(v => v - 5 + n)) : this.now; this.ref = ref;
     const paint = k => { const e = 1 - (1 - k) ** 3, f = to.f.map((b, n) => k >= 1 ? b : b.map((v, i) => from[n][i] + (v - from[n][i]) * e)), D = f.map(x => d(to, x)); this.now = f;
-      const flat = D.length === 2; this.zone.setAttribute('d', flat ? D[0] + D[1] : ''); this.core.setAttribute('d', flat ? D[1] : ''); if (flat) D.length = 1;
+      const flat = !print(); this.soft.forEach((p, n) => p.setAttribute('d', flat ? D[n] || '' : ''));
       this.fill.forEach((p, n) => p.setAttribute('d', flat ? '' : D[n] + (D[n + 1] || ''))); this.line.forEach((p, n) => p.setAttribute('d', D[n] || '')); this.g.style.opacity = fresh ? e : 1; };
     if (jump || still()) return paint(1);
     const t0 = performance.now(), run = t => { const k = Math.min(1, (t - t0) / ms); paint(Math.max(0, k)); if (k < 1) this.raf = requestAnimationFrame(run); }; paint(0); this.raf = requestAnimationFrame(run);

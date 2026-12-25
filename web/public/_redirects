@@ -1,3 +1,4 @@
 /v/:id  /volunteer.html?c=:id  302
 /poster/:id  /poster.html?c=:id  302
+/inspect/:id  /inspect.html?c=:id  302
 /privacy  /index.html  200

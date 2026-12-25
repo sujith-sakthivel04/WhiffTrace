@@ -1,9 +1,13 @@
 import {createSheet, $} from './sheet.js';
 import {KINDS, LANGS, mem, prefs, loadWords, t, smellName, num, pct, clock, dist, area, areaOf, areaUnit, speed, miles, applyPrefs, locale, grain, api, apiUrl, where, teller, twice} from './i18n.js';
 import {stamp, paper, tick, buzz} from './sound.js';
+import {steps} from './progress.js';
+import {windPanel, mapKey} from './mapui.js';
 
 const $$ = s => [...document.querySelectorAll(s)], TOWN = [[40.318, -80.027], [40.482, -79.813]], wait = ms => new Promise(r => setTimeout(r, ms));
 const LIVE_SITE = import.meta.env.VITE_PUBLIC_URL || 'https://whifftrace.deployxa.online';
+const LOCAL = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+let coach = null, lounge = null; // The guide and the live room. Each is downloaded when it is first opened.
 let cur = null, timer = null, busy = false, picking = false, hero = 0;
 let device = mem.get('device') || (crypto.randomUUID?.() || 'tab-' + Math.random().toString(36).slice(2) + 'xxxxxxxx'); mem.set('device', device);
 const owners = mem.get('owners', {}), ownerHead = () => ({'X-Owner': owners[cur.id] || ''});
@@ -14,7 +18,7 @@ const hide = (o, v = true) => { for (const s of [].concat(o)) $(s).hidden = v; }
 
 const barH = () => $('.mast').offsetHeight;
 const sheet = createSheet($('#stage'), {onClick: mapClick, metric: () => miles() ? [.621371, 'mi'] : [1, 'km']});
-sheet.setInset(() => innerWidth > 800 ? {[prefs.lang === 'ar' ? 'right' : 'left']: board.offsetWidth + 60, [prefs.lang === 'ar' ? 'left' : 'right']: 60, top: barH() + 24, bottom: 50} : {top: barH() + 24, bottom: Math.min(innerHeight * .5, peek()) + 72, left: 24, right: 24});
+sheet.setInset(() => innerWidth > 800 ? {[prefs.lang === 'ar' ? 'right' : 'left']: board.offsetWidth + 60, [prefs.lang === 'ar' ? 'left' : 'right']: 60, top: barH() + 24, bottom: coach?.on ? $('#coach').offsetHeight + 44 : 50} : {top: barH() + 24, bottom: Math.min(innerHeight * .5, peek()) + 72, left: 24, right: 24});
 
 // ---- Page changes: the headline, the area counter and the contours move from the old state to the new one ----
 // Only transform, opacity and clip-path are animated. The browser's default size animation is switched off in CSS.
@@ -40,7 +44,7 @@ function gates() { if (!cur) return; $('#predict').disabled = !cur.best || cur.h
   $('#whatif').disabled = !cur.best || !cur.next.length; $('#back').disabled = $('#trace').disabled = !cur.reports.some(r => r.smell && r.used) || !Object.keys(cur.paths).length; }
 
 function wipe() { sheet.clearPins(); sheet.clearMarks(); sheet.draw(sheet.main, []); sheet.setTrails([], {}); sheet.back(0); home1 = null; split(null); cap(''); }
-function show(id) { hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== id; wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); if (id !== 'case') { clearTimeout(timer); cur = null; }
+function show(id) { trial.close(true); legendKey.clear(); hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== id; wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); coach?.moved(id); if (id !== 'case') { lounge?.leave(); clearTimeout(timer); cur = null; }
   document.body.dataset.at = id; status(); $('#scroll').scrollTop = 0; sheet.options(knobs()); dockSync(); }
 // The header says what is on screen. "Live" is only for an open real case that is still running: never for
 // simulations, past cases, the Pittsburgh reports, or the two possible futures of "What if?".
@@ -55,8 +59,14 @@ function fitBar() { const bar = $('.mast'), h = $('#mtitle'); bar.classList.remo
 // On a phone the map controls stay above the drawer. On wider screens they are part of the header.
 const narrow = matchMedia('(max-width:800px)'), dockTools = () => narrow.matches ? $('#stage').append($('#tools')) : $('#strip').prepend($('#tools'));
 narrow.addEventListener('change', dockTools); dockTools();
-function windSync() { const b = $('#windtag'); b.setAttribute('aria-pressed', !!prefs.wind); b.setAttribute('aria-label', `${t('showwind')}: ${$('#windtag span').textContent}`); b.title = t('showwind'); }
-function setWind(w) { sheet.wind(w); sheet.rate(1); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.setProperty('--to', +w.towards + 'deg'); $('#windtag span').textContent = speed(w.speed); windSync(); } }
+function windSync() { const b = $('#windtag'); b.classList.toggle('off', !prefs.wind); b.setAttribute('aria-label', `${t('wp_h')}: ${$('#windtag span').textContent}`); b.title = t('wp_h'); }
+// Where a reader tries another wind, the areas, the peak and the trails follow it until the panel is closed.
+const trial = windPanel({pill: $('#windtag'), sheet, caseNow: () => cur && !$('#case').hidden ? cur : null, show: r => {
+  if (!cur || $('#case').hidden) return; const c = r || cur; sheet.draw(sheet.main, c.cells); peak(c, !!r); if (r) sheet.back(0); else setBack(+$('#back').value);
+  // An area that moved out of sight is brought back, unless the reader has placed the map themselves.
+  if (c.best && !sheet.touched) { const q = sheet.project(...c.best); if (q.x < (innerWidth > 800 ? board.offsetWidth + 40 : 20) || q.x > sheet.cam.w - 80 || q.y < barH() + 40 || q.y > sheet.cam.h - (innerWidth > 800 ? 60 : peek() + 60)) sheet.fit(frameOf(c.cells)); } }});
+const legendKey = mapKey();
+function setWind(w) { sheet.wind(w); sheet.rate(1); trial.set(w); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.setProperty('--to', +w.towards + 'deg'); $('#windtag span').textContent = speed(w.speed); windSync(); } }
 function cap(s, ms, waits) { const c = $('#caption'); $('span', c).textContent = s; c.hidden = !s; cap.waits = waits; clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, ms); }
 
 const answer = (p, yes, o = {}) => sheet.pin(p[0], p[1], yes ? 'yes' : 'no', o), person = (p, o = {}) => sheet.pin(p[0], p[1], 'person', o);
@@ -67,21 +77,28 @@ function roll(box, km2, ms) { const el = $(box); el.hidden = km2 == null; clearI
   const put = v => $('b', el).textContent = num(v, dp); if (still()) return put(to); put(from); el.timer = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); put(from + (to - from) * (1 - (1 - k) ** 3)); if (k === 1) clearInterval(el.timer); }, 40); }
 const counter = km2 => roll('#km', km2, 900);
 
+// The distance from the best guess that takes in 80% of the belief drawn on the map.
+function reach([lat, lon], cells) { const k = Math.cos(lat * Math.PI / 180), d = cells.map(c => [Math.hypot((c[0] - lat) * 110.57, (c[1] - lon) * 111.32 * k), c[2]]).sort((a, b) => a[0] - b[0]), all = d.reduce((s, c) => s + c[1], 0); let had = 0;
+  for (const [km, w] of d) if ((had += w) >= all * .8) return km; return 0; }
+let top = null;
+function peak(c, tried) { if (top) sheet.unpin([top]); top = null; if (!c.best || !c.cells.length) return; const s = t(tried ? 'peakt' : 'peakl', {d: dist(reach(c.best, c.cells))}); top = sheet.pin(c.best[0], c.best[1], 'peak', {label: s, name: s}); }
+
 // ---- One case ----
+const blew = w => w ? ' · ' + t('tipwind', {s: speed(w.speed), d: w.towards}) : '';
 // Dots that would sit on top of each other become one pin that says how many answers are there.
 let answered = [], fresh = new Set();
 function answers(list) { sheet.unpin(answered); const groups = [];
   for (const r of list) { const p = sheet.project(r.lat, r.lon), g = groups.find(g => Math.hypot(g.p.x - p.x, g.p.y - p.y) < 13); g ? g.all.push(r) : groups.push({p, all: [r]}); }
   answered = groups.map(g => { const r = g.all[0], y = g.all.filter(r => r.smell).length, n = g.all.length - y, one = g.all.length === 1;
     const pin = sheet.pin(r.lat, r.lon, (one ? r.smell ? 'yes' : 'no' : y && n ? 'mixed' : y ? 'yes many' : 'no many') + (one && !r.used ? ' unused' : '') + (g.all.some(r => fresh.has(r)) ? ' landed' : ''), {text: one ? '' : g.all.length,
-      tip: one ? `${r.smell ? smellName(r.kind) : t('s_no')}, ${clock(r.t)}${r.used ? '' : ' · ' + t('notused')}` : t('dotsum', {y, n})}); pin.all = g.all; return pin; }); answered.list = list; }
+      tip: one ? `${r.smell ? smellName(r.kind) : t('s_no')}, ${clock(r.t)}${blew(r.wind)}${r.used ? '' : ' · ' + t('notused')}` : `${t('dotsum', {y, n})} · ${clock(g.all.at(-1).t)}${blew(g.all.at(-1).wind)}`}); pin.all = g.all; return pin; }); answered.list = list; }
 // Pointing at or focusing a line of the tape lights up the marker that holds that report.
 let lit = null; function light(r) { lit?.el.classList.remove('hl'); lit = r && answered.find(p => p.all.includes(r)); lit?.el.classList.add('hl'); }
 let zoomed = 0; setInterval(() => { if (!document.hidden && cur && !$('#case').hidden && Math.abs(sheet.cam.z - zoomed) > .4) { zoomed = sheet.cam.z; answers(answered.list || []); } }, 400);
 const HEAD = {not_enough_evidence: 'nolead', narrowing: 'narrow', located: 'lead', waiting_for_wind: 'wind'}, SAY = {not_enough_evidence: 'd_none', narrowing: 'd_narrow', located: 'd_lead', waiting_for_wind: 'd_wind'};
 const paint = async c => !cur || cur.id !== c.id || cur.status !== c.status || $('#case').hidden ? morph(() => draw(c)) : draw(c);
 function draw(c) {
-  if ($('#case').hidden) show('case'); const first = cur?.id !== c.id, was = first ? 0 : cur.reports.length; cur = c; document.body.dataset.at = 'case'; status(); split(null);
+  trial.close(true); if ($('#case').hidden) show('case'); const first = cur?.id !== c.id, was = first ? 0 : cur.reports.length; cur = c; document.body.dataset.at = 'case'; status(); split(null);
   hide(['#live', '#liveq'], c.demo || c.historical); hide(['#sim', '#reveal'], !c.demo); $('#stamps').classList.toggle('watch', c.demo || c.historical); for (const s of ['#ryes', '#rno']) $(s).disabled = c.demo || c.historical;
   $('#head').textContent = t(c.historical ? 'past' : HEAD[c.status]); counter(c.best ? c.area_km2 : null);
   const out = [c.older && t('old_n', {n: c.older}), c.other_smell && t('diff_n', {n: c.other_smell})].filter(Boolean);
@@ -92,14 +109,14 @@ function draw(c) {
   else if (c.best && c.reports.length > was && !sheet.touched) sheet.fit(close());
   sheet.draw(sheet.main, c.cells);
   const p = c.predictions.at(-1); if (p && p.target >= c.now - 1800) for (const [a, o] of p.points) sheet.ring(sheet.main, a, o, .48, 'forecast');
-  fresh = new Set(c.reports.slice(was)); answers(c.reports);
+  fresh = new Set(c.reports.slice(was)); answers(c.reports); peak(c);
   c.next.forEach((n, i) => probe([n.lat, n.lon], i + 1, {tip: t(c.best ? 'tipbest' : 'tipask'), click: () => c.best ? liveFuture(c, n) : say(t('askhere'))}));
   for (const s of c.suspects) sheet.pin(s.lat, s.lon, 'site', {tip: s.name});
   setWind(c.wind); $('#sus').hidden = !c.suspects.length; $('#sus ul').replaceChildren(...c.suspects.map(s => row(s.name, pct(s.share))));
   $('#preds').replaceChildren(...c.predictions.map(p => row(t('sealedfor', {t: clock(p.target)}), p.checked ? t('matched', {a: p.matched, b: p.checked}) : t('waiting'))));
-  $('#evidence').href = apiUrl(`/case/${c.id}/evidence`); $('#csv').href = apiUrl(`/case/${c.id}/answers.csv`); after(c); letter(c); $('#data').hidden = c.demo && !owners[c.id]; $('#takeback').hidden = c.demo; $('#delcase').hidden = !owners[c.id]; $('#rep').hidden = c.reports.length < 2; $('#pre').hidden = $('#str').hidden = c.historical; people(c.witnesses); tape(c.reports, was);
+  $('#evidence').href = apiUrl(`/case/${c.id}/evidence`); $('#csv').href = apiUrl(`/case/${c.id}/answers.csv`); $('#steps').replaceChildren(...steps(c)); inspector(c); after(c); letter(c); $('#data').hidden = c.demo && !owners[c.id]; $('#takeback').hidden = c.demo; $('#delcase').hidden = !owners[c.id]; $('#rep').hidden = c.reports.length < 2; $('#pre').hidden = $('#str').hidden = c.historical; people(c.witnesses); tape(c.reports, was);
   sheet.setTrails(c.reports.filter(r => r.smell && r.used), c.paths); stopTrace(); setBack(18);
-  if (first) { history.replaceState(null, '', '#' + c.id); if (owners[c.id]) { invite(c); remember(c); } for (const d of $$('#case details')) d.open = false; pane('explore'); $('#hours').hidden = true; $('#strtext').textContent = t('strpick'); beat(); const m = mem.get('place'); if (m && !c.demo && c.best && !c.historical) street(m, true); }
+  if (first) { coach?.moved('case', c.id); lounge?.leave(); history.replaceState(null, '', '#' + c.id); if (owners[c.id]) { invite(c); remember(c); } for (const d of $$('#case details')) d.open = false; pane('explore'); $('#hours').hidden = true; $('#strtext').textContent = t('strpick'); beat(); const m = mem.get('place'); if (m && !c.demo && c.best && !c.historical) street(m, true); }
   if (myPlace) house(myPlace); gates(); dockSync(); }
 // The smallest frame that holds these areas and answers, at least a few km wide so there is context around them.
 function frameOf(points, km = 3.5) { const a = points.map(p => p[0]), o = points.map(p => p[1]), lat = (Math.min(...a) + Math.max(...a)) / 2, lon = (Math.min(...o) + Math.max(...o)) / 2, m = around(lat, lon, km); return [[Math.min(m[0][0], ...a), Math.min(m[0][1], ...o)], [Math.max(m[1][0], ...a), Math.max(m[1][1], ...o)]]; }
@@ -118,17 +135,17 @@ function arrived(w) { if (heard.id === cur.id) { if (w.answered > heard.answered
 // Below the main question the case has three groups. "Ask" is there only for the person who started the case.
 let group = 'explore'; function pane(k) { group = k; for (const p of $$('[data-pane]')) p.classList.toggle('off', p.dataset.pane !== k); $$('#groups button').forEach(b => b.setAttribute('aria-pressed', b.dataset.group === k)); }
 const askTab = $('[data-group=ask]'); askTab.parentNode.onclick = e => { const k = e.target.closest('button')?.dataset.group; if (!k || k === group) return; if (k === 'ask') $('#vol').open = true; else if (group === 'explore') $('#rep').open = false; tick(); pane(k); };
-function people(w) { arrived(w); const mine = !!owners[cur.id]; $('#vol').hidden = !mine || cur.historical; if ($('#vol').hidden) { askTab.remove(); if (group === 'ask') pane('explore'); } else if (!askTab.isConnected) $('#groups').prepend(askTab);
+function people(w) { arrived(w); lounge?.sync({...cur, witnesses: w}); $('#roomb').hidden = !cur.demo || !owners[cur.id]; const mine = !!owners[cur.id]; $('#vol').hidden = !mine || cur.historical; if ($('#vol').hidden) { askTab.remove(); if (group === 'ask') pane('explore'); } else if (!askTab.isConnected) $('#groups').prepend(askTab);
   $('#asknow').hidden = !mine || cur.historical || !w.available; $('#readytext').textContent = w.available === 1 ? t('readyone') : t('readymany', {n: w.available});
   $('#voltext').textContent = w.available ? t('volpick') : w.recent ? t('allrecent') : t('nobody');
   $('#score').replaceChildren(...(w.asked ? [row(t('c_asked'), w.asked), row(t('c_ans'), w.answered), w.waiting ? row(t('c_wait'), w.waiting) : '', w.no_reply ? row(t('c_none'), w.no_reply) : '', w.not_sure ? row(t('c_unsure'), w.not_sure) : '', w.answered >= 10 ? row(t('c_ours'), w.ours) : '', w.answered >= 10 ? row(t('c_simple'), w.simple) : ''] : []));
   $('#scorenote').textContent = w.asked ? `${w.answered < 10 ? t('scorewait', {n: w.answered}) : t('scorehow')} ${t('silence')}` : ''; }
-async function invite(c) { const near = /^(localhost|127\.|\[::1\])/.test(location.hostname), u = `${location.origin}/v/${c.id}`; $('#qr').hidden = $('#copyv').hidden = $('#poster').hidden = near; $('#poster').href = '/poster/' + c.id;
+async function invite(c) { const near = LOCAL, u = `${location.origin}/v/${c.id}`; $('#qr').hidden = $('#copyv').hidden = $('#poster').hidden = near; $('#poster').href = '/poster/' + c.id;
   if (near) { $('#invitetext').replaceChildren(t('localqr') + ' ', Object.assign(document.createElement('a'), {href: LIVE_SITE, textContent: LIVE_SITE.replace('https://', '')})); return; }
   $('#invitetext').textContent = t(c.demo ? 'scan' : 'invitetext'); $('#copyv').onclick = () => copy(u);
   const {default: qrcode} = await import('qrcode-generator'), q = qrcode(0, 'M'); q.addData(u); q.make(); $('#qr').innerHTML = q.createSvgTag({cellSize: 4, margin: 0, scalable: true}); }
 const copy = async u => { try { await navigator.clipboard.writeText(u); say(t('copied')); } catch { say(u); } };
-async function beat() { clearTimeout(timer); if (!cur) return; const id = cur.id; if (!document.hidden && !busy && !live) try { const p = await api(`/api/cases/${id}/pulse`); if (cur?.id === id && !playing && !busy) { if (p.rev !== cur.rev || p.outcome !== (cur.outcome?.what ?? null)) { const d = await api('/api/cases/' + id); if (cur?.id === id && !busy) { const n = cur.reports.length; await paint(d); for (const r of d.reports.slice(n)) press(r.smell); } } else if (JSON.stringify(p.witnesses) !== JSON.stringify(cur.witnesses)) { cur.witnesses = p.witnesses; people(p.witnesses); gates(); } } } catch {} if (cur?.id === id) timer = setTimeout(beat, 3000); }
+async function beat() { clearTimeout(timer); if (!cur) return; const id = cur.id; if (!document.hidden && !busy && !live && !trial.open) try { const p = await api(`/api/cases/${id}/pulse`); if (cur?.id === id && !playing && !busy) { if (p.rev !== cur.rev || p.outcome !== (cur.outcome?.what ?? null) || p.visit !== (cur.visit?.what ?? null)) { const d = await api('/api/cases/' + id); if (cur?.id === id && !busy) { const n = cur.reports.length; await paint(d); for (const r of d.reports.slice(n)) press(r.smell); } } else if (JSON.stringify(p.witnesses) !== JSON.stringify(cur.witnesses)) { cur.witnesses = p.witnesses; people(p.witnesses); gates(); } } } catch {} if (cur?.id === id) timer = setTimeout(beat, lounge?.on ? 1500 : 3000); }
 document.addEventListener('visibilitychange', () => document.hidden || beat());
 const impact = i => { const f = v => num(areaOf(v), 0), u = areaUnit(); return i.before && i.after ? Math.round(i.before) === Math.round(i.after) ? t('thanks') : t(i.after < i.before ? 'narrowed' : 'widened', {a: f(i.before), b: f(i.after), u}) : !i.before && i.after ? t('firstlead') : t('thanks'); };
 async function report(smell, kind, btn) { const p = await locate(btn), d = await api(`/api/cases/${cur.id}/reports`, {...p, smell, kind: kind || cur.target, device}); remember(d); press(smell); await paint(d); say(impact(d.impact)); }
@@ -159,10 +176,14 @@ async function startCase(btn) {
 act('#ryes', b => report(true, undefined, b)); act('#rno', b => report(false, undefined, b));
 act('#rdiff', async () => { chips('#rkinds', async k => { tell('#rkinds', ''); try { await report(true, k, '#rkinds'); $('#rkinds').hidden = true; } catch (e) { tell('#rkinds', e.cancel ? '' : e.message); } }, cur.target); $('#rkinds').hidden = !$('#rkinds').hidden; });
 const seedOf = () => { const s = new URLSearchParams(location.search).get('seed'); return s && /^\d{1,6}$/.test(s) ? +s : null; };
-act('#demo', async () => { const s = seedOf(), d = await api('/api/demo' + (s === null ? '' : '?seed=' + s), {}); owners[d.id] = d.owner; mem.set('owners', owners); await paint(d); });
-act('#ask', async () => { busy = true; try { const n = cur.reports.length, id = cur.id, d = await api(`/api/demo/${id}/ask`, {}); if (cur?.id !== id) return; for (const r of d.reports.slice(n)) { press(r.smell); if (!still()) await wait(260); if (cur?.id !== id) return; } await paint(d); } finally { busy = false; } });
-act('#reveal', async () => { const id = cur.id, r = await api(`/api/demo/${id}/reveal`); if (cur?.id !== id) return; await morph(() => { named([r.lat, r.lon], t('hidden'), 'source'); if (cur.best) sheet.link(sheet.main, cur.best, [r.lat, r.lon], 'gap'); $('#head').textContent = t('offby', {d: dist(r.error_km)}); $('#detail').textContent = t(cur.best ? 'revealed' : 'revealed0'); }); stamp(); });
-async function askOne() { const r = await api(`/api/cases/${cur.id}/ask`, {n: 1}, ownerHead()); cur.witnesses = r.witnesses; people(r.witnesses); say(t('asked')); } act('#blind', askOne); act('#now', askOne);
+async function openDemo(s) { const d = await api('/api/demo' + (s === null ? '' : '?seed=' + s), {}); owners[d.id] = d.owner; mem.set('owners', owners); await paint(d); }
+act('#demo', () => openDemo(seedOf()));
+async function askBest() { busy = true; try { const n = cur.reports.length, id = cur.id, d = await api(`/api/demo/${id}/ask`, {}); if (cur?.id !== id) return; for (const r of d.reports.slice(n)) { press(r.smell); if (!still()) await wait(260); if (cur?.id !== id) return; } await paint(d); } finally { busy = false; } }
+act('#ask', askBest); act('#rbest', askBest);
+async function reveal() { const id = cur.id, r = await api(`/api/demo/${id}/reveal`); if (cur?.id !== id) return; await morph(() => { named([r.lat, r.lon], t('hidden'), 'source'); if (cur.best) sheet.link(sheet.main, cur.best, [r.lat, r.lon], 'gap'); $('#head').textContent = t('offby', {d: dist(r.error_km)}); $('#detail').textContent = t(cur.best ? 'revealed' : 'revealed0'); }); stamp(); if (lounge?.on) say(t('offby', {d: dist(r.error_km)})); return r; }
+act('#reveal', reveal); act('#rrev', reveal);
+const askPeople = n => api(`/api/cases/${cur.id}/ask`, {n}, ownerHead());
+async function askOne() { const r = await askPeople(1); cur.witnesses = r.witnesses; people(r.witnesses); say(t('asked')); } act('#blind', askOne); act('#now', askOne);
 act('#predict', async () => { await paint(await api(`/api/cases/${cur.id}/predict`, {})); $('#pre').open = true; stamp(); say(t('sealed')); }); 
 // Phones get their own share sheet. Everywhere else, and if that fails, the link is copied.
 async function share(url, text, done) { if (navigator.share && matchMedia('(pointer:coarse)').matches) try { await navigator.share({title: 'WhiffTrace', text, url}); return; } catch (e) { if (e.name === 'AbortError') return; } await copy(url); if (done && $('#msg').textContent === t('copied')) say(done); }
@@ -171,9 +192,14 @@ act('#share', () => share(location.origin + '/#' + cur.id, cur.demo ? '' : t('sh
 // ---- What happened next, and taking answers back ----
 function after(c) { const o = c.outcome, own = !!owners[c.id]; $('#after').hidden = c.demo || !own && !o; $('#aftert').textContent = o ? t(`o_${o.what}`) + ' · ' + new Date(o.t * 1000).toLocaleDateString(locale(), {dateStyle: 'medium'}) : t('afternone'); $('#aftern').hidden = !o; $('#afterpick').hidden = !own;
   $('#fates2').replaceChildren(...['sent', 'found', 'nothing', 'stopped'].map(k => { const b = document.createElement('button'); b.textContent = t(`o_${k}`); b.setAttribute('aria-pressed', o?.what === k); b.onclick = async () => { try { await paint(await api(`/api/cases/${c.id}/outcome`, {what: k}, ownerHead())); stamp(); } catch (e) { tell('#fates2', e.message); } }; return b; })); }
+// The inspector page belongs to the authority. Only the person who started the case gets the link to pass on.
+const keys = {}, inspectUrl = id => `${location.origin}/inspect/${id}#${keys[id]}`;
+async function inspector(c) { const own = !!owners[c.id]; if (own && !keys[c.id]) { keys[c.id] = ''; try { keys[c.id] = (await api(`/api/cases/${c.id}/inspector`, {}, ownerHead())).key; if (cur?.id === c.id) letter(cur); } catch { delete keys[c.id]; } }
+  if (cur?.id !== c.id) return; $('#inspector').hidden = !keys[c.id]; if (keys[c.id]) $('#iopen').href = inspectUrl(c.id); }
+act('#icopy', () => copy(inspectUrl(cur.id)));
 // A plain message for whoever looks after the air there. The person reads it, picks the address and sends it themselves.
 function letter(c) { const used = c.reports.filter(r => r.used), y = used.filter(r => r.smell).length, when = s => new Date(s * 1000).toLocaleString(locale(), {dateStyle: 'medium', timeStyle: 'short'}); $('#letter').hidden = !y; if (!y) return;
-  const at = used.map(r => r.t), text = [c.demo && t('vdemo'), t('lt1', {k: smellName(c.target), a: when(Math.min(...at)), b: when(Math.max(...at)), y, n: used.length - y}), c.best ? t('lt2', {a: area(c.area_km2), p: c.best.map(v => v.toFixed(3)).join(', ')}) : t('lt3'), t('lt4', {u: new URL(apiUrl(`/case/${c.id}/evidence`), location.href).href})].filter(Boolean).join('\n\n');
+  const at = used.map(r => r.t), text = [c.demo && t('vdemo'), t('lt1', {k: smellName(c.target), a: when(Math.min(...at)), b: when(Math.max(...at)), y, n: used.length - y}), c.best ? t('lt2', {a: area(c.area_km2), p: c.best.map(v => v.toFixed(3)).join(', ')}) : t('lt3'), t('lt4', {u: new URL(apiUrl(`/case/${c.id}/evidence`), location.href).href}), keys[c.id] && t('lt5', {u: inspectUrl(c.id)})].filter(Boolean).join('\n\n');
   // New answers update the text, but never overwrite what the person has typed.
   const b = $('#lettertext'), key = c.id + prefs.lang; if (b.dataset.key !== key || b.value === b.dataset.made) b.value = text; b.dataset.key = key; b.dataset.made = text; mailTo(); }
 const mailTo = () => { $('#lettermail').href = `mailto:?subject=${encodeURIComponent(t('lt0'))}&body=${encodeURIComponent($('#lettertext').value.replace(/\n/g, '\r\n'))}`; };
@@ -191,7 +217,8 @@ function stopTrace() { cancelAnimationFrame(auto); auto = 0; clearTimeout(settle
 // Runs time backwards by itself: the ink wind reverses, and each "yes" is drawn back towards where the air came from.
 function trace(from, paths, step, end) { stopTrace(); sheet.setTrails(from, paths); sheet.main.area.g.classList.add('wait'); const t0 = performance.now(), ms = still() ? 1 : 4200; sheet.rate(-3.2); paper();
   return new Promise(ok => { const run = n => { const k = Math.min(1, (n - t0) / ms); step(Math.max(0, k) * 18); if (k < 1) auto = requestAnimationFrame(run); else { auto = 0; sheet.rate(1); sheet.main.area.g.classList.remove('wait'); sheet.back(18, true); cap(end, 9000); ok(); } }; auto = requestAnimationFrame(run); }); }
-act('#trace', async () => { drawer(false); cap(t('tracing')); trace(cur.reports.filter(r => r.smell && r.used), cur.paths, k => setBack(18 - k), t('overlap')).then(() => { $('#back').value = $('#back').dataset.v = 18; $('#backt').textContent = ''; }); });
+const rewind = () => { drawer(false); cap(t('tracing')); return trace(cur.reports.filter(r => r.smell && r.used), cur.paths, k => setBack(18 - k), t('overlap')).then(() => { $('#back').value = $('#back').dataset.v = 18; $('#backt').textContent = ''; }); };
+act('#trace', async () => { rewind(); });
 
 // ---- My street ----
 let myPlace = null, home1 = null; function house(p) { myPlace = p; if (home1) sheet.unpin([home1]); home1 = sheet.pin(p.lat, p.lon, 'home', {tip: t('yourplace')}); }
@@ -271,10 +298,16 @@ act('#rev', async () => { const d = await api('/api/one-more', {seed: more.seed,
   await morph(() => { $('#rev').hidden = true; o.hidden = false; o.replaceChildren(h, p); drawMore(); }); turn(d.answers[more.who]); stamp(); });
 act('#more1', () => loadMore(36)); act('#mnew', () => loadMore(GOOD[(GOOD.indexOf(more.seed) + 1) % GOOD.length])); act('#mfail', () => loadMore(FAIL));
 act('#mtrace', async () => { const d = more.data; if (d) { split(null); drawer(false); sheet.draw(sheet.main, d.start.before.cells); cap(t('tracing')); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => sheet.back(k), t('overlap')).then(() => setTimeout(() => more.data === d && !$('#more').hidden && !auto && d[more.who] && drawMore(), 2500)); } });
+const backToCase = () => { const c = live?.c; live = null; return c && morph(() => { show('case'); cur = null; draw(c); }); };
 async function liveFuture(c, n, wanted) { if (busy) return; busy = true; say(t('working')); try { const f = await api(`/api/cases/${c.id}/futures?lat=${n.lat}&lon=${n.lon}`); if (cur?.id !== c.id || wanted && !wanted()) return say(); clearTimeout(timer); lay(f, f.centre);
     await morph(() => { const {lat, lon} = c; show('more'); sheet.origin(lat, lon); live = {c, n}; more = {who: 'you', shown: false}; status(); $('#mh').textContent = t('mh3'); for (const s of ['#mt', '#rev', '#out', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = true; $('#mback').hidden = false; $('#mnote').textContent = t('possible'); setWind(c.wind);
-      split(f, 0, f.centre); for (const r of c.reports) if (r.used) answer([r.lat, r.lon], r.smell); ask(probe(f.spot, '?', {name: t('beingasked')})); panel(f); }); paper(); $('#mback').onclick = () => { live = null; morph(() => { show('case'); cur = null; draw(c); }); }; } catch (e) { say(e.message); } finally { busy = false; } }
+      split(f, 0, f.centre); for (const r of c.reports) if (r.used) answer([r.lat, r.lon], r.smell); ask(probe(f.spot, '?', {name: t('beingasked')})); panel(f); }); paper(); $('#mback').onclick = backToCase; } catch (e) { say(e.message); } finally { busy = false; } }
 act('#whatif', async () => { if (cur.next[0]) await liveFuture(cur, cur.next[0]); });
+
+// ---- The guide and the live room ----
+async function openRoom(own) { try { if (!own) await openDemo(seedOf()); const c = cur; lounge ||= (await import('./room.js')).createRoom({cur: () => cur, near: LOCAL, drawer, refit: () => $('#fitme').click(), askPeople, people}); if (cur === c) await lounge.enter(c); } catch (e) { say(e.message); } }
+act('#roomb', () => openRoom(true)); act('#rask', () => lounge.ask());
+act('#guide', async () => { coach ||= (await import('./guide.js')).createGuide({cur: () => cur, open: () => openDemo(135), trace: rewind, ask: askBest, wait, dist, drawer, say, reveal, back: backToCase, future: c => liveFuture(c, c.next[0]), room: () => openRoom(false), real: () => $('#new').click()}); coach.start(); });
 
 // ---- Six questions ----
 let game = {seed: 0, picks: []}; async function play(seed) { if (seed !== undefined) { await morph(() => { show('game'); sheet.fit(TOWN); $('#gs').replaceChildren(); $('#gh').textContent = t('gh'); $('#again').className = 'quiet'; hide(['#same', '#dare']); }); game = {seed, picks: []}; }
@@ -354,9 +387,8 @@ const knobs = () => ({quality: prefs.quality, still: prefs.still, wind: prefs.wi
 let tourView = null; const deep = () => (tourView ?? prefs.relief) && !still() && prefs.quality !== 'low';
 function tilt() { const b = $('#tilt'), on = deep(); b.hidden = !sheet.engine; for (const x of b.children) x.setAttribute('aria-pressed', x.dataset.view === (on ? '3d' : '2d')); b.setAttribute('aria-disabled', still() || prefs.quality === 'low'); document.body.classList.toggle('relief', on && !!sheet.engine); sheet.tilt(on); }
 $('#tilt').onclick = e => { const want = e.target.closest('button')?.dataset.view; if (!want) return; if (still() || prefs.quality === 'low') return cap(t('flatonly'), 5000); if ((want === '3d') === deep()) return; tourView = null; sheet.point(null); prefs.relief = want === '3d'; mem.set('prefs', prefs); tick(); drawer(false); tilt(); cap(deep() ? t('higher') : '', 4000); };
-$('#windtag').onclick = () => { prefs.wind = !prefs.wind; tick(); changed('wind'); };
 $('#caption button').onclick = closeHint;
-async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); tourLabel(); windSync(); status(); legend(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) redraw(); if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
+async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); tourLabel(); windSync(); status(); legend(); trial.words(); legendKey.words(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) { redraw(); coach?.words(); } if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
 $$('[data-pref]>button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; prefs[k] = b.value; tick(); changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
 $('#slang').onchange = $('#mlang').onchange = e => { prefs.lang = e.target.value; changed('lang'); };
 let offer = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; hide('#install', false); }); addEventListener('appinstalled', () => { offer = null; hide('#install'); });
@@ -366,7 +398,7 @@ $('#sforget').onclick = () => { mem.set('place', null); myPlace = null; if (home
 $('#legend').addEventListener('beforetoggle', e => { if (e.newState === 'open') { legend(); paper(); } });
 if (!('popover' in HTMLElement.prototype)) { const l = $('#legend'); l.hidden = true; $('#gear').onclick = () => { legend(); l.hidden = !l.hidden; }; $('#sclose').onclick = () => l.hidden = true; }
 // Escape closes Settings first, and only then the hint.
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('#legend').matches(':popover-open')) $('#legend').hidePopover(); else if (!$('#caption').hidden) closeHint(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('#legend').matches(':popover-open')) $('#legend').hidePopover(); else if (trial.open) trial.close(); else if (!$('#caption').hidden) closeHint(); });
 
 // ---- The clipboard is a drawer on phones. It only ever moves by transform. ----
 const board = $('#board'); let up = false; function peek() { return innerHeight * .47; }
@@ -380,6 +412,6 @@ async function openHash() { const id = location.hash.slice(1); if (id.length < 2
   try { const c = await api('/api/cases/' + encodeURIComponent(id)); if (location.hash.slice(1) !== id) return; stopReplay(); live = null; await morph(() => { show('case'); cur = null; draw(c); }); } catch (e) { if (e.status === 404) unlist(id); await welcome(e.message); } }
 addEventListener('hashchange', openHash);
 async function startEngine() { try { const {createEngine} = await import('./engine.js'); const e = await createEngine($('#map'), sheet, {onClick: mapClick, opts: knobs(), onLost: v => document.body.classList.toggle('plain', v)}); sheet.attach(e); sheet.sync(); tilt(); window.__engine = e; } catch (e) { console.warn('The map could not start. Showing plain paper.', e); document.body.classList.add('plain'); } }
-applyRoot(); grain(); await loadWords(); applyPrefs(); legend(); slide(50); if (location.hash.length > 2) openHash(); else if (/\/privacy$/.test(location.pathname)) { show('privacy'); sheet.fit(TOWN); } else if (dared() !== null) play(dared()).catch(e => welcome(e.message)); else welcome();
+applyRoot(); grain(); await loadWords(); applyPrefs(); legend(); legendKey.words(); slide(50); if (location.hash.length > 2) openHash(); else if (/\/privacy$/.test(location.pathname)) { show('privacy'); sheet.fit(TOWN); } else if (dared() !== null) play(dared()).catch(e => welcome(e.message)); else welcome();
 ('requestIdleCallback' in window ? requestIdleCallback : setTimeout)(startEngine);
 function applyRoot() { const r = document.documentElement; r.dataset.ink = prefs.ink; r.dataset.still = prefs.still ? '1' : '0'; r.dataset.text = prefs.large ? 'large' : 'normal'; }

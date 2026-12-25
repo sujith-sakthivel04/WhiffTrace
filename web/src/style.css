@@ -20,15 +20,15 @@
 @font-face{font-family:"IBM Plex Mono";src:url(../fonts/ibm-plex-mono-cyrillic-600-normal.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 
 /* ---- Three themes on one set of names. Light is the default; "print" is the original survey sheet. ---- */
-:root,:root[data-theme=light]{color-scheme:light;--paper:#FFFFFF;--sheet:rgba(255,255,255,.94);--solid:#FFFFFF;--field:#FFFFFF;--well:#F3F4F6;
+:root,:root[data-theme=light]{color-scheme:light;--paper:#F2F3EF;--sheet:rgba(255,255,255,.94);--solid:#FFFFFF;--field:#FFFFFF;--well:#F3F4F6;
  --ink:#111317;--soft:#5B626E;--contour:#8A919C;--line:rgba(17,19,23,.10);--rule:rgba(17,19,23,.10);--edge:rgba(17,19,23,.10);--track:#C4C8CF;
- --stamp:#C8372D;--on-stamp:#FFFFFF;--grain:none;--relief:#FFFFFF;--rim:#5B626E;--rim-mix:.42;--clear:#111317;--r:6px;--lift:0 1px 2px rgba(17,19,23,.05),0 10px 30px rgba(17,19,23,.07)}
+ --stamp:#C8372D;--on-stamp:#FFFFFF;--grain:none;--relief:#FFFFFF;--card:#FFFCF6;--rim:#5B626E;--rim-mix:.42;--clear:#111317;--r:6px;--lift:0 1px 2px rgba(17,19,23,.05),0 10px 30px rgba(17,19,23,.07)}
 :root[data-theme=dark]{color-scheme:dark;--paper:#0B0D10;--sheet:rgba(17,20,25,.94);--solid:#111419;--field:#15191F;--well:#1C2128;
  --ink:#F3F5F7;--soft:#949CA8;--contour:#6B7480;--line:rgba(243,245,247,.12);--rule:rgba(243,245,247,.12);--edge:rgba(243,245,247,.12);--track:#3B434E;
- --stamp:#F06454;--on-stamp:#0B0D10;--grain:none;--relief:#161B22;--rim:#F3F5F7;--rim-mix:.28;--clear:#F3F5F7;--r:6px;--lift:0 10px 30px rgba(0,0,0,.35)}
+ --stamp:#F06454;--on-stamp:#0B0D10;--grain:none;--relief:#161B22;--card:#1D1D21;--rim:#F3F5F7;--rim-mix:.28;--clear:#F3F5F7;--r:6px;--lift:0 10px 30px rgba(0,0,0,.35)}
 :root[data-theme=print]{color-scheme:light;--paper:#F4EFE4;--sheet:#FBF8F0;--solid:#FBF8F0;--field:#F4EFE4;--well:#E8E1D1;
  --ink:#17191A;--contour:#6F7D75;--soft:color-mix(in oklab,var(--contour) 58%,var(--ink));--line:#17191A;--rule:color-mix(in oklab,var(--contour) 50%,var(--paper));--edge:#17191A;--track:#17191A;
- --stamp:#D13B27;--grain:var(--tile,none);--relief:#F4EFE4;--rim:#17191A;--rim-mix:1;--on-stamp:#FFFFFF;--clear:#17191A;--r:0px;--lift:5px 5px 0 color-mix(in oklch,var(--ink) 16%,transparent);--sans:"IBM Plex Sans","Noto Sans Arabic","PingFang SC","Noto Sans SC",system-ui,sans-serif;--title:var(--serif)}
+ --stamp:#D13B27;--card:#FCF7EA;--grain:var(--tile,none);--relief:#F4EFE4;--rim:#17191A;--rim-mix:1;--on-stamp:#FFFFFF;--clear:#17191A;--r:0px;--lift:5px 5px 0 color-mix(in oklch,var(--ink) 16%,transparent);--sans:"IBM Plex Sans","Noto Sans Arabic","PingFang SC","Noto Sans SC",system-ui,sans-serif;--title:var(--serif)}
 /* The header surface, and the border and bottom edge of buttons. */
 :root{--bar-h:calc(52px + env(safe-area-inset-top,0px));--sheet-w:min(25rem,100vw - 44px);--bar:color-mix(in srgb,var(--solid) 96%,transparent);--bar-line:var(--rule);--bd:color-mix(in oklab,var(--ink) 72%,var(--paper));--bd-hi:var(--ink);--key:var(--bd);--key-main:color-mix(in oklab,var(--ink) 52%,var(--paper))}
 :root[data-theme=print]{--bar:var(--paper);--bar-line:var(--ink);--bd:var(--ink);--bd-hi:#000000}
@@ -59,7 +59,8 @@ button,select,input{font:inherit;color:inherit;border-radius:var(--r)}button{cur
 .tint{stroke:none}.t0{fill:var(--t0)}.t1{fill:var(--t1)}.t2{fill:var(--t2)}.t3{fill:var(--t3)}
 .hatch{stroke-width:1.1}.s0{stroke:var(--h0)}.s1{stroke:var(--h1)}.s2{stroke:var(--h2);stroke-width:1.3}.s3{stroke:var(--h3);stroke-width:1.6}
 .edge{fill:none;stroke:var(--stamp);stroke-width:1}.e0{stroke-width:2}.e3{stroke:var(--h3)}.bands{transition:opacity .4s}.wait .bands,.bands.wait,.wait{opacity:.12!important}
-.zone{fill:var(--stamp);fill-opacity:.12;stroke:none}.flat .e0{stroke-width:1}.core{fill:var(--stamp);fill-opacity:.24;stroke:none}.flat .ghost{opacity:.55;stroke-width:1}
+.zone,.b1,.b2,.b3{fill:var(--stamp);stroke:none}.zone{fill-opacity:.05}.b1{fill-opacity:.08}.b2{fill-opacity:.11}.b3{fill-opacity:.15}.flat .ghost{opacity:.55;stroke-width:1}
+.flat .edge{stroke-width:1.1}.flat .e0{stroke-width:1;stroke-dasharray:5 4;opacity:.7}.flat .e2{stroke-width:1.4}.flat .e3{stroke-width:1.8}
 .ghost{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-dasharray:5 4}
 .trails path{fill:none;stroke:var(--ink);stroke-width:1.2;stroke-dasharray:6 3;opacity:.7}.trails.done circle{display:none}.trails circle{stroke:var(--stamp);stroke-width:1;fill-opacity:.75}.puffline{stroke:var(--stamp);stroke-width:.8;opacity:.6}
 :root:not([data-theme=print]) .trails path{stroke-width:1;stroke-dasharray:none;opacity:.16;transition:opacity .2s}:root:not([data-theme=print]) .trails circle{fill:var(--stamp);fill-opacity:.6;opacity:.04;transition:opacity .2s}:root:not([data-theme=print]) .trails.done circle{display:inline}:root:not([data-theme=print]) .trails .hot path{opacity:.85}:root:not([data-theme=print]) .trails .hot circle{opacity:.3}
@@ -124,7 +125,7 @@ button.pin{pointer-events:auto;z-index:1}button.pin:before{content:"";position:a
 #strip #tilt{display:flex;padding:3px;overflow:visible}#strip #tilt button{min-height:0;min-width:40px;padding:0 10px;font-size:.85rem}
 #strip #tilt.seg:before{box-shadow:none}[data-theme=print] #strip #tilt{padding:0}
 #tour i{font-style:normal;font-size:.7rem}#stage #tour i{margin-right:6px}
-#strip #windtag svg{width:20px;height:20px}#windtag[aria-pressed=false]{color:var(--soft)}#windtag[aria-pressed=false] svg{opacity:.35}
+#strip #windtag svg{width:20px;height:20px}#windtag.off{color:var(--soft)}#windtag.off svg{opacity:.35}
 #themes{display:flex}#themes button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:40px;padding:0 10px;border:0;border-radius:0;background:none;font-size:.88rem;font-weight:600}
 #strip #themes button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 #themes svg{flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6}
@@ -211,6 +212,16 @@ select{display:flex;justify-content:space-between;gap:12px;width:100%;min-height
  ::picker(select){border:1px solid var(--line);border-radius:var(--r);background:var(--solid);color:var(--ink);padding:0;margin-top:-1px;box-shadow:var(--lift)}option{min-height:44px;padding:8px 12px;border-bottom:1px solid var(--rule)}option:hover,option:focus-visible{background:var(--well);outline:0}option:checked{font-weight:600}option::checkmark{color:var(--stamp)}}
 .tick{display:flex;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid var(--rule);cursor:pointer}.tick input{appearance:none;flex:none;width:24px;height:24px;margin:0;border:1px solid var(--track);border-radius:min(var(--r),4px);background:var(--field);display:grid;place-items:center;cursor:pointer}.tick input:before{content:"";width:14px;height:14px;background:var(--stamp);transform:scale(0);transition:transform .35s var(--spring)}.tick input:checked:before{transform:none}#splace{margin:14px 0 10px}
 
+/* ---- The four steps of a case, the guide and the live room ---- */
+.steps{list-style:none;margin:0 0 18px;padding:0}.steps li{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;padding:0 0 13px;padding-inline-start:28px;color:var(--soft)}.steps b{font-weight:600}.steps span{font-size:.85rem}
+.steps li:before{content:"";position:absolute;inset-inline-start:0;top:5px;width:14px;height:14px;border:1.5px solid var(--contour);border-radius:50%;background:var(--solid);z-index:1}.steps li:not(:last-child):after{content:"";position:absolute;inset-inline-start:6px;top:12px;bottom:-6px;width:2px;background:var(--rule)}
+.steps .done{color:var(--ink)}.steps .done:before{background:var(--ink);border-color:var(--ink)}.steps .done span{color:var(--soft)}[data-theme=print] .steps li:before{border-radius:0}
+#coach{position:fixed;z-index:7;bottom:22px;inset-inline-start:calc(50% + var(--sheet-w)/2 + 11px);width:min(31rem,100vw - var(--sheet-w) - 150px);translate:-50% 0;padding:16px 20px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--solid);box-shadow:var(--lift)}html[dir=rtl] #coach{translate:50% 0}
+#coach>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}#coach .b{flex:0 1 auto;width:auto;min-width:7rem;margin:0}#coach .quiet{margin:0}#cstep{margin:0 0 4px;color:var(--soft);font:600 .82rem/1.4 var(--mono)}#ctext{font-size:1.05rem;line-height:1.45}#carea{margin-inline-start:auto;font:600 1.1rem/1 var(--mono)}
+.guiding #caption{display:none}
+.room #case{display:none}.room{--sheet-w:min(34rem,42vw)}.room #board{max-height:calc(100dvh - var(--bar-h) - 44px)}
+.scan{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:center}#rqr{width:100%;max-width:300px;margin:0}.tally{display:grid;gap:14px}.tally p{margin:0}.tally b{display:block;font:600 2.7rem/1 var(--mono);letter-spacing:-.04em}.tally span{color:var(--soft)}#rlocal{margin:0}#rurl{margin:10px 0 14px;font:600 .95rem/1.4 var(--mono);overflow-wrap:anywhere}#room .pair{margin-bottom:0}#rkm b{font-size:3rem}
+
 /* ---- Moving between pages: only transform and opacity change ---- */
 section:not([hidden]) .headline{view-transition-name:headline}section:not([hidden]) .km:not([hidden]){view-transition-name:km}#board{view-transition-name:board}#stage{view-transition-name:stage}
 @supports (view-transition-group:nearest){#board{view-transition-group:contain}.headline,.km{view-transition-group:nearest}}
@@ -223,6 +234,7 @@ section:not([hidden]) .headline{view-transition-name:headline}section:not([hidde
 
 /* ---- Phones: the clipboard becomes an index-card drawer ---- */
 @media(max-width:800px){
+ .guiding #board{visibility:hidden}#coach,html[dir=rtl] #coach{inset:auto 0 0;width:auto;translate:none;padding:16px 18px calc(12px + env(safe-area-inset-bottom,0px));border-width:1px 0 0;border-radius:var(--r) var(--r) 0 0;box-shadow:none}.room{--sheet-w:100vw}
  /* Not quite opaque on purpose: Chrome can drop the map behind a fully opaque card that covers its lower half. */
  #board{opacity:.99;inset:auto 0 0;width:auto;height:86dvh;max-height:none;border-width:1px 0 0;box-shadow:none;transform:translateY(39dvh);transition:transform .42s cubic-bezier(.2,.9,.3,1);will-change:transform}
  #board.up{transform:none}#board.drag{transition:none}[data-theme=print] .clip{display:none}
@@ -350,7 +362,9 @@ html[dir=rtl] #caption{left:calc((100% - 16px - var(--sheet-w)) / 2);padding:4px
 :root:not([data-theme=print]) #caption{border-radius:22px}
 
 /* ---- The sheet and the home screen ---- */
-#graticule :is(text,.ticks){transform:translateY(var(--bar-h))}
+#graticule .ticks{transform:translateY(var(--bar-h))}
+/* Edge labels start 6px below the header, so none is cut in half by its edge. */
+#graticule text{transform:translateY(calc(var(--bar-h) + 6px))}
 #start h1.headline,:root:not([data-theme=print]) #start h1.headline{font-size:2.1rem;margin-bottom:8px}
 #start>p{margin-bottom:12px;line-height:1.42}
 #start h3{margin:14px 0 4px;color:var(--soft);font:600 .72rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase}
@@ -361,6 +375,9 @@ html:lang(ar) #start h3{letter-spacing:0;font-size:.85rem}
 #start .links button:hover:after{transform:translateX(2px) rotate(45deg)}
 html[dir=rtl] #start .links button:after{transform:rotate(-135deg)}html[dir=rtl] #start .links button:hover:after{transform:translateX(-2px) rotate(-135deg)}
 #start .quiet{min-height:40px;margin-top:2px}
+/* Two buttons side by side, tight enough that all of home still fits at 1280x720. */
+#start>.pair .b{margin-bottom:0;padding:6px 10px;line-height:1.2}
+@media(max-height:760px) and (min-width:801px){#start .links button{padding-block:4px}#start h3{margin-top:11px}}
 :root[data-still="1"] #start .links button:after{transition:none}
 @media(min-width:801px){
  #board{inset-inline-start:16px;top:calc(var(--bar-h) + 16px);bottom:auto;max-height:calc(100dvh - var(--bar-h) - 32px);overscroll-behavior:contain}
@@ -374,3 +391,52 @@ html[dir=rtl] #start .links button:after{transform:rotate(-135deg)}html[dir=rtl]
  #caption,html[dir=rtl] #caption{left:12px;transform:none;bottom:calc(47dvh + 112px);max-width:calc(100% - 82px);font-size:.88rem}html[dir=rtl] #caption{left:auto;right:12px}
  body.raised #caption{bottom:auto;top:calc(var(--bar-h) + 4px);max-width:calc(100% - 24px)}
 }
+
+/* ---- Three surfaces that read apart: the map ground, the header and the clipboard. ---- */
+:root:not([data-theme=print]) #board{background:var(--card);border:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+/* Survey Print stays flat. A double rule frames it instead of a shadow. */
+[data-theme=print] #board{border:3px double var(--ink);box-shadow:none}[data-theme=print] .mast{border-bottom:3px double var(--ink)}[data-theme=print] #legend{border:3px double var(--ink);box-shadow:none}
+@media(max-width:800px){:root:not([data-theme=print]) #board{border-width:1px 0 0}[data-theme=print] #board{border-width:3px 0 0}}
+/* The rubber stamp grows as it lands. It must never widen the clipboard. */
+[data-theme=print] .stamp{overflow:clip}
+
+/* ---- Marks on the map: a halo keeps each answer apart from streets and bands. ---- */
+.pin.yes i,.pin.no i{box-shadow:0 0 0 2px var(--solid),0 0 0 3.5px color-mix(in srgb,var(--ink) 62%,transparent)}
+.pin.peak{z-index:2}.pin.peak i{left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;border:4px solid var(--solid);background:var(--stamp);box-shadow:0 0 0 1.5px var(--ink)}
+.pin.peak i:after{content:"";position:absolute;inset:-11px;border:2px solid var(--stamp);border-radius:50%;animation:beat 2.2s ease-out infinite}@keyframes beat{from{transform:scale(.55);opacity:.95}to{transform:scale(1.9);opacity:0}}
+.pin.peak b{left:16px;top:-36px;border-radius:999px;border-color:color-mix(in srgb,var(--ink) 22%,transparent);background:var(--solid);box-shadow:var(--lift)}.pin.peak.flip b{left:auto;right:16px}
+[data-theme=print] .pin.peak i,[data-theme=print] .pin.peak i:after{border-radius:0}[data-theme=print] .pin.peak b{border-radius:0;border-color:var(--ink);box-shadow:none}
+@media(prefers-reduced-motion:reduce){.pin.peak i:after{animation:none}}
+
+/* ---- Try another wind: a small panel tied to the wind pill. A dashed pill means the wind shown is not the measured one. ---- */
+#windtag.trial{outline:2px dashed var(--stamp);outline-offset:-4px}
+#windpop{position:fixed;z-index:9;width:min(17rem,100vw - 16px);overflow:auto;padding:0 16px 12px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-radius:var(--r);background:var(--solid);box-shadow:var(--lift)}
+[data-theme=print] #windpop{border:3px double var(--ink);box-shadow:none}
+#windpop .fold{margin:0 -16px 12px;padding:8px 16px}#windpop .fold h2{font:600 1rem/1.3 var(--title)}
+#dial{position:relative;width:116px;height:116px;margin:0 auto 10px;border:1.5px solid var(--ink);border-radius:50%;background:var(--well);cursor:grab;touch-action:none}
+#dial b{position:absolute;font:600 .68rem/1 var(--mono);color:var(--soft);pointer-events:none}#dial b:nth-of-type(1){top:6px;left:calc(50% - .3em)}#dial b:nth-of-type(2){right:7px;top:calc(50% - .5em)}#dial b:nth-of-type(3){bottom:6px;left:calc(50% - .3em)}#dial b:nth-of-type(4){left:7px;top:calc(50% - .5em)}
+#dial svg{position:absolute;inset:22px;width:72px;height:72px;fill:none;stroke:var(--stamp);stroke-width:1.8;transform:rotate(var(--to,0deg));pointer-events:none}
+.wrow{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:.9rem}.wrow output{font-weight:600}#wres{margin:4px 0 8px;font-weight:600;font-size:.92rem}#wres:empty{display:none}#wnote{margin:8px 0 0;font-size:.8rem;line-height:1.4}
+
+/* ---- Map key: folded at the foot of the free map, beside the clipboard. ---- */
+#mapkey{display:none;position:fixed;z-index:6;bottom:24px;inset-inline-start:calc(16px + var(--sheet-w) + 12px);flex-direction:column-reverse;align-items:flex-start;gap:6px}
+body:is([data-at=case],[data-at=more],[data-at=game]):not(.splitting,.guiding,.room) #mapkey{display:flex}
+#mkbtn{min-height:40px;padding:6px 14px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-radius:999px;background:var(--solid);box-shadow:var(--lift);font-weight:600;font-size:.88rem}
+#mklist{list-style:none;margin:0;padding:6px;width:max-content;max-width:14rem;max-height:calc(100dvh - var(--bar-h) - 90px);overflow:auto;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-radius:var(--r);background:var(--solid);box-shadow:var(--lift)}
+#mklist button{display:flex;align-items:center;gap:10px;width:100%;min-height:30px;padding:3px 8px;border:0;border-radius:6px;background:none;font-size:.82rem;line-height:1.25;text-align:start}
+#mklist button:hover{background:var(--well)}#mklist button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+[data-theme=print] :is(#mkbtn,#mklist){border:1px solid var(--ink);border-radius:0;box-shadow:none}
+.sw{flex:none;width:16px;height:16px;border-radius:4px;background:var(--stamp)}
+.sw.zone{background:none;border:1.5px dashed var(--stamp)}
+.sw.b1,.sw.b2,.sw.b3{border:1.5px solid var(--stamp)}.sw.b1{background:color-mix(in srgb,var(--stamp) 12%,transparent)}.sw.b2{background:color-mix(in srgb,var(--stamp) 26%,transparent)}.sw.b3{background:color-mix(in srgb,var(--stamp) 46%,transparent)}
+.sw.yes{border:1.5px solid var(--ink);border-radius:3px}.sw.no{border:2px solid var(--clear);border-radius:50%;background:var(--paper)}
+.sw.peak{border-radius:50%;border:3px solid var(--solid);box-shadow:0 0 0 1.5px var(--ink)}.sw.probe{background:var(--ink)}
+[data-theme=print] .sw{border-radius:0}[data-theme=print] .sw.no{border-radius:50%}
+@media(max-width:800px){#mapkey{inset-inline-start:12px;bottom:auto;top:calc(var(--bar-h) + 10px);flex-direction:column}body.raised #mapkey{display:none!important}}
+/* The layer a key line points at stays; the others fade. */
+body[data-focus] #pins .pin,body[data-focus] #overlay .bands path,body[data-focus] .trails{opacity:.14}
+body[data-focus=yes] #pins :is(.pin.yes,.pin.mixed),body[data-focus=no] #pins :is(.pin.no,.pin.mixed),body[data-focus=peak] #pins .pin.peak,body[data-focus=probe] #pins .pin.probe{opacity:1}
+body[data-focus=zone] #overlay .bands :is(.zone,.e0),body[data-focus=b1] #overlay .bands :is(.b1,.e1,.p1),body[data-focus=b2] #overlay .bands :is(.b2,.e2,.p2),body[data-focus=b3] #overlay .bands :is(.b3,.e3,.p3){opacity:1}
+body[data-focus=zone] #overlay .zone{fill-opacity:.2}body[data-focus=b1] #overlay .b1,body[data-focus=b2] #overlay .b2,body[data-focus=b3] #overlay .b3{fill-opacity:.4}
+/* A phone is too narrow for the callout on one line. */
+@media(max-width:800px){.pin.peak b{width:max-content;max-width:9.5rem;top:-56px;white-space:normal;line-height:1.3;border-radius:var(--r)}#dial{width:96px;height:96px}#dial svg{inset:18px;width:60px;height:60px}}

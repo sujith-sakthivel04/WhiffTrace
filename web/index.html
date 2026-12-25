@@ -23,17 +23,33 @@
   <div id="gauge" role="status" hidden><b></b><span></span></div>
   <div id="scale"></div>
 </div>
+<div id="mapkey"><button id="mkbtn" type="button" aria-controls="mklist" data-t="mk_title"></button><ul id="mklist"></ul></div>
+
+<div id="windpop" role="dialog" aria-labelledby="wph" hidden>
+  <div class="fold"><h2 id="wph" data-t="wp_h"></h2><button id="wclose" type="button" data-t="done"></button></div>
+  <div id="dial" role="slider" tabindex="0" data-l="wp_dir" aria-valuemin="0" aria-valuemax="359"><b>N</b><b>E</b><b>S</b><b>W</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V3M7 9l5-7 5 7"/></svg></div>
+  <p class="wrow"><span data-t="wp_dir"></span> <output id="wdeg" dir="ltr"></output></p>
+  <label class="wrow" for="wrange"><span data-t="wp_speed"></span> <output id="wspd" dir="ltr"></output></label><input type="range" id="wrange" min="0.5" max="12" step="0.1">
+  <p id="wres" role="status"></p>
+  <button class="b" id="wreset" type="button" data-t="wp_reset"></button>
+  <label class="tick"><input type="checkbox" data-pref="wind"><span data-t="showwind"></span></label>
+  <p class="soft" id="wnote"></p>
+</div>
+
 <div id="caption" hidden><span role="status"></span><button type="button" data-l="done" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 
+<div id="coach" role="region" data-l="gd" hidden><p id="cstep"></p><p id="ctext" aria-live="polite"></p>
+<div><button class="b main" id="cnext" data-t="gd_next"></button><button class="b main" id="croom" data-t="r_open" hidden></button><button class="b" id="creal" data-t="start" hidden></button><button class="quiet" id="cend" data-t="gd_end"></button><strong id="carea"></strong></div></div>
+
 <header class="mast"><button id="home">WhiffTrace</button><span class="sim" id="simtag" data-t="simtag" hidden></span><p id="mtitle" dir="auto" hidden></p>
-<div id="strip"><div id="tools"><div id="tilt" class="seg" role="group" hidden><button data-view="2d"><b aria-hidden="true">2D</b><span data-t="to2d"></span></button><button data-view="3d"><b aria-hidden="true">3D</b><span data-t="to3d"></span></button></div><button id="tour" hidden></button><button id="windtag" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V4M7 10l5-7 5 7"/></svg><span></span></button></div><div id="themes" role="group" data-pref="look" data-l="theme"><button value="light" data-l="th_light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span data-t="th_light"></span></button><button value="dark" data-l="th_dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span data-t="th_dark"></span></button><button value="print" data-l="th_print"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><span data-t="th_print"></span></button></div><label id="langpick"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z"/></svg><b aria-hidden="true">EN</b><select id="mlang" data-l="lang" aria-label="Language"></select></label><button id="gear" popovertarget="legend" data-l="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span data-t="settings">Settings</span></button></div></header>
+<div id="strip"><div id="tools"><div id="tilt" class="seg" role="group" hidden><button data-view="2d"><b aria-hidden="true">2D</b><span data-t="to2d"></span></button><button data-view="3d"><b aria-hidden="true">3D</b><span data-t="to3d"></span></button></div><button id="tour" hidden></button><button id="windtag" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="windpop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V4M7 10l5-7 5 7"/></svg><span></span></button></div><div id="themes" role="group" data-pref="look" data-l="theme"><button value="light" data-l="th_light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span data-t="th_light"></span></button><button value="dark" data-l="th_dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span data-t="th_dark"></span></button><button value="print" data-l="th_print"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><span data-t="th_print"></span></button></div><label id="langpick"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z"/></svg><b aria-hidden="true">EN</b><select id="mlang" data-l="lang" aria-label="Language"></select></label><button id="gear" popovertarget="legend" data-l="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span data-t="settings">Settings</span></button></div></header>
 
 <aside id="board"><button id="grip" data-l="drawer"><i></i></button><div class="clip" aria-hidden="true"></div>
 <div id="scroll"><div id="msg" role="status" aria-live="polite"></div>
 
 <section id="start">
   <h1 class="headline" data-t="tag">Something stinks. Find out where it’s coming from.</h1><p data-t="lede">Neighbours answer one question: can you smell it? WhiffTrace follows the wind back from every answer and shows where to look.</p>
-  <button class="b main" id="new" data-t="start">I smell something now</button>
+  <div class="pair"><button class="b main" id="new" data-t="start">I smell something now</button><button class="b" id="guide" data-t="gd">Show me how it works</button></div>
   <div id="yours" hidden><h3 data-t="yours"></h3><ul class="links"></ul></div>
   <h3 data-t="tryit">Try it with a simulated smell</h3>
   <ul class="links">
@@ -64,17 +80,24 @@
   <div data-pane="ask"><details id="vol"><summary data-t="d_vol"></summary>
     <p id="voltext"></p><button class="b main" id="blind" data-t="askbest"></button>
     <div id="invite"><p id="invitetext"></p><div class="qr" id="qr"></div><button class="b" id="copyv" data-t="copyv"></button><a class="b" id="poster" target="_blank" rel="noopener" data-t="poster"></a></div>
-    <ul class="rows" id="score"></ul><p class="soft" id="scorenote"></p></details></div>
+    <ul class="rows" id="score"></ul><p class="soft" id="scorenote"></p></details><button class="b" id="roomb" data-t="r_open" hidden></button></div>
   <div data-pane="explore"><details id="str"><summary data-t="d_str"></summary><p id="strtext"></p><div class="hours" id="hours" hidden></div>
     <div class="pair"><button class="b" id="pick" data-t="tapmapb"></button><button class="b" id="here" data-t="useloc"></button></div><p class="soft" data-t="strnote"></p></details>
   <details id="rep"><summary data-t="d_rep"></summary><svg id="graph" viewBox="0 0 360 74" preserveAspectRatio="none" aria-hidden="true"></svg><input type="range" id="slide" min="0" value="0" data-l="stepl"><p id="slidetext" aria-live="polite"></p><button class="b" id="runrep" data-t="playb"></button></details>
   <details id="pre"><summary data-t="d_pre"></summary><p class="soft" data-t="pretext"></p><button class="b" id="predict" data-t="seal"></button><p class="soft" id="predwhy"></p><ul class="rows" id="preds"></ul></details></div>
-  <div data-pane="share"><details id="after"><summary data-t="d_after"></summary><p id="aftert"></p><div id="afterpick"><p class="soft" data-t="after_ask"></p><div class="chips" id="fates2"></div></div><p class="soft" id="aftern" data-t="afternote"></p></details>
+  <div data-pane="share"><h3 data-t="pr_h"></h3><ol class="steps" id="steps"></ol>
+  <div id="inspector" hidden><p class="soft" data-t="i_share"></p><div class="pair"><a class="b" id="iopen" target="_blank" rel="noopener" data-t="i_open"></a><button class="b" id="icopy" data-t="i_copy"></button></div></div>
+  <details id="after"><summary data-t="d_after"></summary><p id="aftert"></p><div id="afterpick"><p class="soft" data-t="after_ask"></p><div class="chips" id="fates2"></div></div><p class="soft" id="aftern" data-t="afternote"></p></details>
   <details id="letter"><summary data-t="d_letter"></summary><textarea id="lettertext" data-l="d_letter"></textarea><div class="pair"><button class="b" id="lettercopy" data-t="copytext"></button><a class="b" id="lettermail" data-t="openmail"></a></div></details>
   <details id="data"><summary data-t="d_data"></summary><p class="soft" data-t="datat"></p><button class="b" id="takeback" data-t="takeback"></button><button class="b" id="delcase" data-t="delcase"></button></details></div>
   <div data-pane="explore"><div id="sus" hidden><h3 data-t="sites"></h3><ul class="rows"></ul><p class="soft" data-t="sitesnote"></p></div></div>
   <div data-pane="share"><button class="b" id="share" data-t="copycase"></button><a class="b" id="evidence" target="_blank" rel="noopener" data-t="evidence"></a><a class="b" id="csv" download data-t="csv"></a></div>
 </section>
+
+<section id="room" hidden><h2 class="headline" data-t="r_h"></h2><p data-t="r_p"></p>
+  <div class="scan"><div class="qr" id="rqr"></div><p id="rlocal" data-t="localqr" hidden></p><div class="tally"><p><b id="rhere"></b><span data-t="r_here"></span></p><p><b id="rans"></b><span data-t="r_ans"></span></p></div></div><p id="rurl" dir="ltr"></p>
+  <p class="km" id="rkm" hidden><b></b><span></span></p>
+  <button class="b main" id="rask"></button><div class="pair"><button class="b" id="rbest" data-t="ask3"></button><button class="b" id="rrev" data-t="reveal"></button></div><button class="quiet" id="rexit" data-t="r_exit"></button></section>
 
 <section id="more" hidden>
   <h2 class="headline" id="mh"></h2><p id="mt" data-t="mt"></p>
