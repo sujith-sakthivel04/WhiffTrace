@@ -34,10 +34,18 @@ def rows(table, case_id):
         return [dict(r) for r in c.execute(sa.select(table).where(table.c.case_id == case_id).order_by(table.c.id)).mappings()]
 
 
+def rough(v):
+    """A coordinate rounded to about 500 m, the closest that a real place is ever shown."""
+    return round(round(v / .005) * .005, 3)
+
+
 def get_case(cid):
     with db.connect() as c:
         r = c.execute(sa.select(cases).where(cases.c.id == cid)).mappings().first()
-        return dict(r) if r else None
+    if not r:
+        return None
+    # A real case is centred on the first person's place, so its centre is rounded too. Older cases were saved with more detail.
+    return dict(r) if r["demo_seed"] is not None else {**r, "lat": rough(r["lat"]), "lon": rough(r["lon"])}
 
 
 FIELDS = ("case_id", "t", "lat", "lon", "smell", "kind", "note", "prev")

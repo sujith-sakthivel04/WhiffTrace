@@ -7,10 +7,9 @@
 @font-face{font-family:"IBM Plex Sans";src:url(../fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
 @font-face{font-family:"IBM Plex Sans";src:url(../fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
 
-@font-face{font-family:"Plus Jakarta Sans";src:url(../fonts/plus-jakarta-sans-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Plus Jakarta Sans";src:url(../fonts/plus-jakarta-sans-latin-ext-400-normal.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF}
-@font-face{font-family:"Plus Jakarta Sans";src:url(../fonts/plus-jakarta-sans-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
-@font-face{font-family:"Plus Jakarta Sans";src:url(../fonts/plus-jakarta-sans-latin-ext-600-normal.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF}
+@font-face{font-family:"Bricolage Grotesque";src:url(../fonts/bricolage-grotesque-latin-opsz-normal.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Schibsted Grotesk";src:url(../fonts/schibsted-grotesk-latin-wght-normal.woff2) format("woff2");font-weight:400 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Azeret Mono";src:url(../fonts/azeret-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
 /* ---- Three themes on one set of names. Light is the default; "print" is the original survey sheet. ---- */
 :root,:root[data-theme=light]{color-scheme:light;--paper:#FFFFFF;--sheet:rgba(255,255,255,.94);--solid:#FFFFFF;--field:#FFFFFF;--well:#F3F4F6;
@@ -28,10 +27,10 @@
  /* Confidence steps for the hatched survey bands. */
  --t0:color-mix(in oklch,var(--stamp) 7%,transparent);--t1:color-mix(in oklch,var(--stamp) 13%,transparent);--t2:color-mix(in oklch,var(--stamp) 21%,transparent);--t3:color-mix(in oklch,var(--stamp) 32%,transparent);
  --h0:oklch(from var(--stamp) calc(l + .1) calc(c * .75) h);--h1:oklch(from var(--stamp) calc(l + .05) calc(c * .9) h);--h2:var(--stamp);--h3:oklch(from var(--stamp) calc(l - .05) c h);
- --serif:"Instrument Serif","Noto Naskh Arabic","Songti SC","Noto Serif SC",Georgia,serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--jakarta:"Plus Jakarta Sans","IBM Plex Sans","Noto Sans Arabic","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+ --serif:"Instrument Serif","Noto Naskh Arabic","Songti SC","Noto Serif SC",Georgia,serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--grotesk:"Schibsted Grotesk","IBM Plex Sans","Noto Sans Arabic","PingFang SC","Noto Sans SC",system-ui,sans-serif;
  --spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}
 :root[data-text=large]{font-size:118%}
-:root{--sans:var(--jakarta);--title:var(--jakarta)}
+:root{--sans:var(--grotesk);--title:var(--grotesk)}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html{background:var(--paper)}
 body{margin:0;height:100dvh;overflow:hidden;color:var(--ink);background:var(--paper) var(--grain);font:400 1rem/1.5 var(--sans)}
@@ -67,14 +66,15 @@ button.pin{pointer-events:auto;z-index:1}button.pin:before{content:"";position:a
 .pin.site i,.pin.guess i,.pin.source i{transform:rotate(45deg)}.pin.source{z-index:4}.pin.source i{left:-10px;top:-10px;width:20px;height:20px;background:var(--ink)}.pin.source i:after{content:"";width:8px;height:8px;background:var(--stamp)}.pin.guess{z-index:4}.pin.guess i{background:var(--stamp)}.pin.guess.you i{background:var(--paper);border-width:3px}
 .pin.home i{background:var(--ink);box-shadow:inset 0 0 0 3px var(--paper)}
 .pin b{position:absolute;left:15px;top:-13px;white-space:nowrap;padding:2px 7px;background:var(--sheet);border:1px solid var(--line)}
+.pin.hl{z-index:5}.pin.hl.unused{opacity:1}.pin.hl i{outline:2px solid var(--ink);outline-offset:3px;scale:1.5}
 .landed i{animation:land .55s var(--spring) both}@keyframes land{from{transform:scale(2.6);opacity:0}}
 /* A callout tied to whichever pin is active. The fallback place is set in sheet.js. */
-#callout{position:absolute;z-index:6;max-width:15rem;padding:5px 9px;background:var(--ink);color:var(--paper);font-size:.8rem;line-height:1.35;pointer-events:none}
-@supports (position-try-fallbacks:flip-block){.pin.active{anchor-name:--pin}#callout{position-anchor:--pin;position-area:top center;margin:16px 8px;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline}}
+#callout{position:absolute;z-index:6;width:max-content;max-width:15rem;padding:5px 9px;background:var(--ink);color:var(--paper);font-size:.8rem;line-height:1.35;pointer-events:none}
+@supports (position-try-fallbacks:flip-block){.pin.active{anchor-name:--pin}#callout{position-anchor:--pin;position-area:top span-all;margin:16px 8px;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline}}
 
 #windtag,#scale,#tilt{background:var(--sheet);border:1px solid var(--line)}#scale{position:absolute;z-index:2}
 #tools{position:absolute;z-index:5;top:64px;inset-inline-end:14px;display:flex;gap:8px;align-items:stretch}html[dir=rtl] #tools{right:auto;left:14px}
-#tilt{position:relative;min-height:36px;padding:5px 12px;border-radius:var(--r);font-weight:600;font-size:.92rem}#tilt:before{content:"";position:absolute;inset:-5px 0}#tilt:hover{background:var(--well)}#tilt[aria-disabled=true]{color:var(--soft)}
+#tilt{border-radius:var(--r);font-weight:600;font-size:.92rem}#tilt button:hover{background:var(--well)}#tilt[aria-disabled=true]{color:var(--soft)}
 #windtag{display:flex;align-items:center;gap:8px;padding:5px 11px 5px 7px;font-weight:600}#windtag svg{transform:rotate(calc(var(--to,0deg) - var(--bear,0deg)));width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}
 #scale{right:14px;bottom:34px;border-width:0 1px 1px;font-size:.72rem;text-align:center;line-height:1.5;pointer-events:none}
 #caption{position:absolute;z-index:5;left:50%;top:14px;transform:translateX(-50%);margin:0;max-width:min(28rem,calc(100% - 32px));padding:8px 14px;background:var(--ink);color:var(--paper);font-size:.95rem}
@@ -84,10 +84,10 @@ button.pin{pointer-events:auto;z-index:1}button.pin:before{content:"";position:a
 #haze{position:absolute;inset:0 0 auto;height:24%;background:linear-gradient(color-mix(in srgb,var(--contour) 6%,transparent),transparent);opacity:0;transition:opacity .6s;pointer-events:none}.relief #haze{opacity:1}
 #tilt,#caption,#callout,#asktag{unicode-bidi:plaintext}
 /* Numbered places stand on short poles, so they do not cover the peak. */
-.relief .pin.probe i{top:-46px}.relief .pin.probe:after{content:"";position:absolute;left:-.75px;top:-21px;width:1.5px;height:21px;background:var(--ink)}.relief button.pin.probe:before{inset:-52px -18px -4px}
+.relief .pin.probe i{top:-66px}.relief .pin.probe:after{content:"";position:absolute;left:-.75px;top:-41px;width:1.5px;height:41px;background:var(--ink)}.relief button.pin.probe:before{inset:-72px -18px -4px}
 /* The label tied to the place being asked. sheet.js places it where anchors are missing. */
 #asktag{position:absolute;z-index:5;left:0;top:0;margin:0;padding:4px 12px;border:1.5px dashed var(--ink);border-radius:99px;background:var(--solid);font-size:.82rem;font-weight:600;line-height:1.35;white-space:nowrap;pointer-events:none}[data-theme=print] #asktag{border-radius:0}
-@supports (position-try-fallbacks:flip-block){.pin.spot{anchor-name:--spot}#asktag{left:auto;top:auto;position-anchor:--spot;position-area:bottom center;margin:20px 6px;position-try-fallbacks:flip-block,flip-inline}.relief #asktag{position-area:top span-right;margin:0 0 20px 17px;position-try-fallbacks:flip-inline}}
+@supports (position-try-fallbacks:flip-block){.pin.spot{anchor-name:--spot}#asktag{left:auto;top:auto;position-anchor:--spot;position-area:bottom center;margin:20px 6px;position-try-fallbacks:flip-block,flip-inline}.relief #asktag{position-area:top span-right;margin:0 0 40px 17px;position-try-fallbacks:flip-inline}}
 
 /* ---- Tracing paper ---- */
 .side{position:absolute;inset:0;background:color-mix(in oklab,var(--sheet) 58%,transparent)}.side svg{position:absolute;inset:0;width:100%;height:100%}
@@ -95,6 +95,7 @@ button.pin{pointer-events:auto;z-index:1}button.pin:before{content:"";position:a
 #side-yes .tab{right:calc(100% - var(--mid,50%) + 26px)}#side-no .tab{left:calc(var(--mid,50%) + 26px)}
 #handle{position:absolute;z-index:4;top:0;bottom:0;left:-22px;width:44px;cursor:ew-resize;touch-action:none;will-change:transform;background:linear-gradient(var(--ink),var(--ink)) center/1.5px 100% no-repeat}#handle:focus-visible{outline:0}#handle:focus-visible i{outline:2px solid var(--stamp);outline-offset:2px}
 #handle i{position:absolute;left:4px;top:32%;width:36px;height:52px;background:var(--solid);border:1px solid var(--ink);border-radius:var(--r)}#handle i:before,#handle i:after{content:"";position:absolute;top:20px;width:8px;height:8px;border:solid var(--ink);border-width:0 0 1.6px 1.6px;transform:rotate(45deg);left:9px}#handle i:after{transform:rotate(-135deg);left:17px}
+@media(min-width:801px){:root:not([data-theme=print]) #handle{background-size:1px 100%}}
 #split,.side{will-change:clip-path}#split.ease .side{transition:clip-path .7s cubic-bezier(.3,.9,.3,1)}#handle.ease{transition:transform .7s cubic-bezier(.3,.9,.3,1)}
 
 /* ---- Masthead ---- */
@@ -120,6 +121,9 @@ html:is([lang=ar],[lang=zh]) :is(.headline,.fold h2){letter-spacing:0;line-heigh
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.chips button{min-height:46px;padding:8px 14px;border:1px solid var(--line);background:none}.chips button:hover{background:var(--well)}.chips [aria-pressed=true]{background:var(--stamp);color:var(--on-stamp)}
 #msg:not(:empty){position:sticky;top:0;z-index:4;margin:0 0 14px;padding:9px 12px;background:var(--ink);color:var(--paper);font-weight:600;font-size:.95rem}
 .note{margin:-2px 0 14px;padding:8px 12px;border:1px solid var(--stamp);font-weight:600}.note:empty{display:none}
+
+:root[data-theme=light] :is(.b:not(.main),.chips button,#gear,#tilt,.fold button){border-color:rgba(17,19,23,.22)}
+:root[data-theme=light] :is(.b:not(.main),.chips button:not([aria-pressed=true]),#gear,#tilt,.fold button):hover{background:rgba(17,19,23,.04)}
 
 /* Smelled it / Clear air: flat and level, with a status dot and a count */
 .stamps{gap:10px;margin:4px 0 14px}
@@ -218,5 +222,59 @@ section:not([hidden]) .headline{view-transition-name:headline}section:not([hidde
 :root:not([data-theme=print]) #legend{background:var(--solid)}
 
 /* ---- Small phones: the badge becomes a dot beside the name. The word moves to the top of the drawer. ---- */
-@media(max-width:419.98px){.mast{gap:9px}.sim{position:relative;flex:none;width:10px;height:10px;padding:0;border:0;border-radius:50%;background:var(--stamp);font-size:0}.sim:before{content:"";position:absolute;inset:-14px}
+@media(max-width:419.98px){.mast{gap:9px}#simtag{position:relative;flex:none;width:10px;height:10px;padding:0;border:0;border-radius:50%;background:var(--stamp);font-size:0}#simtag:before{content:"";position:absolute;inset:-14px}
  #grip{position:relative}#grip[data-sim]:not([data-sim=""]):after{content:attr(data-sim);position:absolute;inset-inline-start:18px;top:9px;font:600 .68rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--stamp)}}
+
+/* ---- Map dock, probe readout, tour pill and the 2D / 3D switch ---- */
+#tilt{margin:0;padding:0;min-height:0}#tilt button{min-height:40px;min-width:44px;padding:5px 12px;border:0;background:none;font-weight:600}
+#tilt b{display:none}[data-theme=print] #tilt button[aria-pressed=true]{display:none}[data-theme=print] #tilt button{border:0}
+#tour,#dock,#gauge{background:var(--sheet);border:1px solid var(--line)}
+#tour{min-height:40px;padding:5px 12px;font-weight:600;font-size:.92rem;white-space:nowrap}
+#dock{position:absolute;z-index:5;right:14px;bottom:66px;display:flex;flex-direction:column;overflow:hidden}html[dir=rtl] #dock{right:auto;left:14px}
+#dock button{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:0;background:none;font:500 1.35rem/1 var(--mono)}
+#dock button:hover{background:var(--well)}#dock button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#dock svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6}#dock .needle{transform-origin:12px 12px;transform:rotate(calc(-1*var(--bear,0deg)))}#dock .needle path{fill:currentColor;stroke:none;opacity:.35}#dock .needle .n{fill:var(--stamp);opacity:1}
+#gauge{position:absolute;z-index:6;left:0;top:0;max-width:17rem;padding:7px 11px;border-radius:var(--r);font:500 .78rem/1.45 var(--mono);font-variant-numeric:tabular-nums;pointer-events:none;will-change:transform}#gauge b,#gauge span{display:block}
+.probing #map canvas,.probing #stage{cursor:crosshair}
+
+/* ---- Light and Dark: hand-set type and floating, tactile surfaces. Survey Print keeps its own. ---- */
+:root:not([data-theme=print]){--mono:"Azeret Mono",ui-monospace,Menlo,Consolas,monospace;--title:"Bricolage Grotesque","Noto Sans Arabic","PingFang SC","Noto Sans SC",system-ui,sans-serif;--r:12px;--thumb:#FFFFFF}
+:root[data-theme=light]{--lift:0 12px 32px rgba(17,19,23,.08);--field:#F6F7F9;--well:#EEF0F3}
+:root[data-theme=dark]{--lift:0 14px 36px rgba(0,0,0,.45);--sheet:rgba(24,29,37,.96);--solid:#181D25;--field:#1F252F;--well:#272E39;--thumb:#404A5A}
+:root:not([data-theme=print]) :is(h1,h2,h3,.headline,.fold h2,.verdict h3,.fates b,.cmp thead th){font-family:var(--title);font-weight:600;letter-spacing:-.03em;font-optical-sizing:auto}
+:root:not([data-theme=print]) h1.headline{font-size:2.3rem;line-height:1.08}:root:not([data-theme=print]) .headline{font-size:1.9rem;line-height:1.1}
+html:is([lang=ar],[lang=zh]):not([data-theme=print]) :is(h1,h2,h3,.headline,.fold h2){letter-spacing:0;line-height:1.35}
+:root:not([data-theme=print]) :is(button,summary,label,legend,strong,.sim,.links b){font-weight:500}
+:root:not([data-theme=print]) :is(.km b,.mono,output){font-variant-numeric:tabular-nums}
+:root:not([data-theme=print]) #board,:root:not([data-theme=print]) #legend{border:0;border-radius:18px;box-shadow:var(--lift)}:root:not([data-theme=print]) #board{overflow:hidden}
+:root:not([data-theme=print]) :is(#home,#gear,#tilt,#tour,#windtag,.sim,#caption,.tab,#asktag){border-radius:999px;box-shadow:var(--lift)}
+:root:not([data-theme=print]) :is(#tilt button,#tilt:before){border-radius:999px}
+:root:not([data-theme=print]) :is(#windtag,.tab,#caption,#tour){border-color:transparent}
+:root:not([data-theme=print]) #dock{border-color:transparent;border-radius:999px;box-shadow:var(--lift)}
+:root:not([data-theme=print]) :is(.stamp,.fates button,select){border-color:transparent;background:var(--field)}:root:not([data-theme=print]) .fates [aria-pressed=true]{border-color:var(--ink)}
+:root:not([data-theme=print]) .verdict{border-width:0 0 0 3px;border-inline-start:3px solid var(--stamp);background:var(--field)}
+:root:not([data-theme=print]) :is(.b,.stamp,.chips button,.fates button,#home,#gear,#tour,#dock button){transition:transform .5s var(--spring)}
+@media(hover:hover){:root:not([data-theme=print]) :is(.b,.stamp,.chips button,.fates button,#home,#gear,#tour,#dock button):not(:disabled):hover{transform:translateY(-1px)}:root:not([data-theme=print]) #dock button:hover{transform:none}}
+:root:not([data-theme=print]) :is(.b,.stamp,.chips button,.fates button,#home,#gear,#tour,#dock button):not(:disabled):active{transform:scale(.96);transition-duration:.08s}
+/* Segmented choices: one pill slides under the chosen button. */
+:root:not([data-theme=print]) .seg{position:relative;isolation:isolate;padding:3px;border:0;background:var(--well);border-radius:12px}
+:root:not([data-theme=print]) #tilt.seg{border-radius:999px;background:var(--sheet)}:root:not([data-theme=print]) #tilt.seg:before{background:var(--ink);border-radius:999px}
+:root:not([data-theme=print]) .seg:before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n,2));border-radius:9px;background:var(--thumb);box-shadow:0 2px 8px rgba(0,0,0,.14);transform:translateX(calc(var(--i,0)*100%));transition:transform .5s var(--spring)}
+.seg:has(>button:nth-of-type(3)){--n:3}.seg:has(>button:nth-of-type(2)[aria-pressed=true]){--i:1}.seg:has(>button:nth-of-type(3)[aria-pressed=true]){--i:2}
+html[dir=rtl]:not([data-theme=print]) .seg:not(#tilt):before{left:auto;right:3px;transform:translateX(calc(var(--i,0)*-100%))}
+:root:not([data-theme=print]) .seg button{border:0;background:none;color:var(--soft);border-radius:9px}:root:not([data-theme=print]) .seg button+button{border:0}:root:not([data-theme=print]) .seg button[aria-pressed=true]{background:none;color:var(--ink)}
+:root:not([data-theme=print]) #tilt button{border-radius:999px}:root:not([data-theme=print]) #tilt button[aria-pressed=true]{color:var(--paper)}
+:root:not([data-theme=print]) #tilt b{display:block;font:500 .9rem/1 var(--mono)}:root:not([data-theme=print]) #tilt span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:800px){
+ #dock{right:12px;bottom:calc(47dvh + 80px)}html[dir=rtl] #dock{left:12px}#scroll:before{margin-inline:-18px}
+ #scale{right:auto;left:14px;bottom:calc(47dvh + 82px)}html[dir=rtl] #scale{left:auto;right:14px}
+ :root:not([data-theme=print]) #board{border-radius:18px 18px 0 0;box-shadow:0 -12px 32px rgba(17,19,23,.12)}
+}
+:root:not([data-theme=print]) #ticker button{padding-inline:10px;font-size:.68rem}
+@media(prefers-reduced-motion:reduce){:root:not([data-theme=print]) *,:root:not([data-theme=print]) *:before,:root:not([data-theme=print]) *:after{transition:none!important}:root:not([data-theme=print]) :is(.b,.stamp,.chips button,.fates button,#home,#gear,#tour,#dock button):not(:disabled):is(:hover,:active){transform:none}}
+.tab{white-space:nowrap;transition:opacity .2s}.tab.noroom{opacity:0}
+.pin.flip b{left:auto;right:15px}
+/* Text on the clipboard stays clear of the map lettering behind it. */
+:root:not([data-theme=print]) #board{background:var(--solid)}
+/* Short phones keep the compass and probe. Zoom is a pinch. */
+@media(max-width:800px) and (max-height:619.98px){#zin,#zout{display:none}}

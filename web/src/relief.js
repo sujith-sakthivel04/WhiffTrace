@@ -36,7 +36,7 @@ export class Relief {
   constructor() { this.sets = []; this.gen = 0; this.scale = 1; this.marks = null; this.look(); }
   // Colours come from the page, so a theme or the colour-blind safe palette reaches the model too.
   look() { const s = getComputedStyle(document.documentElement), v = n => hex(s.getPropertyValue(n)), a = v('--relief'), b = v('--stamp'); this.ink = v('--ink'); this.rim = v('--rim');
-    this.tone = Array.from({length: LEVELS}, (_, n) => a.map((x, i) => Math.round(x + (b[i] - x) * n / (LEVELS - 1)))); this.edge = this.tone.map(c => c.map((x, i) => Math.round(x + (this.rim[i] - x) * +s.getPropertyValue('--rim-mix')))); this.key = JSON.stringify([this.tone, this.edge]); this.sets.forEach(x => x.layer = null); if (this.marks) this.marks.layer = null; }
+    this.tone = Array.from({length: LEVELS}, (_, n) => a.map((x, i) => Math.round(x + (b[i] - x) * n / (LEVELS - 1)))); this.edge = this.tone.map(c => c.map((x, i) => Math.round(x + (this.rim[i] - x) * +s.getPropertyValue('--rim-mix')))); this.key = JSON.stringify([this.tone, this.edge]); this.alpha = document.documentElement.dataset.theme === 'print' ? 1 : .58; this.sets.forEach(x => x.layer = null); if (this.marks) this.marks.layer = null; }
   // Shows another area. The old terraces sink while the new ones rise.
   show(d, eye) {
     const old = this.sets.at(-1); if (old?.d === d) return false;
@@ -77,7 +77,7 @@ export class Relief {
   layers() {
     const list = [], flat = {ambient: .72, diffuse: .33, shininess: 1, specularColor: [0, 0, 0]};
     if (this.marks) list.push(this.marks.layer ||= new PolygonLayer({id: 'marks', data: this.marks.data, stroked: false, extruded: false, getPolygon: d => d.polygon, getFillColor: d => [...this.ink, d.a], updateTriggers: {getFillColor: this.key}}));
-    for (const s of this.sets) if (s.data.length) list.push(s.layer ||= new PolygonLayer({id: s.id, data: s.data, extruded: true, wireframe: false, stroked: false, material: flat, getPolygon: d => d.polygon,
+    for (const s of this.sets) if (s.data.length) list.push(s.layer ||= new PolygonLayer({id: s.id, opacity: this.alpha, data: s.data, extruded: true, wireframe: false, stroked: false, material: flat, getPolygon: d => d.polygon,
       getFillColor: d => [...(d.rim ? this.edge : this.tone)[d.n], s.gone ? 0 : 255], getElevation: d => s.gone ? 0 : d.z * this.scale, updateTriggers: {getElevation: [s.gone, this.scale], getFillColor: [this.key, s.gone]},
       transitions: {getElevation: {duration: MS, easing: s.gone ? away : out, enter: () => [0]}, getFillColor: {duration: s.gone ? MS : 160, easing: s.gone ? away : out, enter: c => [c[0], c[1], c[2], 0]}}}));
     return list;

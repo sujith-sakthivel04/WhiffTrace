@@ -13,7 +13,7 @@ const row = (a, b) => { const e = document.createElement('li'), s = document.cre
 const hide = (o, v = true) => { for (const s of [].concat(o)) $(s).hidden = v; };
 
 const sheet = createSheet($('#stage'), {onClick: mapClick, metric: () => miles() ? [.621371, 'mi'] : [1, 'km']});
-sheet.setInset(() => innerWidth > 800 ? {left: board.offsetWidth + 60, top: 70, right: 60, bottom: 50} : {top: 78, bottom: Math.min(innerHeight * .5, peek()) + 26, left: 24, right: 24});
+sheet.setInset(() => innerWidth > 800 ? {[prefs.lang === 'ar' ? 'right' : 'left']: board.offsetWidth + 60, [prefs.lang === 'ar' ? 'left' : 'right']: 60, top: 70, bottom: 50} : {top: 78, bottom: Math.min(innerHeight * .5, peek()) + 72, left: 24, right: 24});
 
 // ---- Page changes: the headline, the area counter and the contours move from the old state to the new one ----
 // Only transform, opacity and clip-path are animated. The browser's default size animation is switched off in CSS.
@@ -38,7 +38,7 @@ function gates() { if (!cur) return; $('#predict').disabled = !cur.best || cur.h
 
 function wipe() { sheet.clearPins(); sheet.clearMarks(); sheet.draw(sheet.main, []); sheet.setTrails([], {}); sheet.back(0); home1 = null; split(null); cap(''); }
 function show(id) { hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real']) $('#' + s).hidden = s !== id; wipe(); setWind(null); say(); picking = false; stopReplay(); if (id !== 'case') { clearTimeout(timer); cur = null; }
-  simulated(!['begin', 'real'].includes(id)); $('#scroll').scrollTop = 0; document.body.dataset.at = id; }
+  simulated(!['begin', 'real'].includes(id)); $('#scroll').scrollTop = 0; document.body.dataset.at = id; dockSync(); }
 // Small phones show the badge as a dot, so the word also stands at the top of the drawer.
 function simulated(v) { $('#simtag').hidden = !v; $('#simtag').title = $('#grip').dataset.sim = v ? t('simtag') : ''; }
 function setWind(w) { sheet.wind(w); sheet.rate(1); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.setProperty('--to', +w.towards + 'deg'); $('#windtag span').textContent = speed(w.speed); } }
@@ -58,8 +58,10 @@ let answered = [], fresh = new Set();
 function answers(list) { sheet.unpin(answered); const groups = [];
   for (const r of list) { const p = sheet.project(r.lat, r.lon), g = groups.find(g => Math.hypot(g.p.x - p.x, g.p.y - p.y) < 13); g ? g.all.push(r) : groups.push({p, all: [r]}); }
   answered = groups.map(g => { const r = g.all[0], y = g.all.filter(r => r.smell).length, n = g.all.length - y, one = g.all.length === 1;
-    return sheet.pin(r.lat, r.lon, (one ? r.smell ? 'yes' : 'no' : y && n ? 'mixed' : y ? 'yes many' : 'no many') + (one && !r.used ? ' unused' : '') + (g.all.some(r => fresh.has(r)) ? ' landed' : ''), {text: one ? '' : g.all.length,
-      tip: one ? `${r.smell ? smellName(r.kind) : t('s_no')}, ${clock(r.t)}${r.used ? '' : ' · ' + t('notused')}` : t('dotsum', {y, n})}); }); answered.list = list; }
+    const pin = sheet.pin(r.lat, r.lon, (one ? r.smell ? 'yes' : 'no' : y && n ? 'mixed' : y ? 'yes many' : 'no many') + (one && !r.used ? ' unused' : '') + (g.all.some(r => fresh.has(r)) ? ' landed' : ''), {text: one ? '' : g.all.length,
+      tip: one ? `${r.smell ? smellName(r.kind) : t('s_no')}, ${clock(r.t)}${r.used ? '' : ' · ' + t('notused')}` : t('dotsum', {y, n})}); pin.all = g.all; return pin; }); answered.list = list; }
+// Pointing at or focusing a line of the tape lights up the marker that holds that report.
+let lit = null; function light(r) { lit?.el.classList.remove('hl'); lit = r && answered.find(p => p.all.includes(r)); lit?.el.classList.add('hl'); }
 let zoomed = 0; setInterval(() => { if (!document.hidden && cur && !$('#case').hidden && Math.abs(sheet.cam.z - zoomed) > .4) { zoomed = sheet.cam.z; answers(answered.list || []); } }, 400);
 const HEAD = {not_enough_evidence: 'nolead', narrowing: 'narrow', located: 'lead', waiting_for_wind: 'wind'}, SAY = {not_enough_evidence: 'd_none', narrowing: 'd_narrow', located: 'd_lead', waiting_for_wind: 'd_wind'};
 const paint = async c => !cur || cur.id !== c.id || cur.status !== c.status || $('#case').hidden ? morph(() => draw(c)) : draw(c);
@@ -69,9 +71,10 @@ function draw(c) {
   $('#head').textContent = t(c.historical ? 'past' : HEAD[c.status]); counter(c.best ? c.area_km2 : null);
   const out = [c.older && t('old_n', {n: c.older}), c.other_smell && t('diff_n', {n: c.other_smell})].filter(Boolean);
   $('#detail').textContent = [c.historical && t('asof', {d: new Date(c.as_of * 1000).toLocaleString(prefs.lang, {dateStyle: 'medium', timeStyle: 'short'})}), t(SAY[c.status]), t('fromn', {n: c.used}), out.length && t('leftout', {l: out.join(', ')})].filter(Boolean).join(' ');
-  sheet.clearPins(); sheet.clearMarks(); answered = []; sheet.origin(c.lat, c.lon); if (first) { sheet.touched = false; sheet.fit(c.demo ? TOWN : around(c.lat, c.lon, 7)); }
+  sheet.clearPins(); sheet.clearMarks(); answered = []; sheet.origin(c.lat, c.lon); const close = () => frameOf([...c.cells, ...c.reports.filter(r => r.smell && r.used).map(r => [r.lat, r.lon])]);
+  if (first) { sheet.touched = false; sheet.fit(c.best ? close() : c.demo ? TOWN : around(c.lat, c.lon, 7)); }
   // As the search tightens, the view follows it, unless the person has moved the map themselves.
-  else if (c.best && c.reports.length > was && !sheet.touched) sheet.fit(frameOf([...c.cells, ...c.reports.filter(r => r.smell && r.used).map(r => [r.lat, r.lon])]));
+  else if (c.best && c.reports.length > was && !sheet.touched) sheet.fit(close());
   sheet.draw(sheet.main, c.cells);
   const p = c.predictions.at(-1); if (p && p.target >= c.now - 1800) for (const [a, o] of p.points) sheet.ring(sheet.main, a, o, .48, 'forecast');
   fresh = new Set(c.reports.slice(was)); answers(c.reports);
@@ -82,7 +85,7 @@ function draw(c) {
   $('#evidence').href = apiUrl(`/case/${c.id}/evidence`); $('#rep').hidden = c.reports.length < 2; $('#pre').hidden = $('#str').hidden = c.historical; people(c.witnesses); tape(c.reports, was);
   sheet.setTrails(c.reports.filter(r => r.smell && r.used), c.paths); stopTrace(); setBack(18);
   if (first) { history.replaceState(null, '', '#' + c.id); if (owners[c.id]) invite(c); for (const d of $$('#case details')) d.open = false; $('#hours').hidden = true; $('#strtext').textContent = t('strpick'); beat(); const m = mem.get('place'); if (m && !c.demo && c.best && !c.historical) street(m, true); }
-  if (myPlace) house(myPlace); gates(); }
+  if (myPlace) house(myPlace); gates(); dockSync(); }
 // The smallest frame that holds these areas and answers, at least a few km wide so there is context around them.
 function frameOf(points, km = 3.5) { const a = points.map(p => p[0]), o = points.map(p => p[1]), lat = (Math.min(...a) + Math.max(...a)) / 2, lon = (Math.min(...o) + Math.max(...o)) / 2, m = around(lat, lon, km); return [[Math.min(m[0][0], ...a), Math.min(m[0][1], ...o)], [Math.max(m[1][0], ...a), Math.max(m[1][1], ...o)]]; }
 const around = (lat, lon, km) => { const a = km / 110.57, o = km / (111.32 * Math.cos(lat * Math.PI / 180)); return [[lat - a, lon - o], [lat + a, lon + o]]; };
@@ -90,7 +93,7 @@ const around = (lat, lon, km) => { const a = km / 110.57, o = km / (111.32 * Mat
 function tape(list, was) { const el = $('#ticker'), y = list.filter(r => r.smell).length; $('#ryes i').textContent = y || ''; $('#rno i').textContent = list.length - y || '';
   el.replaceChildren(...list.map((r, i) => { const li = document.createElement('li'); li.className = (r.smell ? 'y' : 'n') + (was && i >= was ? ' in' : ''); li.style.setProperty('--i', i - was); const b = document.createElement('button'); b.type = 'button';
     b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b> <em></em> <span dir="ltr">${clock(r.t)} ${r.lat.toFixed(3)}, ${r.lon.toFixed(3)}</span>`; b.querySelector('em').textContent = t(r.smell ? 's_yes' : 's_no');
-    b.onclick = () => { const q = sheet.project(r.lat, r.lon), at = answered.find(p => { const z = sheet.project(p.lat, p.lon); return Math.hypot(z.x - q.x, z.y - q.y) < 14; }); if (at) sheet.point(at); }; li.append(b); return li; }));
+    b.onclick = () => { const q = sheet.project(r.lat, r.lon), at = answered.find(p => { const z = sheet.project(p.lat, p.lon); return Math.hypot(z.x - q.x, z.y - q.y) < 14; }); if (at) sheet.point(at); }; b.onpointerenter = b.onfocus = () => light(r); b.onpointerleave = b.onblur = () => light(null); li.append(b); return li; }));
   el.scrollTo({left: prefs.lang === 'ar' ? -el.scrollWidth : el.scrollWidth, behavior: still() || !was ? 'auto' : 'smooth'}); if (was && list.length > was) tick(); }
 function press(yes) { const b = $(yes ? '#ryes' : '#rno'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); stamp(); buzz(18); }
 
@@ -145,7 +148,7 @@ async function street(p, quiet) { try { const d = await api(`/api/cases/${cur.id
   $('#hours').replaceChildren(...h.map(x => { const e = document.createElement('div'), i = document.createElement('i'); i.style.height = Math.max(3, x.chance * 74) + 'px'; e.append(pct(x.chance), i, x.t === h[0].t ? t('now') : clock(x.t).replace(/\s?[ap]\.?m\.?/i, '')); return e; }));
   $('#strtext').textContent = m.chance < .1 ? t('st_no') : t(m.chance < .4 ? 'st_maybe' : 'st_likely') + ' ' + t(m.t === h[0].t ? 'st_now' : 'st_at', {p: pct(m.chance), t: clock(m.t)}); } catch (e) { if (!quiet) throw e; } }
 act('#pick', async () => { dropTap(); picking = true; drawer(false); cap(t('tapstreet')); }); act('#here', async b => { const p = await locate(b); if (!cur.demo) mem.set('place', p); await street(p); });
-async function mapClick(at) { sheet.point(null); const p = {lat: +at.lat.toFixed(3), lon: +(((at.lon + 540) % 360) - 180).toFixed(3)};
+async function mapClick(at) { sheet.point(null); if (gauge.on && !tap && !picking) { const q = sheet.project(at.lat, at.lon); return gaugeAt(q.x, q.y); } const p = {lat: +at.lat.toFixed(3), lon: +(((at.lon + 540) % 360) - 180).toFixed(3)};
   if (tap) { if (sheet.cam.z < 11) { sheet.look(at.lat, at.lon, Math.min(13, sheet.cam.z + 5)); cap(t('zoomin')); return; } const w = tap; tap = null; return w.ok(p); }
   if (!picking || !cur) return; picking = false; cap(''); say(); if (!cur.demo) mem.set('place', p); try { await street(p); drawer(true); } catch (x) { tell('#pick', x.message); } }
 
@@ -161,17 +164,30 @@ act('#runrep', async () => { if (playing) return stopReplay(); await loadFilm();
 
 // ---- Tracing paper: "if yes" on one side of the edge, "if no" on the other ----
 let at = 50, mid = 50, fork = null, side = '';
+// Frames both possible areas and starts the edge. On a wide screen it starts over the middle of the current area,
+// 62% of the way across (38% in Arabic, where the clipboard is on the right).
+function lay(f, centre, extra = []) { const points = [...f.yes.cells, ...f.no.cells, ...extra];
+  if (innerWidth <= 800) { sheet.fit(frameOf(points), false, 56); return edge(centre); }
+  const cells = f.before.cells, sum = cells.reduce((a, c) => a + c[2], 0), lon = cells.reduce((a, c) => a + c[1] * c[2], 0) / sum;
+  // A narrow window has too little room on one side of that, so there the edge starts in the middle of the free map.
+  const want = prefs.lang === 'ar' ? 38 : 62, tight = (prefs.lang === 'ar' ? want : 100 - want) > 0 && Math.abs(want / 100 * sheet.cam.w - (prefs.lang === 'ar' ? sheet.cam.w : 0)) - board.offsetWidth - 60 < 260, x = tight ? middle() : want;
+  const [[s, w], [n, e]] = frameOf(points), half = Math.max(lon - w, e - lon);
+  sheet.fit([[s, lon - half], [n, lon + half]], false, 56, () => { const side = board.offsetWidth + 60, mid = x / 100 * sheet.cam.w, room = Math.min(prefs.lang === 'ar' ? mid - 60 : mid - side, prefs.lang === 'ar' ? sheet.cam.w - side - mid : sheet.cam.w - 60 - mid); return {left: mid - room, right: sheet.cam.w - mid - room}; });
+  mid = x; $('#split').style.setProperty('--mid', x + '%'); slide(x); }
 // Starts the edge right through the current best guess, so both possible areas show at once.
-function lay([lat, lon]) { const m = middle(), side = innerWidth > 800 ? 100 - Math.abs(2 * m - 100) : 100, lo = m - side * .32, hi = m + side * .32, x = Math.max(lo, Math.min(hi, sheet.project(lat, lon).x / sheet.cam.w * 100)); mid = x; $('#split').style.setProperty('--mid', x + '%'); slide(x); }
+function edge([lat, lon]) { const m = middle(), side = innerWidth > 800 ? 100 - Math.abs(2 * m - 100) : 100, lo = m - side * .32, hi = m + side * .32, x = Math.max(lo, Math.min(hi, sheet.project(lat, lon).x / sheet.cam.w * 100)); mid = x; $('#split').style.setProperty('--mid', x + '%'); slide(x); }
 // The map, the cards, the label and the area counter all follow the edge: whichever answer it uncovers more of is the one shown.
 function choose() { if (!fork) return; const k = Math.abs(at - mid) < 1 ? side || (fork.p_yes >= .5 ? 'yes' : 'no') : at > mid ? 'yes' : 'no'; if (k === side) return; side = k;
   $$('#fates button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === k)); roll('#fkm', fork[k].area_km2, 420); if (asked) sheet.tag(asked, says(k)); sheet.fork(k); }
 $$('#fates button').forEach(b => b.onclick = () => { if (!fork) return; drawer(false); $('#scroll').scrollTop = 0; tick(); turn(b.dataset.side === 'yes'); });
 const says = k => k === 'yes' ? t('ifyes') : t('ifno');
 let asked = null; function ask(pin) { asked = pin; if (fork && side) sheet.tag(pin, says(side)); }
-function slide(p, ease) { at = Math.max(0, Math.min(100, p)); choose(); const s = $('#split'), h = $('#handle'); s.classList.toggle('ease', !!ease); h.classList.toggle('ease', !!ease); $('#side-yes').style.clipPath = `inset(0 ${100 - at}% 0 0)`; $('#side-no').style.clipPath = `inset(0 0 0 ${at}%)`; h.style.transform = `translateX(${at / 100 * sheet.cam.w}px)`; h.setAttribute('aria-valuenow', Math.round(at)); h.setAttribute('aria-valuetext', `${t('ifyes')} ${Math.round(at)}%, ${t('ifno')} ${Math.round(100 - at)}%`); }
+// A label with no room on its side of the edge is hidden. The cards below say the same.
+function tabs() { const m = mid / 100 * sheet.cam.w, r = board.getBoundingClientRect(), wide = innerWidth > 800, ar = prefs.lang === 'ar', y = $('#side-yes .tab'), n = $('#side-no .tab'); y.classList.toggle('noroom', m - 26 - y.offsetWidth < (wide && !ar ? r.right : 4)); n.classList.toggle('noroom', m + 26 + n.offsetWidth > (wide && ar ? r.left : sheet.cam.w - 4)); }
+function slide(p, ease) { at = Math.max(0, Math.min(100, p)); choose(); tabs(); const s = $('#split'), h = $('#handle'); s.classList.toggle('ease', !!ease); h.classList.toggle('ease', !!ease); $('#side-yes').style.clipPath = `inset(0 ${100 - at}% 0 0)`; $('#side-no').style.clipPath = `inset(0 0 0 ${at}%)`; h.style.transform = `translateX(${at / 100 * sheet.cam.w}px)`; h.setAttribute('aria-valuenow', Math.round(at)); h.setAttribute('aria-valuetext', `${t('ifyes')} ${Math.round(at)}%, ${t('ifno')} ${Math.round(100 - at)}%`); }
 function split(f, before, centre, tone) { $('#split').hidden = $('#handle').hidden = !f; $('#overlay').classList.toggle('off', !!f); document.body.classList.toggle('splitting', !!f); fork = null; side = ''; asked = null; sheet.tag(null); if (!f) { $('#fkm').at = 0; sheet.fork(null); sheet.draw(sheet.yes, []); sheet.draw(sheet.no, []); return; }
   for (const k of ['yes', 'no']) { const l = sheet[k]; l.under.replaceChildren(); sheet.draw(l, f[k].cells, {ghost: f.before.cells, circle: centre}); sheet.ring(l, centre[0], centre[1], 2, 'circle'); if (f[k].moved_km > .1) sheet.link(l, centre, f[k].best, 'gap'); $(k === 'yes' ? '#ky' : '#kn').textContent = area(f[k].area_km2); }
+  tabs();
   fork = f; choose(); sheet.sync(); }
 { const h = $('#handle'); let grab = null; h.addEventListener('pointerdown', e => { e.preventDefault(); h.setPointerCapture(e.pointerId); grab = e.clientX - at / 100 * sheet.cam.w; sheet.hold(true); h.focus({preventScroll: true}); });
   h.addEventListener('pointermove', e => { if (grab !== null) slide((e.clientX - grab) / sheet.cam.w * 100); }); for (const n of ['pointerup', 'pointercancel']) h.addEventListener(n, () => { if (grab !== null) { grab = null; sheet.hold(false); paper(); } });
@@ -194,7 +210,7 @@ function drawMore() { const d = more.data, f = d[more.who], known = new Map(d.kn
   if (more.shown) named(d.source, t('hidden'), 'source'); if (f) panel(f); }
 async function loadMore(seed) { await morph(() => { show('more'); sheet.fit(TOWN); for (const s of ['#fut', '#rev', '#out', '#mback']) $(s).hidden = true; for (const s of ['#mt', '#mnote', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = false; $('#mnote').textContent = t('mnote'); $('#mh').textContent = t('mh'); });
   live = null; more = {seed, data: null, who: 'you', shown: false}; say(t('setting')); const d = await api('/api/one-more', {seed}); if (more.seed !== seed || $('#more').hidden) return; more.data = d; say(); drawMore(); }
-async function pickMore(i) { if (busy) return; busy = true; cap(''); say(t('working')); try { const seed = more.seed, d = await api('/api/one-more', {seed, pick: i}); if ($('#more').hidden || more.seed !== seed) return; more.data = d; more.who = 'you'; say(); sheet.fit(frameOf([...d.you.yes.cells, ...d.you.no.cells, d.people[d.you.i]]), false, 56); lay(d.start.centre);
+async function pickMore(i) { if (busy) return; busy = true; cap(''); say(t('working')); try { const seed = more.seed, d = await api('/api/one-more', {seed, pick: i}); if ($('#more').hidden || more.seed !== seed) return; more.data = d; more.who = 'you'; say(); lay({...d.you, before: d.start.before}, d.start.centre, [d.people[d.you.i]]);
     await morph(() => { $('#mt').hidden = true; $('#rev').hidden = false; $('#mh').textContent = t('mh2'); busy = false; drawMore(); }); paper(); const r = info(d.you) / Math.max(info(d.app), 1e-6);
     $('#say2').textContent = (d.you.i === d.app.i ? t('samepick') : r >= 1.05 ? t('better') : r >= .95 ? t('aswell') : t('partwell', {p: pct(Math.max(0, r))})) + ' ' + $('#say2').textContent; } catch (e) { say(e.message); } finally { busy = false; } }
 $$('#who button').forEach(b => b.onclick = () => { more.who = b.dataset.who; drawMore(); if (more.shown) turn(more.data.answers[more.who]); });
@@ -203,7 +219,7 @@ act('#rev', async () => { const d = await api('/api/one-more', {seed: more.seed,
   await morph(() => { $('#rev').hidden = true; o.hidden = false; o.replaceChildren(h, p); drawMore(); }); turn(d.answers[more.who]); stamp(); });
 act('#more1', () => loadMore(36)); act('#mnew', () => loadMore(GOOD[(GOOD.indexOf(more.seed) + 1) % GOOD.length])); act('#mfail', () => loadMore(FAIL));
 act('#mtrace', async () => { const d = more.data; if (d) { split(null); drawer(false); sheet.draw(sheet.main, d.start.before.cells); cap(t('tracing')); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => sheet.back(k), t('overlap')).then(() => setTimeout(() => more.data === d && !$('#more').hidden && !auto && d[more.who] && drawMore(), 2500)); } });
-async function liveFuture(c, n) { if (busy) return; busy = true; say(t('working')); try { const f = await api(`/api/cases/${c.id}/futures?lat=${n.lat}&lon=${n.lon}`); if (cur?.id !== c.id) return; clearTimeout(timer); sheet.fit(frameOf([...f.yes.cells, ...f.no.cells]), false, 56); lay(f.centre);
+async function liveFuture(c, n, wanted) { if (busy) return; busy = true; say(t('working')); try { const f = await api(`/api/cases/${c.id}/futures?lat=${n.lat}&lon=${n.lon}`); if (cur?.id !== c.id || wanted && !wanted()) return say(); clearTimeout(timer); lay(f, f.centre);
     await morph(() => { const {lat, lon} = c; show('more'); sheet.origin(lat, lon); live = {c, n}; more = {who: 'you', shown: false}; simulated(c.demo); $('#mh').textContent = t('mh3'); for (const s of ['#mt', '#rev', '#out', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = true; $('#mback').hidden = false; $('#mnote').textContent = t('possible'); setWind(c.wind);
       split(f, 0, f.centre); for (const r of c.reports) if (r.used) answer([r.lat, r.lon], r.smell); ask(probe(f.spot, '?', {name: t('beingasked')})); panel(f); }); paper(); $('#mback').onclick = () => { live = null; morph(() => { show('case'); cur = null; draw(c); }); }; } catch (e) { say(e.message); } finally { busy = false; } }
 act('#whatif', async () => { if (cur.next[0]) await liveFuture(cur, cur.next[0]); });
@@ -219,6 +235,55 @@ const dice = () => Math.floor(Math.random() * 1e6); act('#play', () => play(seed
 async function real() { const d = await (await fetch(new URL('../pittsburgh.json', import.meta.url))).json(); await morph(() => { show('real'); sheet.origin(40.4, -79.9); sheet.fit([[40.27, -80.02], [40.46, -79.8]]); sheet.draw(sheet.main, d.cells, {step: 1}); for (const [n, p] of Object.entries(d.plants)) named(p, n, 'site'); named(d.best, t('bestmatch'), 'guess'); $('#realnum').innerHTML = `<b>${dist(d.error_km).split(' ')[0]}</b><span>${miles() ? 'mi' : 'km'}</span>`; $('#realtext').textContent = t('realtext', {n: num(d.reports)}); }); }
 act('#proof', real);
 
+// ---- The dock: zoom, fit the area with north up, and the probe ----
+$('#zin').onclick = () => sheet.zoom(1); $('#zout').onclick = () => sheet.zoom(-1);
+$('#fitme').onclick = () => { const l = fork ? [...sheet.yes.data.cells, ...sheet.no.data.cells] : sheet.main.data?.cells || [], pts = l.length ? l : sheet.pins.map(p => [p.lat, p.lon]); sheet.touched = false; sheet.north(); sheet.fit(pts.length ? frameOf(pts) : TOWN); };
+
+// How far the pointer is from the best guess, and what a reply from there would do to the area. The estimate is
+// the server's own two futures, asked only when the pointer rests, for places rounded to about 500 m.
+const gauge = {on: false, x: 0, y: 0, raf: 0, timer: 0, key: '', busy: false, seen: new Map()};
+const gaugeCan = () => !!(cur?.best && !$('#case').hidden);
+function gaugeSet(on) { gauge.on = on; $('#probebtn').setAttribute('aria-pressed', on); document.body.classList.toggle('probing', on); if (!on) gaugeHide(); }
+function gaugeHide() { $('#gauge').hidden = true; clearTimeout(gauge.timer); cancelAnimationFrame(gauge.raf); gauge.raf = 0; gauge.key = ''; }
+const delta = d => (Math.abs(d) < .05 ? '±' : d > 0 ? '+' : '−') + area(Math.abs(d));
+function gaugeText(at, r) { const el = $('#gauge'), km = Math.hypot((at.lat - cur.best[0]) * 110.57, (at.lon - cur.best[1]) * 111.32 * Math.cos(at.lat * Math.PI / 180));
+  $('b', el).textContent = t('pdist', {d: dist(km)}) + (cur.wind ? ' · ' + speed(cur.wind.speed) : '');
+  $('span', el).textContent = !r ? t('pwait') : r === 'far' ? t('pfar') : r === 'none' ? t('pnolead') : `${t('ifyes')} ${delta(r.yes)} · ${t('ifno')} ${delta(r.no)}`; }
+function gaugeAt(x, y) { if (!gauge.on || !gaugeCan()) return; const at = sheet.unproject(x, y), lat = (Math.round(at.lat * 200) / 200).toFixed(3), lon = (Math.round(at.lon * 200) / 200).toFixed(3), c = cur, key = `${c.id}/${c.reports.length}/${lat}/${lon}`, el = $('#gauge');
+  el.hidden = false; gaugeText(at, gauge.seen.get(key)); el.style.transform = `translate(${Math.max(6, Math.min(sheet.cam.w - el.offsetWidth - 64, x + 16))}px,${y + 16 + el.offsetHeight > sheet.cam.h ? y - el.offsetHeight - 12 : y + 16}px)`;
+  if (key === gauge.key) return; gauge.key = key; clearTimeout(gauge.timer); if (gauge.seen.has(key)) return;
+  const ask = async () => { if (gauge.busy) { gauge.timer = setTimeout(ask, 200); return; } gauge.busy = true; let r;
+    try { const f = await api(`/api/cases/${c.id}/futures?lat=${lat}&lon=${lon}`); r = {yes: f.yes.area_km2 - f.before.area_km2, no: f.no.area_km2 - f.before.area_km2}; } catch (e) { r = e.status === 422 ? 'far' : e.status === 409 ? 'none' : null; }
+    gauge.busy = false; if (r) gauge.seen.set(key, r); if (r && gauge.key === key && cur === c && !el.hidden) gaugeText(at, r); };
+  gauge.timer = setTimeout(ask, 350); }
+$('#probebtn').onclick = () => { gaugeSet(!gauge.on); if (gauge.on) { drawer(false); cap(t('pgauge'), 2500); } };
+$('#stage').addEventListener('pointermove', e => { if (!gauge.on) return; if (e.buttons || e.target.closest('#dock,#tools,#handle')) return gaugeHide(); gauge.x = e.clientX; gauge.y = e.clientY;
+  gauge.raf ||= requestAnimationFrame(() => { gauge.raf = 0; const r = $('#stage').getBoundingClientRect(); gaugeAt(gauge.x - r.left, gauge.y - r.top); }); }, {passive: true});
+$('#stage').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') gaugeHide(); });
+$('#stage').addEventListener('wheel', () => { if (gauge.on) gaugeHide(); }, {passive: true});
+
+// ---- The tour: tip the map, run the last three hours, look at one "What if?". Any touch or wheel ends it. ----
+let touring = 0, tours = 0, tourRaf = 0, tourRun = false;
+function dockSync() { const on = gaugeCan(); $('#probebtn').hidden = !on; if (!on) gaugeSet(false); else gauge.key = '';
+  $('#tour').hidden = !touring && !(cur && !$('#case').hidden); tourLabel(); }
+function tourLabel() { $('#tour').textContent = touring ? '■ ' + t('stoptour') : '▶ ' + t('tour'); }
+const interrupt = e => { if (!e.target.closest?.('#tour')) stopTour(true); };
+function stopTour(byHand) { if (!touring) return; touring = 0; for (const n of ['pointerdown', 'wheel']) removeEventListener(n, interrupt, true);
+  cancelAnimationFrame(tourRaf); if (tourRun) { tourRun = false; busy = false; sheet.hold(false); sheet.rate(1); $('#back').dataset.v = 18; setBack(18); }
+  // Stopped by hand, the camera stays exactly where it is.
+  if (byHand) { sheet.halt(); if (tourView !== null) tourView = sheet.tilted; } else tourView = null;
+  tilt(); tourLabel(); $('#tour').hidden = !(cur && !$('#case').hidden) && document.body.dataset.at !== 'more'; }
+async function playTour() { if (touring) return stopTour(true); if (!cur || $('#case').hidden) return; const id = touring = ++tours, on = () => touring === id, c = cur;
+  for (const n of ['pointerdown', 'wheel']) addEventListener(n, interrupt, {capture: true, passive: true});
+  tourLabel(); drawer(false); gaugeSet(false); stopTrace(); stopReplay(); say(); cap('');
+  if (sheet.engine && !still() && prefs.quality !== 'low') { tourView = false; tilt(); await wait(700); if (!on()) return; tourView = true; tilt(); await wait(1500); }
+  if (on() && c.reports.some(r => r.smell && r.used) && Object.keys(c.paths).length) { busy = true; tourRun = true; sheet.hold(true); sheet.rate(3.2);
+    const t0 = performance.now(), ms = still() ? 1 : 4200; await new Promise(ok => { const run = n => { if (!on()) return ok(); const k = Math.max(0, Math.min(1, (n - t0) / ms)); setBack(18 * k); if (k < 1) tourRaf = requestAnimationFrame(run); else ok(); }; tourRaf = requestAnimationFrame(run); });
+    if (!on()) return; tourRun = false; busy = false; sheet.hold(false); sheet.rate(1); await wait(500); }
+  if (on() && c.best && c.next[0]) { await liveFuture(c, c.next[0], on); if (!on()) return; await wait(2800); if (!on()) return; if (!$('#more').hidden) $('#mback').click(); await wait(900); }
+  if (on()) stopTour(false); }
+$('#tour').onclick = playTour;
+
 // ---- Home, settings, start-up ----
 let first = null;
 async function welcome() { await morph(() => { live = null; show('start'); sheet.fit(TOWN); }); history.replaceState(null, '', location.pathname + location.search); const me = hero;
@@ -230,11 +295,12 @@ const panelAgain = () => { const {c, n} = live; live = null; cur = c; liveFuture
 function legend() { $('#slang').replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $$('.seg[data-pref] button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const p = mem.get('place'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
 const knobs = () => ({quality: prefs.quality, still: prefs.still, wind: prefs.wind, theme: prefs.look});
 // ---- 3D map ----
-const deep = () => prefs.relief && !still() && prefs.quality !== 'low';
-function tilt() { const b = $('#tilt'), on = deep(); b.hidden = !sheet.engine; b.textContent = t(on ? 'to2d' : 'to3d'); b.setAttribute('aria-disabled', still() || prefs.quality === 'low'); document.body.classList.toggle('relief', on && !!sheet.engine); sheet.tilt(on); }
-$('#tilt').onclick = () => { if (still() || prefs.quality === 'low') return cap(t('flatonly'), 5000); prefs.relief = !deep(); mem.set('prefs', prefs); tick(); drawer(false); tilt(); cap(deep() ? t('higher') : '', 4000); };
+// The tour may tip the map without touching the saved choice.
+let tourView = null; const deep = () => (tourView ?? prefs.relief) && !still() && prefs.quality !== 'low';
+function tilt() { const b = $('#tilt'), on = deep(); b.hidden = !sheet.engine; for (const x of b.children) x.setAttribute('aria-pressed', x.dataset.view === (on ? '3d' : '2d')); b.setAttribute('aria-disabled', still() || prefs.quality === 'low'); document.body.classList.toggle('relief', on && !!sheet.engine); sheet.tilt(on); }
+$('#tilt').onclick = e => { const want = e.target.closest('button')?.dataset.view; if (!want) return; if (still() || prefs.quality === 'low') return cap(t('flatonly'), 5000); if ((want === '3d') === deep()) return; tourView = null; prefs.relief = want === '3d'; mem.set('prefs', prefs); tick(); drawer(false); tilt(); cap(deep() ? t('higher') : '', 4000); };
 $('#simtag').onclick = () => cap(t('simtag'), 2500);
-async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); legend(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) redraw(); if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
+async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); tourLabel(); legend(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) redraw(); if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
 $$('.seg[data-pref] button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; prefs[k] = b.value; tick(); changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
 $('#slang').onchange = e => { prefs.lang = e.target.value; changed('lang'); };
 $('#sforget').onclick = () => { mem.set('place', null); myPlace = null; if (home1) sheet.unpin([home1]); home1 = null; legend(); };

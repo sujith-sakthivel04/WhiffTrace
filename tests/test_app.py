@@ -84,6 +84,8 @@ def test_exact_location_never_leaves_the_server(monkeypatch):
     assert r.status_code == 201
     for text in (r.text, cl.get(f"/api/cases/{cid}").text, cl.get(f"/case/{cid}/evidence").text):
         assert "11.0168" not in text and "76.9558" not in text
+        assert "11.017" not in text and "76.956" not in text   # a real place is never shown closer than about 500 m
+    case = r.json(); assert (case["lat"], case["lon"]) == (11.015, 76.955)
 
 
 def test_nobody_is_asked_twice_in_an_hour():

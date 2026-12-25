@@ -17,7 +17,7 @@ const TILT = 48, TURN = -14;
 export const QUALITY = {auto: [1.5, 2000], high: [2, 4500], low: [1, 800]};
 
 // The map draws its own lettering, so these must be ready before the names are drawn.
-const PRINT = ['12px "IBM Plex Mono"', '20px "Instrument Serif"'], FLAT = ['12px "Plus Jakarta Sans"'];
+const PRINT = ['12px "IBM Plex Mono"', '20px "Instrument Serif"'], FLAT = ['12px "Schibsted Grotesk"', '20px "Bricolage Grotesque"'];
 setWorkerUrl(workerUrl);
 const proto = new Protocol(); proto.add(new PMTiles(ARCHIVE)); addProtocol('pmtiles', proto.tile);
 
@@ -46,7 +46,7 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   map.on('error', () => {});
   // ---- Tilt ----
   // The same camera sums that deck.gl uses, so markers, terraces and wind all land on the same spot.
-  let tilted = false; const view = (lon, lat, zoom, pitch, bearing) => new WebMercatorViewport({width: sheet.cam.w, height: sheet.cam.h, longitude: lon, latitude: lat, zoom, pitch, bearing});
+  let tilted = false, turn = TURN; const view = (lon, lat, zoom, pitch, bearing) => new WebMercatorViewport({width: sheet.cam.w, height: sheet.cam.h, longitude: lon, latitude: lat, zoom, pitch, bearing});
   const moved = () => { const m = map.getCenter(), z = map.getZoom(), p = map.getPitch(), b = map.getBearing(); sheet.moved({lat: m.lat, lon: m.lng, z, b, view: p > .01 || Math.abs(b) > .01 ? view(m.lng, m.lat, z, p, b) : null}); };
   map.on('move', moved); map.on('click', e => onClick({lat: e.lngLat.lat, lon: e.lngLat.lng}));
 
@@ -55,11 +55,11 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   const overlay = new MapboxOverlay({interleaved: false, layers: [], effects: [light()], useDevicePixels: ratio(o.quality), pickingRadius: 0, _typedArrayManagerProps: {overAlloc: 1}}); map.addControl(overlay);
   const calm = () => o.still, relief = new Relief(); relief.changed = () => { if (!raf) draw(); };
   // The ground that can be seen when tilted, in flat pixels. It depends only on the window size, so strokes never jump while the map moves.
-  let field = null; const ground = () => { const {w, h} = sheet.cam; if (field?.w === w && field.h === h) return field; const v = view(0, 0, 10, TILT, TURN), px = 512 * 2 ** 10 / 360, c = [[0, 0], [w, 0], [0, h], [w, h]].map(p => v.unproject(p)), x = c.map(p => p[0] * px + w / 2), y = c.map(p => h / 2 - p[1] * px), org = [Math.min(...x) - 80, Math.min(...y) - 80]; return field = {w, h, org, tile: [Math.max(...x) + 80 - org[0], Math.max(...y) + 80 - org[1]]}; };
+  let field = null; const ground = () => { const {w, h} = sheet.cam; if (field?.w === w && field.h === h) return field; const v = view(0, 0, 10, TILT, turn), px = 512 * 2 ** 10 / 360, c = [[0, 0], [w, 0], [0, h], [w, h]].map(p => v.unproject(p)), x = c.map(p => p[0] * px + w / 2), y = c.map(p => h / 2 - p[1] * px), org = [Math.min(...x) - 80, Math.min(...y) - 80]; return field = {w, h, org, tile: [Math.max(...x) + 80 - org[0], Math.max(...y) + 80 - org[1]]}; };
   function draw() {
     const live = wind && o.wind, model = relief.layers(); if (!live) return overlay.setProps({layers: model});
     const a = wind.towards * Math.PI / 180, w = sheet.cam.w, h = sheet.cam.h, p = sheet.flat(40, -80), deep = tilted || !!sheet.cam.view, room = deep ? ground() : {org: [-80, -80], tile: [w + 160, h + 160]}, m = sheet.warp(), at = near && deep && sheet.cam.view ? sheet.flatten(...pointer) : pointer, n = QUALITY[drop ? 'low' : o.quality][1], [r, g, b, v] = windInk(o.theme);
-    const ink = {color: [r / 255, g / 255, b / 255, calm() ? .5 : v], size: [w, h], pan: [p.x % 1e4, p.y % 1e4], dir: [Math.sin(a), -Math.cos(a)], pointer: at, ...room, m0: [...m[0], 0], m1: [...m[1], 0], m2: [...m[2], 0], time, speed: 14 + Math.min(9, wind.speed) * 11, len: calm() ? 30 : 15 + Math.min(9, wind.speed) * 5, width: 1.9, bend, arrows: calm() ? 1 : 0};
+    const ink = {color: [r / 255, g / 255, b / 255, deep ? .28 : calm() ? .5 : v], size: [w, h], pan: [p.x % 1e4, p.y % 1e4], dir: [Math.sin(a), -Math.cos(a)], pointer: at, ...room, m0: [...m[0], 0], m1: [...m[1], 0], m2: [...m[2], 0], time, speed: 14 + Math.min(9, wind.speed) * 11, len: calm() ? 30 : 15 + Math.min(9, wind.speed) * 5, width: 1.9, bend, arrows: calm() ? 1 : 0};
     // The setting is the most strokes a big screen gets. Small screens get fewer, so the map stays readable.
     const count = Math.min(n, Math.round(n * Math.min(1, w * h / 7e5) * (deep ? 1.8 : 1)));
     overlay.setProps({layers: [new InkLayer({id: 'ink', data: [0], ink, count: calm() ? (Math.ceil(w / 74) + 1) * (Math.ceil(h / 74) + 1) : count, still: calm()}), ...model]});
@@ -80,10 +80,11 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   map.on('remove', () => dead = true);
 
   return {map,
-    look(k, now) { const to = {center: [k.lon, k.lat], zoom: k.z, pitch: tilted ? TILT : 0, bearing: tilted ? TURN : 0}, turn = Math.abs(map.getPitch() - to.pitch) > 1; now || o.still ? map.jumpTo(to) : map.easeTo({...to, duration: turn ? 1100 : 650, easing: k => 1 - (1 - k) ** 3}); },
+    look(k, now) { const to = {center: [k.lon, k.lat], zoom: k.z, pitch: tilted ? TILT : 0, bearing: tilted ? turn : 0}, tipping = Math.abs(map.getPitch() - to.pitch) > 1; now || o.still ? map.jumpTo(to) : map.easeTo({...to, duration: tipping ? 1100 : 650, easing: k => 1 - (1 - k) ** 3}); },
     // Where the camera must look so that a place shows up this many pixels away from the middle of the tilted view.
-    aim(t, [x, y], z) { const v = view(t.lon, t.lat, z, TILT, TURN), g = v.unproject([sheet.cam.w / 2 + x, sheet.cam.h / 2 + y]); return {lon: 2 * t.lon - g[0], lat: 2 * t.lat - g[1], z}; },
-    tilt(v) { tilted = v; },
+    aim(t, [x, y], z) { const v = view(t.lon, t.lat, z, TILT, turn), g = v.unproject([sheet.cam.w / 2 + x, sheet.cam.h / 2 + y]); return {lon: 2 * t.lon - g[0], lat: 2 * t.lat - g[1], z}; },
+    tilt(v) { tilted = v; turn = TURN; field = null; },
+    zoom(d) { map.easeTo({zoom: map.getZoom() + d, duration: o.still ? 0 : 260}); }, north() { turn = 0; field = null; }, halt() { map.stop(); },
     model(d, marks) { const eye = {km: 40075.017 * Math.cos(sheet.cam.lat * Math.PI / 180) / (512 * 2 ** sheet.cam.z), free: sheet.free()}, a = relief.show(d, eye), b = relief.ground(marks, eye); if ((a || b) && !raf) draw(); return a; }, raise(v) { if (!relief.raise(v)) return false; if (!raf) draw(); return true; }, height: (lat, lon) => relief.height(lat, lon), recolour() { relief.look(); if (!raf) draw(); },
     resize() { map.resize(); if (!raf) draw(); }, wind(w) { wind = w; go(); }, rate(r) { aim = r; }, hold(v) { held = v; },
     options(n) { const q = n.quality !== o.quality; o = {...o, ...n}; retheme(); if (q) { drop = false; frames = slow = 0; map.setPixelRatio(ratio(o.quality)); overlay.setProps({useDevicePixels: ratio(o.quality)}); } go(); },

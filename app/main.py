@@ -158,7 +158,7 @@ def analyse(c):
     rs = store.rows(store.reports, c["id"])
     used, at, why = split(c, rs); keep = {r["id"] for r in used}
     # Public points on real cases are blurred to about 500 m.
-    blur = (lambda v: round(v, 3)) if c["demo_seed"] is not None else (lambda v: round(round(v / .005) * .005, 3))
+    blur = (lambda v: round(v, 3)) if c["demo_seed"] is not None else store.rough
     pub = [{"t": r["t"], "used": r["id"] in keep, "lat": blur(r["lat"]), "lon": blur(r["lon"]), "smell": r["smell"], "kind": r["kind"]} for r in rs]
     base = {"id": c["id"], "title": c["title"], "lat": c["lat"], "lon": c["lon"], "demo": c["demo_seed"] is not None, "now": now_of(c), "target": target_of(c["id"]), **why, "as_of": at,
             "witnesses": witnesses(c), "reports": pub, "paths": {}, "chain_ok": store.chain_ok(rs)}
@@ -189,7 +189,8 @@ def health():
 
 
 def create(title, lat, lon, seed=None, clock=None, created=None, target="other"):
-    c = {"id": secrets.token_urlsafe(6), "title": title.strip() or "Unknown smell", "lat": round(lat, 3), "lon": round(lon, 3), "created": created or time.time(), "demo_seed": seed, "clock": clock}
+    near = store.rough if seed is None else lambda v: round(v, 3)
+    c = {"id": secrets.token_urlsafe(6), "title": title.strip() or "Unknown smell", "lat": near(lat), "lon": near(lon), "created": created or time.time(), "demo_seed": seed, "clock": clock}
     with store.db.begin() as x:
         x.execute(store.cases.insert().values(**c))
         owner = secrets.token_urlsafe(16)

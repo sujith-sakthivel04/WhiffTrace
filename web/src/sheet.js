@@ -45,7 +45,7 @@ export function createSheet(stage, {onClick, metric, label}) {
     const o = flat(origin.lat, origin.lon), k = 2 ** (cam.z - BASE);
     for (const l of [main, yes, no]) l.g.setAttribute('transform', `translate(${o.x} ${o.y}) scale(${k})`);
     if (Math.abs(k - lastK) > 1e-6) { lastK = k; for (const l of [main, yes, no]) l.area.scale(k); }
-    for (const p of pins) { const q = project(p.lat, p.lon, p.up); p.el.style.left = q.x + 'px'; p.el.style.top = q.y + 'px'; }
+    for (const p of pins) { const q = project(p.lat, p.lon, p.up); p.el.style.left = q.x + 'px'; p.el.style.top = q.y + 'px'; if (p.wide) p.el.classList.toggle('flip', q.x + p.wide > cam.w - (cam.w > 800 ? 8 : 62) && q.x > p.wide + 8); }
     if (active) place(); if (spot) pinTag();
     graticule();
   }
@@ -61,16 +61,23 @@ export function createSheet(stage, {onClick, metric, label}) {
     const bar = $('#scale', stage); bar.style.width = nice / per + 'px'; bar.textContent = nice + ' ' + u;
   }
   function look(lat, lon, z, still) { fitted = null; Object.assign(cam, {lat, lon, z}); if (engine) engine.look(cam, still); else sync(); }
-  function fit([[s, w], [n, e]], still, room = 0) {
-    const p = {top: 40, right: 40, bottom: 40, left: 40, ...inset()}; p.top += room;
+  // pad overrides the insets, to put the middle of the frame somewhere in particular.
+  function fit([[s, w], [n, e]], still, room = 0, pad = null) {
+    const p = {top: 40, right: 40, bottom: 40, left: 40, ...inset(), ...pad?.()}; p.top += room;
     const W = Math.max(80, cam.w - p.left - p.right), H = Math.max(80, cam.h - p.top - p.bottom);
     // Tilted, the ground looks shorter from top to bottom, and the near edge looks wider.
     const deep = tilted && engine, z = Math.min(16, Math.log2(Math.min(W / (X(e, 0) - X(w, 0)) * (deep ? .84 : 1), H / (Y(s, 0) - Y(n, 0)) * (deep ? 1.08 : 1))));
-    if (deep) { const t = engine.aim({lat: LAT((Y(s, z) + Y(n, z)) / 2, z), lon: (e + w) / 2}, [(p.left - p.right) / 2, (p.top - p.bottom) / 2 + H * .03], z); look(t.lat, t.lon, t.z, still); fitted = [[[s, w], [n, e]], room]; return; }
+    if (deep) { const t = engine.aim({lat: LAT((Y(s, z) + Y(n, z)) / 2, z), lon: (e + w) / 2}, [(p.left - p.right) / 2, (p.top - p.bottom) / 2 + H * .03], z); look(t.lat, t.lon, t.z, still); fitted = [[[s, w], [n, e]], room, pad]; return; }
     const cx = (X(e, z) + X(w, z)) / 2 - (p.left - p.right) / 2, cy = (Y(s, z) + Y(n, z)) / 2 - (p.top - p.bottom) / 2;
-    look(LAT(cy, z), LON(cx, z), z, still); fitted = [[[s, w], [n, e]], room];
+    look(LAT(cy, z), LON(cx, z), z, still); fitted = [[[s, w], [n, e]], room, pad];
   }
-  function size() { const r = stage.getBoundingClientRect(); cam.w = r.width; cam.h = r.height; engine?.resize(); sync(); }
+  // A new window size frames the same places again, unless the person has moved the map. Small height changes are only a phone's address bar.
+  let framed = null, later = 0;
+  function size() {
+    const r = stage.getBoundingClientRect(); cam.w = r.width; cam.h = r.height; engine?.resize(); sync(); framed ||= [cam.w, cam.h];
+    if (cam.w === framed[0] && Math.abs(cam.h - framed[1]) < 120) return; clearTimeout(later);
+    later = setTimeout(() => { framed = [cam.w, cam.h]; if (fitted && !api.touched) fit(fitted[0], true, fitted[1], fitted[2]); }, 150);
+  }
   new ResizeObserver(size).observe(stage);
   // Without the engine (still loading, or no WebGL2) a click on the paper still gives a place.
   stage.addEventListener('click', e => { if (engine || e.target.closest('button,[role=slider]')) return; const r = stage.getBoundingClientRect(); onClick(unproject(e.clientX - r.left, e.clientY - r.top)); });
@@ -83,7 +90,7 @@ export function createSheet(stage, {onClick, metric, label}) {
     if (l) { const b = document.createElement('b'); b.textContent = l; el.append(b); }
     if (name || tip) el.setAttribute('aria-label', name || tip); else el.setAttribute('aria-hidden', 'true');
     const p = {lat, lon, el, tip, up: tilted && engine ? engine.height(lat, lon) : 0}; pins.push(p); pinBox.append(el);
-    const q = project(lat, lon, p.up); el.style.left = q.x + 'px'; el.style.top = q.y + 'px';
+    p.wide = l ? el.querySelector('b').offsetWidth + 16 : 0; const q = project(lat, lon, p.up); el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; if (l) sync();
     if (tip) { el.onpointerenter = el.onfocus = () => point(p); el.onpointerleave = el.onblur = () => active === p && point(null); }
     if (click) el.onclick = e => { e.stopPropagation(); click(e); }; else if (tip) el.onclick = e => { e.stopPropagation(); point(p); };
     return p;
@@ -103,7 +110,7 @@ export function createSheet(stage, {onClick, metric, label}) {
   // ---- The label tied to the place that is being asked ----
   let spot = null; const note = $('#asktag', stage);
   function tag(p, text) { spot?.el.classList.remove('spot'); spot = p; note.hidden = !p; if (!p) return; p.el.classList.add('spot'); note.textContent = text; pinTag(); }
-  function pinTag() { if (anchored) return; const q = project(spot.lat, spot.lon, spot.up), w = note.offsetWidth; note.style.transform = `translate(${Math.max(6, Math.min(cam.w - w - 6, q.x - w / 2))}px,${q.y + (tilted ? -78 : 22)}px)`; }
+  function pinTag() { if (anchored) return; const q = project(spot.lat, spot.lon, spot.up), w = note.offsetWidth; note.style.transform = `translate(${Math.max(6, Math.min(cam.w - w - 6, q.x - w / 2))}px,${q.y + (tilted ? -98 : 22)}px)`; }
 
   // ---- Relief: the same areas as a stepped model, only while the map is tilted ----
   let ride = 0;
@@ -140,18 +147,20 @@ export function createSheet(stage, {onClick, metric, label}) {
   function link(l, a, b, cls) { const p = plot(...a), q = plot(...b); l.under.append(svg('line', {x1: p[0], y1: p[1], x2: q[0], y2: q[1], class: cls, 'vector-effect': 'non-scaling-stroke'})); }
   const clearMarks = () => { for (const l of [main, yes, no]) l.under.replaceChildren(); };
 
-  return {
+  const api = {
     touched: false, cam, main, yes, no, project, unproject, flat, flatten, warp, tag, fit, look, pin, unpin, point, setTrails, back, ring, link, clearMarks, sync,
     get pins() { return pins; }, get engine() { return engine; },
     origin(lat, lon) { if (lat === origin.lat && lon === origin.lon) return; origin = {lat, lon}; sync(); },
     draw(l, cells, o = {}) { l.area.set(cells, origin, plot, o); const s = o.step || .5; l.data = {cells, origin, step: s, ghost: o.ghost}; if (o.ghost) l.data.marks = l === no && yes.data?.ghost === o.ghost ? yes.data.marks : {ghost: o.ghost, circle: o.circle, origin, step: s}; if (l === main && !fork) relief(); },
     // Which of the two possible answers the model shows. Null means the case as it is now.
     fork(k) { fork = k; relief(); },
-    tilt(v) { if (!engine || v === tilted) return; tilted = v; engine.tilt(v); const f = fitted; if (f && !this.touched) fit(f[0], false, f[1]); else look(cam.lat, cam.lon, cam.z); relief(); },
+    tilt(v) { if (!engine || v === tilted) return; tilted = v; engine.tilt(v); const f = fitted; if (f && !this.touched) fit(f[0], false, f[1], f[2]); else look(cam.lat, cam.lon, cam.z); relief(); },
     get tilted() { return tilted; },
     free: () => { const p = {top: 40, bottom: 40, ...inset()}; return Math.max(120, cam.h - p.top - p.bottom); },
     clearPins() { unpin([...pins]); }, setInset(f) { inset = f; },
-    wind(w) { wind = w; engine?.wind(w); }, rate(r) { engine?.rate(r); }, hold(v) { engine?.hold(v); }, options(o) { engine?.options(o); }, retheme() { for (const l of [main, yes, no]) l.area.again(); engine?.recolour(); },
+    wind(w) { wind = w; engine?.wind(w); },
+    zoom(d) { this.touched = true; engine ? engine.zoom(d) : look(cam.lat, cam.lon, Math.max(1, Math.min(16, cam.z + d))); }, north() { engine?.north(); }, halt() { engine?.halt(); }, rate(r) { engine?.rate(r); }, hold(v) { engine?.hold(v); }, options(o) { engine?.options(o); }, retheme() { for (const l of [main, yes, no]) l.area.again(); engine?.recolour(); },
     attach(e) { engine = e; engine.wind(wind); }, moved(c) { Object.assign(cam, c); sync(); }
   };
+  return api;
 }

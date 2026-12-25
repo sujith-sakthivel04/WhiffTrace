@@ -4,8 +4,8 @@ const INK = '#17191A', CONTOUR = '#6F7D75', PAPER = '#F4EFE4';
 const inks = {street: INK, tertiary: INK, secondary: INK, primary: INK, case: INK, rail: CONTOUR, shore: CONTOUR, border: INK, label: INK, soft: CONTOUR, paper: PAPER};
 const THEMES = {
   print: {...inks, small: ['IBM Plex Mono'], big: ['Instrument Serif'], wind: [23, 25, 26, .58]},
-  light: {flat: true, street: '#E6E8EC', tertiary: '#DCDFE4', secondary: '#CFD3DA', primary: '#BEC3CC', case: '#A3AAB5', rail: '#CFD3DA', shore: '#C5D0DB', border: '#8A919C', label: '#111317', soft: '#5B626E', paper: '#FFFFFF', water: '#E8EEF3', green: '#F2F5F1', small: ['Plus Jakarta Sans'], big: ['Plus Jakarta Sans'], wind: [17, 19, 23, .4]},
-  dark: {flat: true, street: '#1C2128', tertiary: '#242A33', secondary: '#2E3540', primary: '#3D4653', case: '#566170', rail: '#2E3540', shore: '#2A3847', border: '#6B7480', label: '#D5D9DF', soft: '#949CA8', paper: '#0B0D10', water: '#141B23', green: '#0F1513', small: ['Plus Jakarta Sans'], big: ['Plus Jakarta Sans'], wind: [243, 245, 247, .4]}
+  light: {flat: true, street: '#E6E8EC', tertiary: '#DCDFE4', secondary: '#CFD3DA', primary: '#BEC3CC', case: '#A3AAB5', rail: '#CFD3DA', shore: '#C5D0DB', border: '#8A919C', label: '#111317', soft: '#5B626E', paper: '#FFFFFF', water: '#E8EEF3', green: '#F2F5F1', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [17, 19, 23, .4]},
+  dark: {flat: true, street: '#1C2128', tertiary: '#242A33', secondary: '#2E3540', primary: '#3D4653', case: '#566170', rail: '#2E3540', shore: '#2A3847', border: '#6B7480', label: '#D5D9DF', soft: '#949CA8', paper: '#0B0D10', water: '#141B23', green: '#0F1513', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [243, 245, 247, .4]}
 };
 export const windInk = theme => THEMES[theme].wind;
 const width = (...s) => ['interpolate', ['exponential', 1.5], ['zoom'], ...s];
