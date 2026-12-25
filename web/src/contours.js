@@ -1,10 +1,11 @@
 // The likely area. Survey Print draws hatched concentric bands; Light and Dark draw two plain ones:
 // the zone holding 80% of the belief, and the core holding 50%. Each new answer slides the edges to their new place.
 import {svg} from './sheet.js';
-const R = 40, N = 2 * R + 1, LEVELS = [0, .3, .55, .8], idx = (i, j) => j * N + i;
+export const R = 40, N = 2 * R + 1, idx = (i, j) => j * N + i;
+const LEVELS = [0, .3, .55, .8];
 
 // Signed distance (in cells) to the edge of a set of cells: negative inside. Two-pass chamfer.
-function distance(inside) {
+export function distance(inside) {
   const pass = flag => { const d = new Float32Array(N * N); for (let k = 0; k < d.length; k++) d[k] = inside[k] === flag ? 0 : 1e4;
     const at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 1e4 : d[idx(i, j)];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) d[idx(i, j)] = Math.min(at(i, j), at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + 1.414, at(i + 1, j - 1) + 1.414);
@@ -13,10 +14,10 @@ function distance(inside) {
   const out = pass(1), inn = pass(0), s = new Float32Array(N * N); for (let k = 0; k < s.length; k++) s[k] = Math.max(-R, Math.min(R, inside[k] ? .5 - inn[k] : out[k] - .5));
   return s;
 }
-function blur(f) { const g = f.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { let s = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) s += f[idx(i + a, j + b)] * (2 - Math.abs(a)) * (2 - Math.abs(b)); g[idx(i, j)] = s / 16; } return g; }
+export function blur(f) { const g = f.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { let s = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) s += f[idx(i + a, j + b)] * (2 - Math.abs(a)) * (2 - Math.abs(b)); g[idx(i, j)] = s / 16; } return g; }
 
 // Marching squares at zero, joined into closed rings and rounded once.
-function rings(f) {
+export function rings(f) {
   const next = new Map(), key = (h, i, j) => (h ? 1 : 0) + 2 * idx(i, j), P = new Map();
   const cut = (h, i, j) => { const k = key(h, i, j); if (!P.has(k)) { const a = f[idx(i, j)], b = h ? f[idx(i + 1, j)] : f[idx(i, j + 1)], t = a / (a - b); P.set(k, h ? [i + t, j] : [i, j + t]); } return k; };
   for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
@@ -27,6 +28,14 @@ function rings(f) {
   }
   const out = []; while (next.size) { const [s] = next.keys(); let k = s; const r = []; while (next.has(k)) { r.push(P.get(k)); const n = next.get(k); next.delete(k); k = n; } if (r.length > 2) out.push(r); }
   return out.map(r => { for (let q = 0; q < 2; q++) r = r.flatMap((p, i) => { const n = r[(i + 1) % r.length]; return [[.75 * p[0] + .25 * n[0], .75 * p[1] + .25 * n[1]], [.25 * p[0] + .75 * n[0], .25 * p[1] + .75 * n[1]]]; }); return r; });
+}
+
+// The cells come as [lat, lon, strength] on a square grid measured in km from the case centre.
+export function raster(cells, origin, step) {
+  const kx = 111.32 * Math.cos(origin.lat * Math.PI / 180), xs = cells.map(c => (c[1] - origin.lon) * kx / step), ys = cells.map(c => (c[0] - origin.lat) * 110.57 / step), ph = v => Math.round((v - Math.floor(v)) * 20) / 20 % 1;
+  const px = ph(xs[0]), py = ph(ys[0]), rel = new Float32Array(N * N), all = new Uint8Array(N * N), at = new Int32Array(cells.length).fill(-1);
+  cells.forEach((c, n) => { const i = Math.round(xs[n] - px) + R, j = R - Math.round(ys[n] - py); if (i > 0 && j > 0 && i < N - 1 && j < N - 1) { at[n] = idx(i, j); rel[at[n]] = c[2]; all[at[n]] = 1; } });
+  return {px, py, kx, rel, all, at};
 }
 
 const print = () => document.documentElement.dataset.theme === 'print';
@@ -41,16 +50,13 @@ export class Contours {
     this.g.append(this.zone, this.core, ...this.fill, ...this.line); parent.append(this.ghost); this.now = null; this.ref = '';
   }
   scale(k) { for (const [p, turn] of this.hatch) p.setAttribute('patternTransform', `scale(${1 / k}) rotate(${turn})`); }
-  // The cells come as [lat, lon, strength] on a square grid measured in km from the case centre.
   fields(cells, origin, step) {
-    const kx = 111.32 * Math.cos(origin.lat * Math.PI / 180), xs = cells.map(c => (c[1] - origin.lon) * kx / step), ys = cells.map(c => (c[0] - origin.lat) * 110.57 / step), ph = v => Math.round((v - Math.floor(v)) * 20) / 20 % 1;
-    const px = ph(xs[0]), py = ph(ys[0]), rel = new Float32Array(N * N), all = new Uint8Array(N * N);
-    cells.forEach((c, n) => { const i = Math.round(xs[n] - px) + R, j = R - Math.round(ys[n] - py); if (i > 0 && j > 0 && i < N - 1 && j < N - 1) { rel[idx(i, j)] = c[2]; all[idx(i, j)] = 1; } });
+    const {px, py, rel, all, at} = raster(cells, origin, step);
     const soft = cells.length > 40 ? blur(rel) : rel, top = Math.max(...soft) || 1;
     if (!print()) {
       // The cells hold 80% of the belief, so the strongest ones that add up to 5/8 of that hold 50%.
       const order = cells.map((c, n) => n).sort((a, b) => cells[b][2] - cells[a][2]), sum = cells.reduce((s, c) => s + c[2], 0), core = new Uint8Array(N * N); let had = 0;
-      for (const n of order) { if (had >= sum * .625) break; had += cells[n][2]; const i = Math.round(xs[n] - px) + R, j = R - Math.round(ys[n] - py); if (i > 0 && j > 0 && i < N - 1 && j < N - 1) core[idx(i, j)] = 1; }
+      for (const n of order) { if (had >= sum * .625) break; had += cells[n][2]; if (at[n] >= 0) core[at[n]] = 1; }
       return {px, py, f: [[all, cells.length], [core, cells.length * .4]].map(([m, n]) => { let s = distance(m); for (let k = n > 60 ? 3 : n > 14 ? 1 : 0; k--;) s = blur(s); return s; })};
     }
     return {px, py, f: LEVELS.map((l, n) => { const inside = n ? Uint8Array.from(soft, (v, k) => all[k] && v / top >= l ? 1 : 0) : all, s = distance(inside); return cells.length > 14 ? blur(s) : s; })};

@@ -15,13 +15,13 @@
 /* ---- Three themes on one set of names. Light is the default; "print" is the original survey sheet. ---- */
 :root,:root[data-theme=light]{color-scheme:light;--paper:#FFFFFF;--sheet:rgba(255,255,255,.94);--solid:#FFFFFF;--field:#FFFFFF;--well:#F3F4F6;
  --ink:#111317;--soft:#5B626E;--contour:#8A919C;--line:rgba(17,19,23,.10);--rule:rgba(17,19,23,.10);--edge:rgba(17,19,23,.10);--track:#C4C8CF;
- --stamp:#C8372D;--on-stamp:#FFFFFF;--grain:none;--clear:#111317;--r:6px;--lift:0 1px 2px rgba(17,19,23,.05),0 10px 30px rgba(17,19,23,.07)}
+ --stamp:#C8372D;--on-stamp:#FFFFFF;--grain:none;--relief:#FFFFFF;--rim:#5B626E;--rim-mix:.42;--clear:#111317;--r:6px;--lift:0 1px 2px rgba(17,19,23,.05),0 10px 30px rgba(17,19,23,.07)}
 :root[data-theme=dark]{color-scheme:dark;--paper:#0B0D10;--sheet:rgba(17,20,25,.94);--solid:#111419;--field:#15191F;--well:#1C2128;
  --ink:#F3F5F7;--soft:#949CA8;--contour:#6B7480;--line:rgba(243,245,247,.12);--rule:rgba(243,245,247,.12);--edge:rgba(243,245,247,.12);--track:#3B434E;
- --stamp:#F06454;--on-stamp:#0B0D10;--grain:none;--clear:#F3F5F7;--r:6px;--lift:0 10px 30px rgba(0,0,0,.35)}
+ --stamp:#F06454;--on-stamp:#0B0D10;--grain:none;--relief:#161B22;--rim:#F3F5F7;--rim-mix:.28;--clear:#F3F5F7;--r:6px;--lift:0 10px 30px rgba(0,0,0,.35)}
 :root[data-theme=print]{color-scheme:light;--paper:#F4EFE4;--sheet:#FBF8F0;--solid:#FBF8F0;--field:#F4EFE4;--well:#E8E1D1;
  --ink:#17191A;--contour:#6F7D75;--soft:color-mix(in oklab,var(--contour) 58%,var(--ink));--line:#17191A;--rule:color-mix(in oklab,var(--contour) 50%,var(--paper));--edge:#17191A;--track:#17191A;
- --stamp:#D13B27;--grain:var(--tile,none);--on-stamp:#FFFFFF;--clear:#17191A;--r:0px;--lift:5px 5px 0 color-mix(in oklch,var(--ink) 16%,transparent);--sans:"IBM Plex Sans","Noto Sans Arabic","PingFang SC","Noto Sans SC",system-ui,sans-serif;--title:var(--serif)}
+ --stamp:#D13B27;--grain:var(--tile,none);--relief:#F4EFE4;--rim:#17191A;--rim-mix:1;--on-stamp:#FFFFFF;--clear:#17191A;--r:0px;--lift:5px 5px 0 color-mix(in oklch,var(--ink) 16%,transparent);--sans:"IBM Plex Sans","Noto Sans Arabic","PingFang SC","Noto Sans SC",system-ui,sans-serif;--title:var(--serif)}
 /* The colour-blind safe pair. Dark uses lighter tints of the same blue and amber, because the originals sink into black. */
 :root[data-ink=safe]{--stamp:#1D4ED8;--on-stamp:#FFFFFF;--clear:#B45309}:root[data-theme=dark][data-ink=safe]{--stamp:#7DA2FF;--on-stamp:#0B0D10;--clear:#F0A24B}
 :root{
@@ -72,14 +72,26 @@ button.pin{pointer-events:auto;z-index:1}button.pin:before{content:"";position:a
 #callout{position:absolute;z-index:6;max-width:15rem;padding:5px 9px;background:var(--ink);color:var(--paper);font-size:.8rem;line-height:1.35;pointer-events:none}
 @supports (position-try-fallbacks:flip-block){.pin.active{anchor-name:--pin}#callout{position-anchor:--pin;position-area:top center;margin:16px 8px;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline}}
 
-#windtag,#scale{position:absolute;background:var(--sheet);border:1px solid var(--line);z-index:2}
-#windtag{top:64px;inset-inline-end:14px;display:flex;align-items:center;gap:8px;padding:5px 11px 5px 7px;font-weight:600}#windtag svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}
+#windtag,#scale,#tilt{background:var(--sheet);border:1px solid var(--line)}#scale{position:absolute;z-index:2}
+#tools{position:absolute;z-index:5;top:64px;inset-inline-end:14px;display:flex;gap:8px;align-items:stretch}html[dir=rtl] #tools{right:auto;left:14px}
+#tilt{position:relative;min-height:36px;padding:5px 12px;border-radius:var(--r);font-weight:600;font-size:.92rem}#tilt:before{content:"";position:absolute;inset:-5px 0}#tilt:hover{background:var(--well)}#tilt[aria-disabled=true]{color:var(--soft)}
+#windtag{display:flex;align-items:center;gap:8px;padding:5px 11px 5px 7px;font-weight:600}#windtag svg{transform:rotate(calc(var(--to,0deg) - var(--bear,0deg)));width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}
 #scale{right:14px;bottom:34px;border-width:0 1px 1px;font-size:.72rem;text-align:center;line-height:1.5;pointer-events:none}
 #caption{position:absolute;z-index:5;left:50%;top:14px;transform:translateX(-50%);margin:0;max-width:min(28rem,calc(100% - 32px));padding:8px 14px;background:var(--ink);color:var(--paper);font-size:.95rem}
 
+/* ---- 3D map: the drawing lies on the ground, and the terraces come from the map engine ---- */
+.relief #overlay{overflow:visible;transform-origin:0 0}#overlay{transform-origin:0 0}.relief .bands{opacity:0!important}.relief .side{display:none}
+#haze{position:absolute;inset:0 0 auto;height:24%;background:linear-gradient(color-mix(in srgb,var(--contour) 6%,transparent),transparent);opacity:0;transition:opacity .6s;pointer-events:none}.relief #haze{opacity:1}
+#tilt,#caption,#callout,#asktag{unicode-bidi:plaintext}
+/* Numbered places stand on short poles, so they do not cover the peak. */
+.relief .pin.probe i{top:-46px}.relief .pin.probe:after{content:"";position:absolute;left:-.75px;top:-21px;width:1.5px;height:21px;background:var(--ink)}.relief button.pin.probe:before{inset:-52px -18px -4px}
+/* The label tied to the place being asked. sheet.js places it where anchors are missing. */
+#asktag{position:absolute;z-index:5;left:0;top:0;margin:0;padding:4px 12px;border:1.5px dashed var(--ink);border-radius:99px;background:var(--solid);font-size:.82rem;font-weight:600;line-height:1.35;white-space:nowrap;pointer-events:none}[data-theme=print] #asktag{border-radius:0}
+@supports (position-try-fallbacks:flip-block){.pin.spot{anchor-name:--spot}#asktag{left:auto;top:auto;position-anchor:--spot;position-area:bottom center;margin:20px 6px;position-try-fallbacks:flip-block,flip-inline}.relief #asktag{position-area:top span-right;margin:0 0 20px 17px;position-try-fallbacks:flip-inline}}
+
 /* ---- Tracing paper ---- */
 .side{position:absolute;inset:0;background:color-mix(in oklab,var(--sheet) 58%,transparent)}.side svg{position:absolute;inset:0;width:100%;height:100%}
-.side.side{border:0}.tab{position:absolute;top:64px;margin:0;padding:6px 12px;background:var(--sheet);border:1px solid var(--line);font:600 .95rem/1.4 var(--title)}[data-theme=print] .tab{font:400 1.25rem/1.2 var(--serif)}.tab b{font-size:.95rem;font-weight:600;margin-inline-start:6px}
+.side.side{border:0}.tab{position:absolute;top:112px;margin:0;padding:6px 12px;background:var(--sheet);border:1px solid var(--line);font:600 .95rem/1.4 var(--title)}[data-theme=print] .tab{font:400 1.25rem/1.2 var(--serif)}.tab b{font-size:.95rem;font-weight:600;margin-inline-start:6px}
 #side-yes .tab{right:calc(100% - var(--mid,50%) + 26px)}#side-no .tab{left:calc(var(--mid,50%) + 26px)}
 #handle{position:absolute;z-index:4;top:0;bottom:0;left:-22px;width:44px;cursor:ew-resize;touch-action:none;will-change:transform;background:linear-gradient(var(--ink),var(--ink)) center/1.5px 100% no-repeat}#handle:focus-visible{outline:0}#handle:focus-visible i{outline:2px solid var(--stamp);outline-offset:2px}
 #handle i{position:absolute;left:4px;top:32%;width:36px;height:52px;background:var(--solid);border:1px solid var(--ink);border-radius:var(--r)}#handle i:before,#handle i:after{content:"";position:absolute;top:20px;width:8px;height:8px;border:solid var(--ink);border-width:0 0 1.6px 1.6px;transform:rotate(45deg);left:9px}#handle i:after{transform:rotate(-135deg);left:17px}
@@ -145,6 +157,9 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:28px;b
 .verdict{border:1px solid var(--line);border-inline-start:6px solid var(--stamp);padding:12px 14px;margin-bottom:14px}.verdict h3{margin-top:0;font:600 1.1rem/1.3 var(--title)}[data-theme=print] .verdict h3{font:400 1.5rem/1.1 var(--serif)}.verdict p{margin:0}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:0 0 12px;border:1px solid var(--line)}.seg button{min-height:44px;padding:6px 8px;border:0;background:none;font-weight:600}.seg button+button{border-inline-start:1px solid var(--line)}.seg [aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .cmp{width:100%;border-collapse:collapse;margin:0 0 12px}.cmp th,.cmp td{padding:8px 0;border-bottom:1px solid var(--rule);text-align:start;font-weight:400;font-size:.92rem}.cmp thead th{padding-inline-start:8px;font:600 .92rem/1.3 var(--title)}[data-theme=print] .cmp thead th{font:400 1.2rem/1.1 var(--serif)}.cmp tbody td{font-weight:600;padding-inline-start:8px;white-space:nowrap}
+/* The two possible answers. Pressing one moves the edge, the terraces and the counter to it. */
+.fates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}.fates button{display:flex;flex-direction:column;padding:11px 13px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--field);text-align:start}.fates button:hover{background:var(--well)}.fates [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.fates b{font:600 .95rem/1.3 var(--title);margin-bottom:5px}[data-theme=print] .fates b{font:400 1.25rem/1.15 var(--serif)}.fates span{color:var(--soft);font-size:.78rem;line-height:1.3;margin-top:5px}.fates strong{margin-top:auto;font:600 .98rem/1.4 var(--mono);font-variant-numeric:tabular-nums}
 details{border-top:1px solid var(--line)}#pre{border-bottom:1px solid var(--line);margin-bottom:16px}summary{padding:13px 0;font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between}summary::-webkit-details-marker{display:none}summary:after{content:"+";font:400 1.3rem/1 var(--mono)}details[open] summary:after{content:"\2212"}
 .rows{list-style:none;padding:0;margin:0 0 12px}.rows li{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid var(--rule)}
 .hours{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;height:118px;margin:6px 0 10px}.hours div{display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:.72rem}.hours i{display:block;margin:3px 0;border:1px solid var(--line);background:repeating-linear-gradient(-45deg,var(--stamp) 0 1.5px,transparent 1.5px 5px)}
@@ -183,8 +198,8 @@ section:not([hidden]) .headline{view-transition-name:headline}section:not([hidde
  #grip{display:block;flex:none;width:100%;height:30px;border:0;background:none;touch-action:none;cursor:grab}#grip i{display:block;width:54px;height:7px;margin:auto;border:solid var(--line);border-width:1px 0}
  #scroll{flex:1;margin:0;padding:4px 18px calc(39dvh + 28px)}#board.up #scroll{padding-bottom:32px}.tape{margin-inline:-18px}
  h1.headline{font-size:2.3rem}.headline{font-size:2rem}.km b{font-size:2.9rem}
- #stage .maplibregl-ctrl-bottom-right{bottom:47dvh}#scale{bottom:calc(47dvh + 30px)}#caption{top:66px;font-size:.88rem}#windtag{top:auto;bottom:calc(47dvh + 12px);inset-inline-end:auto;inset-inline-start:12px}
- [data-theme=print] .stamp{aspect-ratio:1/.5}.tab.tab{font-size:.95rem;top:68px;padding:4px 9px}.tab b{display:block;margin:0;font-size:.85rem}#handle i{top:23%}
+ #stage .maplibregl-ctrl-bottom-right{bottom:47dvh}#scale{bottom:calc(47dvh + 30px)}#caption{top:66px;font-size:.88rem}#tools{top:auto;bottom:calc(47dvh + 30px);inset-inline:12px auto}html[dir=rtl] #tools{left:auto;right:12px}
+ [data-theme=print] .stamp{aspect-ratio:1/.5}.tab.tab{font-size:.95rem;top:68px;padding:4px 9px}.tab b{display:block;margin:0;font-size:.85rem}#handle i{top:23%}.relief #handle i{top:15%}
 }
 #scroll:before{content:"";display:block;position:sticky;top:-14px;z-index:3;height:1px;margin:0 -24px;background:var(--ink);opacity:0;transition:opacity .2s}
 @container scroll-state(scrollable:top){#scroll:before{opacity:1}}
@@ -201,3 +216,7 @@ section:not([hidden]) .headline{view-transition-name:headline}section:not([hidde
 @media(max-width:800px){#board{border-radius:var(--r) var(--r) 0 0}[data-theme=print] #board{border-radius:0}:root:not([data-theme=print]) #grip i{width:40px;height:4px;border:0;border-radius:2px;background:var(--track)}}
 :root:not([data-theme=print]) .seg button{font-size:.88rem;padding:6px 4px}
 :root:not([data-theme=print]) #legend{background:var(--solid)}
+
+/* ---- Small phones: the badge becomes a dot beside the name. The word moves to the top of the drawer. ---- */
+@media(max-width:419.98px){.mast{gap:9px}.sim{position:relative;flex:none;width:10px;height:10px;padding:0;border:0;border-radius:50%;background:var(--stamp);font-size:0}.sim:before{content:"";position:absolute;inset:-14px}
+ #grip{position:relative}#grip[data-sim]:not([data-sim=""]):after{content:attr(data-sim);position:absolute;inset-inline-start:18px;top:9px;font:600 .68rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--stamp)}}

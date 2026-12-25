@@ -6,7 +6,7 @@ export const KINDS = {'rotten egg': 'rotten eggs', burning: 'burning', chemical:
 let words = {k: KINDS};
 // Names on the device keep their old prefix, so people who already joined or started a case stay joined.
 export const mem = {get(k, d) { try { return JSON.parse(localStorage.getItem('nw.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nw.' + k, JSON.stringify(v)); } catch {} }};
-export const prefs = {lang: (navigator.language || 'en').slice(0, 2).toLowerCase(), look: 'light', large: false, wind: true, ink: 'stamp', units: 'km', quality: 'auto', sound: false, vibrate: true, still: matchMedia('(prefers-reduced-motion:reduce)').matches, ...mem.get('prefs', {})};
+export const prefs = {lang: (navigator.language || 'en').slice(0, 2).toLowerCase(), look: 'light', large: false, wind: true, relief: false, ink: 'stamp', units: 'km', quality: 'auto', sound: false, vibrate: true, still: matchMedia('(prefers-reduced-motion:reduce)').matches, ...mem.get('prefs', {})};
 if (!LANGS[prefs.lang]) prefs.lang = 'en';
 if (!['light', 'dark', 'print'].includes(prefs.look)) prefs.look = 'light';
 delete prefs.theme;

@@ -12,7 +12,7 @@ GenHacks 2026, Healthcare & Environmental track.
 5. **Silence is not "no".** No reply, "not sure" and "I've left" are never evidence. If nobody replies in ten minutes, the next best person is asked.
 6. **Say so when unsure.** No area is shown until the evidence beats "people are saying yes at random". After six quiet hours a case becomes history.
 
-For residents: a three-hour forecast for their own street, how much their answer changed the search, six languages (English, Spanish, French, Portuguese, Arabic, Simplified Chinese), three looks (Light, Dark and Survey Print), a colour-blind safe palette, km or miles, reduced motion and larger text.
+For residents: a three-hour forecast for their own street, how much their answer changed the search, six languages (English, Spanish, French, Portuguese, Arabic, Simplified Chinese), three looks (Light, Dark and Survey Print), a 3D map where higher means more likely, a colour-blind safe palette, km or miles, reduced motion and larger text.
 For judges: two possible futures for one question, six questions against the app, a replay of any case, a known failure, and **your phone as a neighbour** (Run a whole case, Ask a real person, scan the code).
 
 ## Run it

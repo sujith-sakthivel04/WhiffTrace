@@ -13,7 +13,7 @@ const LAT = (y, z) => (2 * Math.atan(Math.exp((.5 - y / (512 * 2 ** z)) * 2 * Ma
 export function createSheet(stage, {onClick, metric, label}) {
   const cam = {lat: 40.4, lon: -79.92, z: 10.5, w: 1, h: 1};
   const pinBox = $('#pins', stage), callout = $('#callout', stage), over = $('#overlay', stage), grat = $('#graticule', stage);
-  let engine = null, origin = {lat: 40.4, lon: -79.92}, inset = () => ({}), pins = [], active = null, wind = null;
+  let engine = null, tilted = false, fitted = null, fork = null, wound = 1, origin = {lat: 40.4, lon: -79.92}, inset = () => ({}), pins = [], active = null, wind = null;
   const main = layer(over), yes = layer($('#side-yes svg', stage)), no = layer($('#side-no svg', stage));
   const trails = svg('g', {class: 'trails'}); main.g.prepend(trails);
 
@@ -21,39 +21,54 @@ export function createSheet(stage, {onClick, metric, label}) {
     const g = svg('g'), under = svg('g', {class: 'under'}); root.append(g); g.append(under);
     return {root, g, under, area: new Contours(g, root.id || root.parentNode.id)};
   }
-  const project = (lat, lon) => ({x: X(lon, cam.z) - X(cam.lon, cam.z) + cam.w / 2, y: Y(lat, cam.z) - Y(cam.lat, cam.z) + cam.h / 2});
-  const unproject = (x, y) => ({lat: LAT(Y(cam.lat, cam.z) + y - cam.h / 2, cam.z), lon: LON(X(cam.lon, cam.z) + x - cam.w / 2, cam.z)});
+  // The flat place of a point, before any tilt. The drawing groups always use this one.
+  const flat = (lat, lon) => ({x: X(lon, cam.z) - X(cam.lon, cam.z) + cam.w / 2, y: Y(lat, cam.z) - Y(cam.lat, cam.z) + cam.h / 2});
+  // Where a point is on the screen. A height in metres lifts it off the ground when the map is tilted.
+  const project = (lat, lon, up = 0) => { if (!cam.view) return flat(lat, lon); const [x, y] = cam.view.project([lon, lat, up]); return {x, y}; };
+  const unproject = (x, y) => { if (!cam.view) return unflat(x, y); const [lon, lat] = cam.view.unproject([x, y]); return {lat, lon}; };
+  const flatten = (x, y) => { const g = unproject(x, y), f = flat(g.lat, g.lon); return [f.x, f.y]; };
+  const unflat = (x, y) => ({lat: LAT(Y(cam.lat, cam.z) + y - cam.h / 2, cam.z), lon: LON(X(cam.lon, cam.z) + x - cam.w / 2, cam.z)});
   // Drawing coordinates: pixels at a fixed zoom, measured from the case centre. Panning only moves the group.
   const plot = (lat, lon) => [X(lon, BASE) - X(origin.lon, BASE), Y(lat, BASE) - Y(origin.lat, BASE)];
   const kmPx = lat => (Y(lat, BASE) - Y(lat + 1 / 110.57, BASE));
 
-  let lastK = 0;
+  // The one matrix that lays the flat drawing on the tilted ground, found from four matching points.
+  function warp() {
+    if (!cam.view) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; const c = [cam.w / 2, cam.h / 2], M = [];
+    for (const [a, b] of [[-90, -90], [90, -90], [90, 90], [-90, 90]]) { const x = c[0] + a, y = c[1] + b, g = unflat(x, y), s = project(g.lat, g.lon); M.push([x, y, 1, 0, 0, 0, -x * s.x, -y * s.x, s.x], [0, 0, 0, x, y, 1, -x * s.y, -y * s.y, s.y]); }
+    for (let i = 0; i < 8; i++) { let p = i; for (let r = i + 1; r < 8; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]]; for (let r = 0; r < 8; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let k = i; k < 9; k++) M[r][k] -= f * M[i][k]; } }
+    const h = M.map((r, i) => r[8] / r[i]); return [h.slice(0, 3), h.slice(3, 6), [h[6], h[7], 1]];
+  }
+  let lastK = 0, bent = false;
   function sync() {
-    const o = project(origin.lat, origin.lon), k = 2 ** (cam.z - BASE);
+    if (cam.view || bent) { const [a, b, c] = warp(); bent = !!cam.view; over.style.transform = bent ? `matrix3d(${a[0]},${b[0]},0,${c[0]},${a[1]},${b[1]},0,${c[1]},0,0,1,0,${a[2]},${b[2]},0,${c[2]})` : ''; stage.style.setProperty('--bear', (cam.b || 0) + 'deg'); }
+    const o = flat(origin.lat, origin.lon), k = 2 ** (cam.z - BASE);
     for (const l of [main, yes, no]) l.g.setAttribute('transform', `translate(${o.x} ${o.y}) scale(${k})`);
     if (Math.abs(k - lastK) > 1e-6) { lastK = k; for (const l of [main, yes, no]) l.area.scale(k); }
-    for (const p of pins) { const q = project(p.lat, p.lon); p.el.style.left = q.x + 'px'; p.el.style.top = q.y + 'px'; }
-    if (active) place();
+    for (const p of pins) { const q = project(p.lat, p.lon, p.up); p.el.style.left = q.x + 'px'; p.el.style.top = q.y + 'px'; }
+    if (active) place(); if (spot) pinTag();
     graticule();
   }
   // Crosses and edge labels like a printed survey sheet, plus the scale bar.
   function graticule() {
-    const a = unproject(0, 0), b = unproject(cam.w, cam.h), span = b.lon - a.lon, steps = [30, 10, 5, 2, 1, .5, .2, .1, .05, .02, .01, .005];
+    const c = [[0, 0], [cam.w, 0], [0, cam.h], [cam.w, cam.h]].map(p => unproject(...p)), la0 = c.map(p => p.lat), lo0 = c.map(p => p.lon), a = {lat: Math.max(...la0), lon: Math.min(...lo0)}, b = {lat: Math.min(...la0), lon: Math.max(...lo0)}, tip = !!cam.view, span = b.lon - a.lon, steps = [30, 10, 5, 2, 1, .5, .2, .1, .05, .02, .01, .005];
     const step = steps.find(s => span / s >= 3) || .005, dp = step >= 1 ? 0 : step >= .1 ? 1 : step >= .01 ? 2 : 3; let d = '', out = '';
     for (let lo = Math.ceil(a.lon / step) * step; lo < b.lon; lo += step) { const x = project(cam.lat, lo).x;
-      out += `<text x="${x + 4}" y="11">${Math.abs(lo).toFixed(dp)}°${lo < 0 ? 'W' : 'E'}</text>`; d += `M${x} 0v7`;
-      for (let la = Math.ceil(b.lat / step) * step; la < a.lat; la += step) { const y = project(la, lo).y; d += `M${x - 5} ${y}h10M${x} ${y - 5}v10`; } }
+      if (!tip) out += `<text x="${x + 4}" y="11">${Math.abs(lo).toFixed(dp)}°${lo < 0 ? 'W' : 'E'}</text>`; if (!tip) d += `M${x} 0v7`;
+      for (let la = Math.ceil(b.lat / step) * step; la < a.lat; la += step) { const q = tip ? project(la, lo) : {x, y: project(la, lo).y}; d += `M${q.x - 5} ${q.y}h10M${q.x} ${q.y - 5}v10`; } }
     grat.innerHTML = `<path d="${d}"/>${out}`;
     const [f, u] = metric(), per = 40075.017 * Math.cos(cam.lat * RAD) / (512 * 2 ** cam.z) * f, nice = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find(n => n / per > 55) || 5000;
     const bar = $('#scale', stage); bar.style.width = nice / per + 'px'; bar.textContent = nice + ' ' + u;
   }
-  function look(lat, lon, z, still) { Object.assign(cam, {lat, lon, z}); if (engine) engine.look(cam, still); else sync(); }
+  function look(lat, lon, z, still) { fitted = null; Object.assign(cam, {lat, lon, z}); if (engine) engine.look(cam, still); else sync(); }
   function fit([[s, w], [n, e]], still, room = 0) {
     const p = {top: 40, right: 40, bottom: 40, left: 40, ...inset()}; p.top += room;
     const W = Math.max(80, cam.w - p.left - p.right), H = Math.max(80, cam.h - p.top - p.bottom);
-    const z = Math.min(16, Math.log2(Math.min(W / (X(e, 0) - X(w, 0)), H / (Y(s, 0) - Y(n, 0)))));
+    // Tilted, the ground looks shorter from top to bottom, and the near edge looks wider.
+    const deep = tilted && engine, z = Math.min(16, Math.log2(Math.min(W / (X(e, 0) - X(w, 0)) * (deep ? .84 : 1), H / (Y(s, 0) - Y(n, 0)) * (deep ? 1.08 : 1))));
+    if (deep) { const t = engine.aim({lat: LAT((Y(s, z) + Y(n, z)) / 2, z), lon: (e + w) / 2}, [(p.left - p.right) / 2, (p.top - p.bottom) / 2 + H * .03], z); look(t.lat, t.lon, t.z, still); fitted = [[[s, w], [n, e]], room]; return; }
     const cx = (X(e, z) + X(w, z)) / 2 - (p.left - p.right) / 2, cy = (Y(s, z) + Y(n, z)) / 2 - (p.top - p.bottom) / 2;
-    look(LAT(cy, z), LON(cx, z), z, still);
+    look(LAT(cy, z), LON(cx, z), z, still); fitted = [[[s, w], [n, e]], room];
   }
   function size() { const r = stage.getBoundingClientRect(); cam.w = r.width; cam.h = r.height; engine?.resize(); sync(); }
   new ResizeObserver(size).observe(stage);
@@ -67,13 +82,13 @@ export function createSheet(stage, {onClick, metric, label}) {
     const i = document.createElement('i'); i.textContent = text; el.append(i);
     if (l) { const b = document.createElement('b'); b.textContent = l; el.append(b); }
     if (name || tip) el.setAttribute('aria-label', name || tip); else el.setAttribute('aria-hidden', 'true');
-    const p = {lat, lon, el, tip}; pins.push(p); pinBox.append(el);
-    const q = project(lat, lon); el.style.left = q.x + 'px'; el.style.top = q.y + 'px';
+    const p = {lat, lon, el, tip, up: tilted && engine ? engine.height(lat, lon) : 0}; pins.push(p); pinBox.append(el);
+    const q = project(lat, lon, p.up); el.style.left = q.x + 'px'; el.style.top = q.y + 'px';
     if (tip) { el.onpointerenter = el.onfocus = () => point(p); el.onpointerleave = el.onblur = () => active === p && point(null); }
     if (click) el.onclick = e => { e.stopPropagation(); click(e); }; else if (tip) el.onclick = e => { e.stopPropagation(); point(p); };
     return p;
   }
-  function unpin(list) { for (const p of list) { p.el.remove(); if (active === p) point(null); } pins = pins.filter(p => !list.includes(p)); }
+  function unpin(list) { for (const p of list) { p.el.remove(); if (active === p) point(null); if (spot === p) tag(null); } pins = pins.filter(p => !list.includes(p)); }
   function point(p) {
     if (active) active.el.classList.remove('active'); active = p; callout.hidden = !p; if (!p) return;
     p.el.classList.add('active'); callout.textContent = p.tip; place();
@@ -81,9 +96,22 @@ export function createSheet(stage, {onClick, metric, label}) {
   // Browsers without CSS anchor positioning get a plain absolute place, flipped by hand near the edges.
   const anchored = CSS.supports('position-try-fallbacks', 'flip-block');
   function place() {
-    if (anchored) return; const q = project(active.lat, active.lon), w = callout.offsetWidth, h = callout.offsetHeight;
+    if (anchored) return; const q = project(active.lat, active.lon, active.up), w = callout.offsetWidth, h = callout.offsetHeight;
     callout.style.left = Math.max(6, Math.min(cam.w - w - 6, q.x - w / 2)) + 'px'; callout.style.top = (q.y - h - 16 < 4 ? q.y + 16 : q.y - h - 16) + 'px';
   }
+
+  // ---- The label tied to the place that is being asked ----
+  let spot = null; const note = $('#asktag', stage);
+  function tag(p, text) { spot?.el.classList.remove('spot'); spot = p; note.hidden = !p; if (!p) return; p.el.classList.add('spot'); note.textContent = text; pinTag(); }
+  function pinTag() { if (anchored) return; const q = project(spot.lat, spot.lon, spot.up), w = note.offsetWidth; note.style.transform = `translate(${Math.max(6, Math.min(cam.w - w - 6, q.x - w / 2))}px,${q.y + (tilted ? -78 : 22)}px)`; }
+
+  // ---- Relief: the same areas as a stepped model, only while the map is tilted ----
+  let ride = 0;
+  function relief() {
+    if (!engine) return; const l = fork ? fork === 'yes' ? yes : no : main, d = tilted && l.data?.cells.length ? l.data : null; engine.model(d, tilted && fork && l.data?.ghost ? l.data.marks : null); lift(); }
+  // Markers ride up and down with the terraces they stand on.
+  function lift() { cancelAnimationFrame(ride); const from = pins.map(p => [p, p.up || 0, tilted ? engine.height(p.lat, p.lon) : 0]).filter(x => Math.abs(x[1] - x[2]) > 1), t0 = performance.now(); if (!from.length) return;
+    const run = t => { const k = Math.min(1, Math.max(0, (t - t0) / 420)), e = 1 - (1 - k) ** 3; for (const [p, a, b] of from) p.up = a + (b - a) * e; sync(); if (k < 1) ride = requestAnimationFrame(run); }; ride = requestAnimationFrame(run); }
 
   // ---- Trails: each "yes" followed back up the wind. k is how far back, in steps of ten minutes. ----
   let runs = [];
@@ -94,6 +122,8 @@ export function createSheet(stage, {onClick, metric, label}) {
   }
   function back(k, done) {
     trails.classList.toggle('done', !!done);
+    // With time wound back, the model sinks low so that the trails can be seen.
+    const low = k > 0 && !done ? .25 : 1; if (low !== wound) { wound = low; if (engine?.raise(low) && tilted) lift(); }
     trails.style.display = k > 0 ? '' : 'none'; if (k <= 0) return;
     for (const {pts, line, puff} of runs) { const e = Math.min(k, pts.length - 1), i = Math.floor(e), f = e - i, a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)], m = a.map((v, j) => v + (b[j] - v) * f);
       line.setAttribute('d', 'M' + pts.slice(0, i + 1).concat([m]).map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')); puff.setAttribute('cx', m[0]); puff.setAttribute('cy', m[1]); puff.setAttribute('r', m[2]); }
@@ -101,7 +131,7 @@ export function createSheet(stage, {onClick, metric, label}) {
   // A faint trail comes forward when it is pointed at or tapped. The nearest one wins where they overlap.
   let hot = null;
   function aim(e) {
-    if (!runs.length || trails.style.display === 'none') return; const r = stage.getBoundingClientRect(), o = project(origin.lat, origin.lon), k = 2 ** (cam.z - BASE), x = (e.clientX - r.left - o.x) / k, y = (e.clientY - r.top - o.y) / k; let best = null, far = Infinity;
+    if (!runs.length || trails.style.display === 'none') return; const r = stage.getBoundingClientRect(), o = flat(origin.lat, origin.lon), k = 2 ** (cam.z - BASE), f = flatten(e.clientX - r.left, e.clientY - r.top), x = (f[0] - o.x) / k, y = (f[1] - o.y) / k; let best = null, far = Infinity;
     for (const run of runs) { const d = Math.hypot(x - run.puff.getAttribute('cx'), y - run.puff.getAttribute('cy')), near = Math.min(...run.pts.map(q => Math.hypot(x - q[0], y - q[1]))) * k; if ((d < +run.puff.getAttribute('r') || near < 14) && Math.min(d, near / k) < far) { far = Math.min(d, near / k); best = run; } }
     if (best === hot) return; hot?.g.classList.remove('hot'); hot = best; hot?.g.classList.add('hot');
   }
@@ -111,12 +141,17 @@ export function createSheet(stage, {onClick, metric, label}) {
   const clearMarks = () => { for (const l of [main, yes, no]) l.under.replaceChildren(); };
 
   return {
-    touched: false, cam, main, yes, no, project, unproject, fit, look, pin, unpin, point, setTrails, back, ring, link, clearMarks, sync,
+    touched: false, cam, main, yes, no, project, unproject, flat, flatten, warp, tag, fit, look, pin, unpin, point, setTrails, back, ring, link, clearMarks, sync,
     get pins() { return pins; }, get engine() { return engine; },
     origin(lat, lon) { if (lat === origin.lat && lon === origin.lon) return; origin = {lat, lon}; sync(); },
-    draw(l, cells, o = {}) { l.area.set(cells, origin, plot, o); },
+    draw(l, cells, o = {}) { l.area.set(cells, origin, plot, o); const s = o.step || .5; l.data = {cells, origin, step: s, ghost: o.ghost}; if (o.ghost) l.data.marks = l === no && yes.data?.ghost === o.ghost ? yes.data.marks : {ghost: o.ghost, circle: o.circle, origin, step: s}; if (l === main && !fork) relief(); },
+    // Which of the two possible answers the model shows. Null means the case as it is now.
+    fork(k) { fork = k; relief(); },
+    tilt(v) { if (!engine || v === tilted) return; tilted = v; engine.tilt(v); const f = fitted; if (f && !this.touched) fit(f[0], false, f[1]); else look(cam.lat, cam.lon, cam.z); relief(); },
+    get tilted() { return tilted; },
+    free: () => { const p = {top: 40, bottom: 40, ...inset()}; return Math.max(120, cam.h - p.top - p.bottom); },
     clearPins() { unpin([...pins]); }, setInset(f) { inset = f; },
-    wind(w) { wind = w; engine?.wind(w); }, rate(r) { engine?.rate(r); }, hold(v) { engine?.hold(v); }, options(o) { engine?.options(o); }, retheme() { for (const l of [main, yes, no]) l.area.again(); },
+    wind(w) { wind = w; engine?.wind(w); }, rate(r) { engine?.rate(r); }, hold(v) { engine?.hold(v); }, options(o) { engine?.options(o); }, retheme() { for (const l of [main, yes, no]) l.area.again(); engine?.recolour(); },
     attach(e) { engine = e; engine.wind(wind); }, moved(c) { Object.assign(cam, c); sync(); }
   };
 }

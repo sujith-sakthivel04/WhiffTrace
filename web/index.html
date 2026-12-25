@@ -17,7 +17,8 @@
   <svg id="graticule" aria-hidden="true"></svg>
   <div id="pins"></div><div id="callout" hidden></div>
   <div id="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" data-l="splitl" hidden><i></i></div>
-  <div id="windtag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V4M7 10l5-7 5 7"/></svg><span></span></div>
+  <div id="haze" aria-hidden="true"></div><p id="asktag" hidden></p>
+  <div id="tools"><button id="tilt" hidden></button><div id="windtag" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V4M7 10l5-7 5 7"/></svg><span></span></div></div>
   <div id="scale"></div><p id="caption" role="status" hidden></p>
 </div>
 
@@ -67,8 +68,11 @@
   <h2 class="headline" id="mh"></h2><p id="mt" data-t="mt"></p>
   <div id="fut" hidden>
     <div class="seg" id="who"><button data-who="you" data-t="yourpick"></button><button data-who="app" data-t="apppick"></button></div>
-    <table class="cmp" aria-live="polite"><thead><tr><td></td><th data-t="ifyes"></th><th data-t="ifno"></th></tr></thead><tbody>
-      <tr><th data-t="r_area"></th><td id="ay"></td><td id="an"></td></tr><tr><th data-t="r_bel"></th><td id="by"></td><td id="bn"></td></tr><tr><th data-t="r_move"></th><td id="vy"></td><td id="vn"></td></tr></tbody></table>
+    <p class="km" id="fkm"><b></b><span></span></p>
+    <div class="fates" id="fates">
+      <button data-side="yes"><b data-t="ifyes"></b><span data-t="r_area"></span><strong id="ay"></strong><span data-t="r_bel"></span><strong id="by"></strong><span data-t="r_move"></span><strong id="vy"></strong></button>
+      <button data-side="no"><b data-t="ifno"></b><span data-t="r_area"></span><strong id="an"></strong><span data-t="r_bel"></span><strong id="bn"></strong><span data-t="r_move"></span><strong id="vn"></strong></button>
+    </div>
     <p id="say2"></p>
   </div>
   <button class="b main" id="rev" data-t="revrep" hidden></button>

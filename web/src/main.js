@@ -38,17 +38,19 @@ function gates() { if (!cur) return; $('#predict').disabled = !cur.best || cur.h
 
 function wipe() { sheet.clearPins(); sheet.clearMarks(); sheet.draw(sheet.main, []); sheet.setTrails([], {}); sheet.back(0); home1 = null; split(null); cap(''); }
 function show(id) { hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real']) $('#' + s).hidden = s !== id; wipe(); setWind(null); say(); picking = false; stopReplay(); if (id !== 'case') { clearTimeout(timer); cur = null; }
-  $('#simtag').hidden = ['begin', 'real'].includes(id); $('#scroll').scrollTop = 0; document.body.dataset.at = id; }
-function setWind(w) { sheet.wind(w); sheet.rate(1); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.transform = `rotate(${+w.towards}deg)`; $('#windtag span').textContent = speed(w.speed); } }
+  simulated(!['begin', 'real'].includes(id)); $('#scroll').scrollTop = 0; document.body.dataset.at = id; }
+// Small phones show the badge as a dot, so the word also stands at the top of the drawer.
+function simulated(v) { $('#simtag').hidden = !v; $('#simtag').title = $('#grip').dataset.sim = v ? t('simtag') : ''; }
+function setWind(w) { sheet.wind(w); sheet.rate(1); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.setProperty('--to', +w.towards + 'deg'); $('#windtag span').textContent = speed(w.speed); } }
 function cap(s, ms) { const c = $('#caption'); c.textContent = s; c.hidden = !s; clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, ms); }
 
 const answer = (p, yes, o = {}) => sheet.pin(p[0], p[1], yes ? 'yes' : 'no', o), person = (p, o = {}) => sheet.pin(p[0], p[1], 'person', o);
 const probe = (p, text, o) => sheet.pin(p[0], p[1], 'probe', {text, ...o}), named = (p, label, cls) => sheet.pin(p[0], p[1], cls, {label, name: label});
 
 // ---- Rolling area counter ----
-let shown = 0;
-function counter(km2) { $('#km').hidden = km2 == null; if (km2 == null) { shown = 0; return; } const to = areaOf(km2), from = shown || to * 1.6, t0 = performance.now(), dp = to < 10 ? 1 : 0; shown = to; $('#kmu').textContent = areaUnit(); clearInterval(counter.t);
-  const put = v => $('#kmn').textContent = num(v, dp); if (still()) return put(to); put(from); counter.t = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / 900); put(from + (to - from) * (1 - (1 - k) ** 3)); if (k === 1) clearInterval(counter.t); }, 40); }
+function roll(box, km2, ms) { const el = $(box); el.hidden = km2 == null; clearInterval(el.timer); if (km2 == null) { el.at = 0; return; } const to = areaOf(km2), from = el.at || to * 1.6, t0 = performance.now(), dp = to < 10 ? 1 : 0; el.at = to; $('span', el).textContent = areaUnit();
+  const put = v => $('b', el).textContent = num(v, dp); if (still()) return put(to); put(from); el.timer = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); put(from + (to - from) * (1 - (1 - k) ** 3)); if (k === 1) clearInterval(el.timer); }, 40); }
+const counter = km2 => roll('#km', km2, 900);
 
 // ---- One case ----
 // Dots that would sit on top of each other become one pin that says how many answers are there.
@@ -62,7 +64,7 @@ let zoomed = 0; setInterval(() => { if (!document.hidden && cur && !$('#case').h
 const HEAD = {not_enough_evidence: 'nolead', narrowing: 'narrow', located: 'lead', waiting_for_wind: 'wind'}, SAY = {not_enough_evidence: 'd_none', narrowing: 'd_narrow', located: 'd_lead', waiting_for_wind: 'd_wind'};
 const paint = async c => !cur || cur.id !== c.id || cur.status !== c.status || $('#case').hidden ? morph(() => draw(c)) : draw(c);
 function draw(c) {
-  if ($('#case').hidden) show('case'); const first = cur?.id !== c.id, was = first ? 0 : cur.reports.length; cur = c; document.body.dataset.at = 'case'; $('#simtag').hidden = !c.demo; split(null);
+  if ($('#case').hidden) show('case'); const first = cur?.id !== c.id, was = first ? 0 : cur.reports.length; cur = c; document.body.dataset.at = 'case'; simulated(c.demo); split(null);
   hide(['#live', '#liveq'], c.demo || c.historical); hide(['#sim', '#reveal'], !c.demo); $('#stamps').classList.toggle('watch', c.demo || c.historical); for (const s of ['#ryes', '#rno']) $(s).disabled = c.demo || c.historical;
   $('#head').textContent = t(c.historical ? 'past' : HEAD[c.status]); counter(c.best ? c.area_km2 : null);
   const out = [c.older && t('old_n', {n: c.older}), c.other_smell && t('diff_n', {n: c.other_smell})].filter(Boolean);
@@ -158,13 +160,19 @@ $('#slide').oninput = e => { stopReplay(); if (!film) return; const v = +e.targe
 act('#runrep', async () => { if (playing) return stopReplay(); await loadFilm(); let k = 0; frame(0); playing = setInterval(() => { if (++k >= film.f.length) { stopReplay(); return; } frame(k); }, 1300); $('#runrep').textContent = t('stop'); });
 
 // ---- Tracing paper: "if yes" on one side of the edge, "if no" on the other ----
-let at = 50;
+let at = 50, mid = 50, fork = null, side = '';
 // Starts the edge right through the current best guess, so both possible areas show at once.
-function lay([lat, lon]) { const m = middle(), side = innerWidth > 800 ? 100 - Math.abs(2 * m - 100) : 100, lo = m - side * .32, hi = m + side * .32, x = Math.max(lo, Math.min(hi, sheet.project(lat, lon).x / sheet.cam.w * 100)); $('#split').style.setProperty('--mid', x + '%'); slide(x); }
-function slide(p, ease) { at = Math.max(0, Math.min(100, p)); const s = $('#split'), h = $('#handle'); s.classList.toggle('ease', !!ease); h.classList.toggle('ease', !!ease); $('#side-yes').style.clipPath = `inset(0 ${100 - at}% 0 0)`; $('#side-no').style.clipPath = `inset(0 0 0 ${at}%)`; h.style.transform = `translateX(${at / 100 * sheet.cam.w}px)`; h.setAttribute('aria-valuenow', Math.round(at)); h.setAttribute('aria-valuetext', `${t('ifyes')} ${Math.round(at)}%, ${t('ifno')} ${Math.round(100 - at)}%`); }
-function split(f, before, centre, tone) { $('#split').hidden = $('#handle').hidden = !f; $('#overlay').classList.toggle('off', !!f); document.body.classList.toggle('splitting', !!f); if (!f) { sheet.draw(sheet.yes, []); sheet.draw(sheet.no, []); return; }
-  for (const k of ['yes', 'no']) { const l = sheet[k]; l.under.replaceChildren(); sheet.draw(l, f[k].cells, {ghost: f.before.cells}); sheet.ring(l, centre[0], centre[1], 2, 'circle'); if (f[k].moved_km > .1) sheet.link(l, centre, f[k].best, 'gap'); $(k === 'yes' ? '#ky' : '#kn').textContent = area(f[k].area_km2); }
-  sheet.sync(); }
+function lay([lat, lon]) { const m = middle(), side = innerWidth > 800 ? 100 - Math.abs(2 * m - 100) : 100, lo = m - side * .32, hi = m + side * .32, x = Math.max(lo, Math.min(hi, sheet.project(lat, lon).x / sheet.cam.w * 100)); mid = x; $('#split').style.setProperty('--mid', x + '%'); slide(x); }
+// The map, the cards, the label and the area counter all follow the edge: whichever answer it uncovers more of is the one shown.
+function choose() { if (!fork) return; const k = Math.abs(at - mid) < 1 ? side || (fork.p_yes >= .5 ? 'yes' : 'no') : at > mid ? 'yes' : 'no'; if (k === side) return; side = k;
+  $$('#fates button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === k)); roll('#fkm', fork[k].area_km2, 420); if (asked) sheet.tag(asked, says(k)); sheet.fork(k); }
+$$('#fates button').forEach(b => b.onclick = () => { if (!fork) return; drawer(false); $('#scroll').scrollTop = 0; tick(); turn(b.dataset.side === 'yes'); });
+const says = k => k === 'yes' ? t('ifyes') : t('ifno');
+let asked = null; function ask(pin) { asked = pin; if (fork && side) sheet.tag(pin, says(side)); }
+function slide(p, ease) { at = Math.max(0, Math.min(100, p)); choose(); const s = $('#split'), h = $('#handle'); s.classList.toggle('ease', !!ease); h.classList.toggle('ease', !!ease); $('#side-yes').style.clipPath = `inset(0 ${100 - at}% 0 0)`; $('#side-no').style.clipPath = `inset(0 0 0 ${at}%)`; h.style.transform = `translateX(${at / 100 * sheet.cam.w}px)`; h.setAttribute('aria-valuenow', Math.round(at)); h.setAttribute('aria-valuetext', `${t('ifyes')} ${Math.round(at)}%, ${t('ifno')} ${Math.round(100 - at)}%`); }
+function split(f, before, centre, tone) { $('#split').hidden = $('#handle').hidden = !f; $('#overlay').classList.toggle('off', !!f); document.body.classList.toggle('splitting', !!f); fork = null; side = ''; asked = null; sheet.tag(null); if (!f) { $('#fkm').at = 0; sheet.fork(null); sheet.draw(sheet.yes, []); sheet.draw(sheet.no, []); return; }
+  for (const k of ['yes', 'no']) { const l = sheet[k]; l.under.replaceChildren(); sheet.draw(l, f[k].cells, {ghost: f.before.cells, circle: centre}); sheet.ring(l, centre[0], centre[1], 2, 'circle'); if (f[k].moved_km > .1) sheet.link(l, centre, f[k].best, 'gap'); $(k === 'yes' ? '#ky' : '#kn').textContent = area(f[k].area_km2); }
+  fork = f; choose(); sheet.sync(); }
 { const h = $('#handle'); let grab = null; h.addEventListener('pointerdown', e => { e.preventDefault(); h.setPointerCapture(e.pointerId); grab = e.clientX - at / 100 * sheet.cam.w; sheet.hold(true); h.focus({preventScroll: true}); });
   h.addEventListener('pointermove', e => { if (grab !== null) slide((e.clientX - grab) / sheet.cam.w * 100); }); for (const n of ['pointerup', 'pointercancel']) h.addEventListener(n, () => { if (grab !== null) { grab = null; sheet.hold(false); paper(); } });
   h.addEventListener('keydown', e => { const d = {ArrowLeft: -4, ArrowRight: 4, Home: -100, End: 100}[e.key]; if (d) { e.preventDefault(); slide(at + d); } }); addEventListener('resize', () => slide(at)); }
@@ -182,7 +190,7 @@ function panel(f) { $('#fut').hidden = false; for (const [k, s] of [['yes', 'y']
 const knownPts = d => d.known.map(p => ({smell: p.smell, lat: d.people[p.i][0], lon: d.people[p.i][1], t: 0}));
 function drawMore() { const d = more.data, f = d[more.who], known = new Map(d.known.map(p => [p.i, p.smell])); sheet.clearPins(); sheet.clearMarks(); sheet.origin(40.4, -79.92); setWind(d.wind); sheet.setTrails([], {}); sheet.back(0);
   if (f) split({...f, before: d.start.before}, 0, d.start.centre); else { split(null); sheet.draw(sheet.main, d.start.before.cells); sheet.ring(sheet.main, ...d.start.centre, 2, 'circle'); }
-  d.people.forEach((p, i) => { if (f && f.i === i) { more.shown ? answer(p, d.answers[more.who], {size: 'big'}) : probe(p, '?', {name: t('beingasked')}); return; } if (known.has(i)) answer(p, known.get(i)); else person(p, more.shown || busy ? {} : {tip: t('tapask'), click: () => pickMore(i)}); });
+  d.people.forEach((p, i) => { if (f && f.i === i) { ask(more.shown ? answer(p, d.answers[more.who], {size: 'big'}) : probe(p, '?', {name: t('beingasked')})); return; } if (known.has(i)) answer(p, known.get(i)); else person(p, more.shown || busy ? {} : {tip: t('tapask'), click: () => pickMore(i)}); });
   if (more.shown) named(d.source, t('hidden'), 'source'); if (f) panel(f); }
 async function loadMore(seed) { await morph(() => { show('more'); sheet.fit(TOWN); for (const s of ['#fut', '#rev', '#out', '#mback']) $(s).hidden = true; for (const s of ['#mt', '#mnote', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = false; $('#mnote').textContent = t('mnote'); $('#mh').textContent = t('mh'); });
   live = null; more = {seed, data: null, who: 'you', shown: false}; say(t('setting')); const d = await api('/api/one-more', {seed}); if (more.seed !== seed || $('#more').hidden) return; more.data = d; say(); drawMore(); }
@@ -196,8 +204,8 @@ act('#rev', async () => { const d = await api('/api/one-more', {seed: more.seed,
 act('#more1', () => loadMore(36)); act('#mnew', () => loadMore(GOOD[(GOOD.indexOf(more.seed) + 1) % GOOD.length])); act('#mfail', () => loadMore(FAIL));
 act('#mtrace', async () => { const d = more.data; if (d) { split(null); drawer(false); sheet.draw(sheet.main, d.start.before.cells); cap(t('tracing')); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => sheet.back(k), t('overlap')).then(() => setTimeout(() => more.data === d && !$('#more').hidden && !auto && d[more.who] && drawMore(), 2500)); } });
 async function liveFuture(c, n) { if (busy) return; busy = true; say(t('working')); try { const f = await api(`/api/cases/${c.id}/futures?lat=${n.lat}&lon=${n.lon}`); if (cur?.id !== c.id) return; clearTimeout(timer); sheet.fit(frameOf([...f.yes.cells, ...f.no.cells]), false, 56); lay(f.centre);
-    await morph(() => { const {lat, lon} = c; show('more'); sheet.origin(lat, lon); live = {c, n}; more = {who: 'you', shown: false}; $('#simtag').hidden = !c.demo; $('#mh').textContent = t('mh3'); for (const s of ['#mt', '#rev', '#out', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = true; $('#mback').hidden = false; $('#mnote').textContent = t('possible'); setWind(c.wind);
-      split(f, 0, f.centre); for (const r of c.reports) if (r.used) answer([r.lat, r.lon], r.smell); probe(f.spot, '?', {name: t('beingasked')}); panel(f); }); paper(); $('#mback').onclick = () => { live = null; morph(() => { show('case'); cur = null; draw(c); }); }; } catch (e) { say(e.message); } finally { busy = false; } }
+    await morph(() => { const {lat, lon} = c; show('more'); sheet.origin(lat, lon); live = {c, n}; more = {who: 'you', shown: false}; simulated(c.demo); $('#mh').textContent = t('mh3'); for (const s of ['#mt', '#rev', '#out', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = true; $('#mback').hidden = false; $('#mnote').textContent = t('possible'); setWind(c.wind);
+      split(f, 0, f.centre); for (const r of c.reports) if (r.used) answer([r.lat, r.lon], r.smell); ask(probe(f.spot, '?', {name: t('beingasked')})); panel(f); }); paper(); $('#mback').onclick = () => { live = null; morph(() => { show('case'); cur = null; draw(c); }); }; } catch (e) { say(e.message); } finally { busy = false; } }
 act('#whatif', async () => { if (cur.next[0]) await liveFuture(cur, cur.next[0]); });
 
 // ---- Six questions ----
@@ -221,7 +229,12 @@ const redraw = () => { const id = document.body.dataset.at; if (live) { panelAga
 const panelAgain = () => { const {c, n} = live; live = null; cur = c; liveFuture(c, n); };
 function legend() { $('#slang').replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $$('.seg[data-pref] button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const p = mem.get('place'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
 const knobs = () => ({quality: prefs.quality, still: prefs.still, wind: prefs.wind, theme: prefs.look});
-async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); legend(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) redraw(); if (k === 'large') sheet.sync(); if (k === 'look') sheet.retheme(); }
+// ---- 3D map ----
+const deep = () => prefs.relief && !still() && prefs.quality !== 'low';
+function tilt() { const b = $('#tilt'), on = deep(); b.hidden = !sheet.engine; b.textContent = t(on ? 'to2d' : 'to3d'); b.setAttribute('aria-disabled', still() || prefs.quality === 'low'); document.body.classList.toggle('relief', on && !!sheet.engine); sheet.tilt(on); }
+$('#tilt').onclick = () => { if (still() || prefs.quality === 'low') return cap(t('flatonly'), 5000); prefs.relief = !deep(); mem.set('prefs', prefs); tick(); drawer(false); tilt(); cap(deep() ? t('higher') : '', 4000); };
+$('#simtag').onclick = () => cap(t('simtag'), 2500);
+async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); legend(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) redraw(); if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
 $$('.seg[data-pref] button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; prefs[k] = b.value; tick(); changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
 $('#slang').onchange = e => { prefs.lang = e.target.value; changed('lang'); };
 $('#sforget').onclick = () => { mem.set('place', null); myPlace = null; if (home1) sheet.unpin([home1]); home1 = null; legend(); };
@@ -240,7 +253,7 @@ function drawer(open) { up = open; board.classList.toggle('up', open); $('#grip'
 async function openHash() { const id = location.hash.slice(1); if (id.length < 2 || cur?.id === id && !$('#case').hidden) return;
   try { const c = await api('/api/cases/' + encodeURIComponent(id)); if (location.hash.slice(1) !== id) return; stopReplay(); live = null; await morph(() => { show('case'); cur = null; draw(c); }); } catch (e) { await welcome(); say(e.message); } }
 addEventListener('hashchange', openHash);
-async function startEngine() { try { const {createEngine} = await import('./engine.js'); const e = await createEngine($('#map'), sheet, {onClick: mapClick, opts: knobs(), onLost: v => document.body.classList.toggle('plain', v)}); sheet.attach(e); sheet.sync(); window.__engine = e; } catch (e) { console.warn('The map could not start. Showing plain paper.', e); document.body.classList.add('plain'); } }
+async function startEngine() { try { const {createEngine} = await import('./engine.js'); const e = await createEngine($('#map'), sheet, {onClick: mapClick, opts: knobs(), onLost: v => document.body.classList.toggle('plain', v)}); sheet.attach(e); sheet.sync(); tilt(); window.__engine = e; } catch (e) { console.warn('The map could not start. Showing plain paper.', e); document.body.classList.add('plain'); } }
 applyRoot(); grain(); await loadWords(); applyPrefs(); legend(); slide(50); if (location.hash.length > 2) openHash(); else welcome();
 ('requestIdleCallback' in window ? requestIdleCallback : setTimeout)(startEngine);
 function applyRoot() { const r = document.documentElement; r.dataset.ink = prefs.ink; r.dataset.still = prefs.still ? '1' : '0'; r.dataset.text = prefs.large ? 'large' : 'normal'; }

@@ -353,6 +353,10 @@ def test_the_built_pages_match_the_budget():
     assert first and sum(len(x) for x in code.values()) < 90_000 and not any("maplibregl" in x for x in code.values())
     assert len(list((main.STATIC / "assets").glob("??-*.js"))) == 6
     css = "".join(f.read_text("utf-8") for f in (main.STATIC / "assets").glob("*.css") if "engine" not in f.name)
+    # The 3D terraces wait with the map engine, and only one of deck.gl's layers comes along.
+    engine = "".join(f.read_text("utf-8") for f in (main.STATIC / "assets").glob("engine-*.js"))
+    assert "PolygonLayer" in engine and not any("PolygonLayer" in x for x in code.values())
+    assert not any(x in engine for x in ("ScatterplotLayer", "TextLayer", "ColumnLayer", "GeoJsonLayer")) and len(engine) < 1_650_000
     assert "backdrop-filter" not in css and "#F4EFE4".lower() in css.lower()
     # All three looks are in the page, and Light is what a new visitor gets.
     page = (main.STATIC / "index.html").read_text("utf-8")
