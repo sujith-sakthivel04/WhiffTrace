@@ -64,6 +64,8 @@ export function mapKey() {
   }
   const openUp = v => { list.hidden = !v; btn.setAttribute('aria-expanded', v); };
   btn.onclick = () => openUp(list.hidden);
+  // A window narrowed to phone size has no room to leave it open.
+  matchMedia('(max-width:800px)').addEventListener('change', e => e.matches && openUp(false));
   openUp(innerWidth >= 1100 && innerHeight >= 700);
   return {
     clear() { held = ''; $$('button', list).forEach(x => x.setAttribute('aria-pressed', 'false')); focus(''); },

@@ -19,7 +19,7 @@ LIMITS = [("POST", re.compile(p + "$"), n, s) for p, n, s in (
     (r"/api/cases", 20, 3600), (C + "reports", 60, 600), (C + "volunteers", 60, 600), (C + "ask", 60, 600), (C + "predict", 30, 600),
     (C + "street", 120, 600), (C + "(withdraw|delete|outcome)", 30, 600), (C + "inspector", 60, 600), (r"/api/inspect/[^/]+", 60, 600), (r"/api/near", 60, 600), (r"/api/me/.+", 200, 600),
     (r"/api/demo", 60, 600), (r"/api/demo/[^/]+/ask", 200, 600), (r"/api/(challenge|one-more)", 400, 600))]
-LIMITS += [("GET", re.compile(p + "$"), n, s) for p, n, s in ((C + "futures", 600, 600), (C + "windtry", 600, 600), (C + "replay", 200, 600), (r"/case/[^/]+/.+", 120, 600), (r"/api/inspect/[^/]+", 400, 600))]
+LIMITS += [("GET", re.compile(p + "$"), n, s) for p, n, s in ((C + "(futures|why)", 600, 600), (C + "windtry", 600, 600), (C + "replay", 200, 600), (r"/case/[^/]+/.+", 120, 600), (r"/api/inspect/[^/]+", 400, 600))]
 _seen, _lock = collections.OrderedDict(), threading.Lock()
 
 HEADERS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin", "X-Frame-Options": "SAMEORIGIN",

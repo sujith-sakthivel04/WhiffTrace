@@ -5,6 +5,7 @@ import {svg} from './sheet.js';
 export const R = 40, N = 2 * R + 1, idx = (i, j) => j * N + i;
 const LEVELS = [0, .3, .55, .8];
 export const BANDS = [.25, .55, .85];
+const GAP = .16;   // the least space between two edges, in cells
 
 // Signed distance (in cells) to the edge of a set of cells: negative inside. Two-pass chamfer.
 export function distance(inside) {
@@ -56,7 +57,10 @@ export class Contours {
     const {px, py, rel, all, at} = raster(cells, origin, step);
     const soft = cells.length > 40 ? blur(rel) : rel, top = Math.max(...soft) || 1;
     if (!print()) {
-      return {px, py, f: [0, ...BANDS].map(l => { const m = l ? Uint8Array.from(soft, (v, k) => all[k] && v / top >= l ? 1 : 0) : all, n = m.reduce((a, v) => a + v, 0); let s = distance(m); for (let k = n > 60 ? 3 : n > 14 ? 1 : 0; k--;) s = blur(s); return s; })};
+      const f = [0, ...BANDS].map(l => { const m = l ? Uint8Array.from(soft, (v, k) => all[k] && v / top >= l ? 1 : 0) : all, n = m.reduce((a, v) => a + v, 0); let s = distance(m); for (let k = n > 60 ? 3 : n > 14 ? 1 : 0; k--;) s = blur(s); return s; });
+      // Smoothing moves each edge a little, so every band is kept inside the one around it.
+      for (let n = 1; n < f.length; n++) f[n] = f[n].map((v, k) => Math.max(v, f[n - 1][k] + GAP));
+      return {px, py, f};
     }
     return {px, py, f: LEVELS.map((l, n) => { const inside = n ? Uint8Array.from(soft, (v, k) => all[k] && v / top >= l ? 1 : 0) : all, s = distance(inside); return cells.length > 14 ? blur(s) : s; })};
   }

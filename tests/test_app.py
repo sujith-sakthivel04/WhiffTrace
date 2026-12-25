@@ -341,7 +341,7 @@ def test_every_language_has_every_line():
     for lang, w in words.items():
         assert set(w) == set(words["en"]) and set(w["k"]) == set(words["en"]["k"]), lang
         assert all(v and slots(v) == slots(words["en"][k]) for k, v in w.items() if k != "k"), lang
-    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "src/poster.js", "src/guide.js", "src/room.js", "src/progress.js", "src/inspect.js", "index.html", "volunteer.html", "poster.html", "inspect.html"))
+    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "src/poster.js", "src/guide.js", "src/room.js", "src/city.js", "src/progress.js", "src/inspect.js", "index.html", "volunteer.html", "poster.html", "inspect.html"))
     used = set(re.findall(r"""(?:\bt\('|data-[tl]=")(\w+)""", code))
     assert len(used) > 50 and used <= set(words["en"]), used - set(words["en"])
     # Every language the pages offer must be accepted when a volunteer joins.
@@ -568,6 +568,30 @@ def test_phones_in_the_live_room_each_get_their_own_place():
     with store.db.connect() as x:
         spots = [tuple(json.loads(s)["xy"]) for s, in x.execute(sa.select(store.checks.c.snapshot).where(store.checks.c.case_id == cid))]
     assert len(spots) >= 7 and len(set(spots)) == len(spots)
+
+
+def test_why_here_matches_leaving_each_answer_out():
+    from app import why
+    d = cl.post("/api/demo?seed=135").json(); cid = d["id"]
+    assert cl.get(f"/api/cases/{cid}/why").status_code == 409          # nothing to explain while there is no lead
+    for _ in range(3): d = cl.post(f"/api/demo/{cid}/ask", json={}).json()
+    c = store.get_case(cid); case, geo, wind, *_ = main.solve(c); xy = case.best()
+    whole, without = why.shares(case, xy); near = np.hypot(*(case.grid - xy).T) <= why.NEAR
+    assert abs(whole - case.post[near].sum()) < 1e-9
+    for i in range(0, len(case.reports), 4):     # the short way must give what solving again without that answer gives
+        again = Case(case.reports[:i] + case.reports[i + 1:], wind, case.grid)
+        assert abs(without[i] - again.post[near].sum()) < 1e-6
+    w = cl.get(f"/api/cases/{cid}/why").json(); assert len(w["pulls"]) == len(d["reports"]) and set(w["pulls"]) <= {-2, -1, 0, 1, 2}
+    assert sum(w["pulls"]) > 0 and set(w) == {"lat", "lon", "share", "pulls"}
+    away = cl.get(f"/api/cases/{cid}/why?lat={w['lat'] - .06}&lon={w['lon']}").json(); assert away["share"] < w["share"] and sum(away["pulls"]) < sum(w["pulls"])
+    assert cl.get(f"/api/cases/{cid}/why?lat=10&lon=10").status_code == 422 and cl.get(f"/api/cases/{cid}/why?lat=nan&lon=1").status_code == 422
+
+
+def test_city_page_shows_what_the_script_found():
+    web = json.loads((main.STATIC / "city.json").read_text()); r = json.loads((pathlib.Path(main.__file__).parent.parent / "results" / "city_pattern.json").read_text())
+    assert web["clock"] == r["clock_mon_to_sun"] and web["reports"] == r["reports"] == sum(map(sum, web["clock"])) == 52322
+    assert [w["times"] for w in web["winds"]] == [w["times_usual"] for w in r["winds"]] and [w["from"] for w in web["winds"]] == list(range(0, 360, 45))
+    assert all(w["range95"][0] <= w["times_usual"] <= w["range95"][1] for w in r["winds"])
 
 
 def test_wind_trial_moves_the_map_and_changes_nothing():

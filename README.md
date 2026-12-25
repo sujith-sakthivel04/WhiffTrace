@@ -24,6 +24,12 @@ For residents: a three-hour forecast for their own street, how much their answer
 
 **To see it quickly:** "Show me how it works" on the home page plays one simulated case in six short steps. **The live room** puts a simulated case on a big screen: people scan the code, each phone plays a different neighbour, and the map changes as they answer. It exists only for simulated cases, because in a real case nobody may see the map before they answer.
 
+**Why here?** On any case with an area, one tap shows which answers point to that spot and which point away, with lines on the map. Any other place can be tapped to compare. Each answer is left out in turn and the map is worked out again without it (`app/why.py`).
+
+**When does it smell?** Under "Real reports from Pittsburgh", a second view shows the same 52,322 reports by day, hour and wind direction. Hours with wind from the south had 2.3 times the usual number of reports, and hours with wind from the west 0.36 times (95% ranges 2.18 to 2.42 and 0.33 to 0.39, whole days redrawn). Reports also depend on when people are awake. Reproduce with `python -m scripts.city_pattern data/pgh`; numbers are in `results/city_pattern.json`.
+
+**Follow my area:** a resident can save one place on their device, and the home page then lists live cases within 5 km.
+
 For judges: two possible futures for one question, six questions against the app, a replay of any case, a known failure, and **your phone as a neighbour** (Run a whole case, Ask a real person, scan the code).
 
 ## Run it
@@ -106,7 +112,7 @@ Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 300`
 
 **Can the street forecast be trusted?** In simulation, places given under 10% smelled it about 5% of the time, and places given over 60% about 63%. Its error is about 20% lower than always giving the average. The simulated wind forecast is kinder than a real one, so expect worse in practice.
 
-**Tests.** 48 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
+**Tests.** 51 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
 
 ## Limits
 - Volunteers may see the case page through someone else, so "blind" is best effort.

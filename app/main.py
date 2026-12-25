@@ -9,6 +9,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 import sqlalchemy as sa
+from . import guard, mail, services, store, witness, why
+from .engine import Case, Report, make_grid
+
+
 from . import guard, mail, services, store, witness
 from .engine import Case, Report, Wind, make_grid
 from .questions import challenge as test_lead, futures
@@ -599,6 +603,25 @@ def street(cid: str, b: Street):
     if case.status()[0] == "not_enough_evidence" or split(c, rs)[2]["historical"]:
         raise HTTPException(409, "There is no current lead yet, so we cannot say. Check again after more answers.")
     return {"hours": [{"t": now + m * 60, "chance": round(float(case.forecast(np.array([xy]), now + m * 60)[0]), 2)} for m in range(0, 181, 30)]}
+
+
+@app.get("/api/cases/{cid}/why")
+def why_here(cid: str, lat: float | None = None, lon: float | None = None):
+    """Which answers point to one place, and which point away. Without a place it looks at the best guess."""
+    c = need(cid)
+    try:
+        case, geo, *_, rs = solve(c)
+    except services.Upstream as e:
+        raise HTTPException(503, str(e))
+    if case.status()[0] == "not_enough_evidence":
+        raise HTTPException(409, "There is no current lead yet, so we cannot say. Check again after more answers.")
+    xy = case.best() if lat is None or lon is None else np.array(geo.xy(lat, lon))
+    if not np.abs(xy).max() <= 12:
+        raise HTTPException(422, "That place is too far from this case.")
+    xy = case.grid[np.hypot(*(case.grid - xy).T).argmin()]
+    share, pull = why.pulls(case, xy); used = iter(pull); keep = {r["id"] for r in split(c, rs)[0]}; at = geo.ll(xy)
+    # One step for every answer, in the order the page already has them. Answers that are not used say nothing.
+    return {"lat": at[0], "lon": at[1], "share": round(share, 2), "pulls": [next(used) if r["id"] in keep else None for r in rs]}
 
 
 @functools.lru_cache(32)

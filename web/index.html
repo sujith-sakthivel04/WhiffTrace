@@ -42,7 +42,7 @@
 <div><button class="b main" id="cnext" data-t="gd_next"></button><button class="b main" id="croom" data-t="r_open" hidden></button><button class="b" id="creal" data-t="start" hidden></button><button class="quiet" id="cend" data-t="gd_end"></button><strong id="carea"></strong></div></div>
 
 <header class="mast"><button id="home">WhiffTrace</button><span class="sim" id="simtag" data-t="simtag" hidden></span><p id="mtitle" dir="auto" hidden></p>
-<div id="strip"><div id="tools"><div id="tilt" class="seg" role="group" hidden><button data-view="2d"><b aria-hidden="true">2D</b><span data-t="to2d"></span></button><button data-view="3d"><b aria-hidden="true">3D</b><span data-t="to3d"></span></button></div><button id="tour" hidden></button><button id="windtag" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="windpop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V4M7 10l5-7 5 7"/></svg><span></span></button></div><div id="themes" role="group" data-pref="look" data-l="theme"><button value="light" data-l="th_light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span data-t="th_light"></span></button><button value="dark" data-l="th_dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span data-t="th_dark"></span></button><button value="print" data-l="th_print"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><span data-t="th_print"></span></button></div><label id="langpick"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z"/></svg><b aria-hidden="true">EN</b><select id="mlang" data-l="lang" aria-label="Language"></select></label><button id="gear" popovertarget="legend" data-l="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span data-t="settings">Settings</span></button></div></header>
+<div id="strip"><div id="tools"><div id="tilt" class="seg" role="group" hidden><button data-view="2d"><b aria-hidden="true">2D</b><span data-t="to2d"></span></button><button data-view="3d"><b aria-hidden="true">3D</b><span data-t="to3d"></span></button></div><button id="tour" hidden></button><button id="windtag" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="windpop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V4M7 10l5-7 5 7"/></svg><span></span></button></div><button id="themes" type="button"><svg class="i-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><svg class="i-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><svg class="i-print" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><span></span></button><label id="langpick"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z"/></svg><b aria-hidden="true">EN</b><select id="mlang" data-l="lang" aria-label="Language"></select></label><button id="gear" popovertarget="legend" data-l="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span data-t="settings">Settings</span></button></div></header>
 
 <aside id="board"><button id="grip" data-l="drawer"><i></i></button><div class="clip" aria-hidden="true"></div>
 <div id="scroll"><div id="msg" role="status" aria-live="polite"></div>
@@ -58,7 +58,8 @@
     <li><button id="play"><b data-t="m_play">Beat the app in six questions</b><span data-t="m_play2">Same people, same wind. Can you get closer?</span></button></li>
     <li><button id="proof"><b data-t="m_proof">Real reports from Pittsburgh</b><span data-t="m_proof2">What the method found in 52,322 real smell reports.</span></button></li>
   </ul>
-  <button class="quiet" id="priv" data-t="privacy"></button>
+  <div id="followed" hidden><h3 data-t="f_h"></h3><p id="fnone" data-t="f_none"></p><ul class="links"></ul><p class="soft" data-t="f_note"></p></div>
+  <div class="foot"><button class="quiet" id="follow"></button><button class="quiet" id="priv" data-t="privacy"></button></div>
 </section>
 
 <section id="begin" hidden><h2 class="headline" data-t="what"></h2><div class="chips" id="kinds"></div><p class="soft" data-t="place"></p><button class="b main" id="go" data-t="go"></button>
@@ -67,7 +68,7 @@
 
 <section id="case" hidden>
   <h2 class="headline" id="head"></h2>
-  <p class="km" id="km" hidden><b id="kmn"></b><span id="kmu"></span></p><p id="detail"></p>
+  <p class="km" id="km" hidden><b id="kmn"></b><span id="kmu"></span><button id="whyb" data-t="w_h"></button></p><p id="detail"></p>
   <h3 id="liveq" data-t="q"></h3>
   <div class="pair stamps" id="stamps"><button class="stamp yes" id="ryes"><b data-t="s_yes"></b><i></i></button><button class="stamp no" id="rno"><b data-t="s_no"></b><i></i></button></div>
   <div id="live"><button class="b" id="rdiff" data-t="different"></button><div class="chips" id="rkinds" hidden></div><p class="soft" data-t="safe"></p></div>
@@ -81,7 +82,8 @@
     <p id="voltext"></p><button class="b main" id="blind" data-t="askbest"></button>
     <div id="invite"><p id="invitetext"></p><div class="qr" id="qr"></div><button class="b" id="copyv" data-t="copyv"></button><a class="b" id="poster" target="_blank" rel="noopener" data-t="poster"></a></div>
     <ul class="rows" id="score"></ul><p class="soft" id="scorenote"></p></details><button class="b" id="roomb" data-t="r_open" hidden></button></div>
-  <div data-pane="explore"><details id="str"><summary data-t="d_str"></summary><p id="strtext"></p><div class="hours" id="hours" hidden></div>
+  <div data-pane="explore"><details id="why"><summary data-t="w_h"></summary><p id="wshare" aria-live="polite"></p><div id="wlist"></div><p class="soft" data-t="w_p"></p></details>
+  <details id="str"><summary data-t="d_str"></summary><p id="strtext"></p><div class="hours" id="hours" hidden></div>
     <div class="pair"><button class="b" id="pick" data-t="tapmapb"></button><button class="b" id="here" data-t="useloc"></button></div><p class="soft" data-t="strnote"></p></details>
   <details id="rep"><summary data-t="d_rep"></summary><svg id="graph" viewBox="0 0 360 74" preserveAspectRatio="none" aria-hidden="true"></svg><input type="range" id="slide" min="0" value="0" data-l="stepl"><p id="slidetext" aria-live="polite"></p><button class="b" id="runrep" data-t="playb"></button></details>
   <details id="pre"><summary data-t="d_pre"></summary><p class="soft" data-t="pretext"></p><button class="b" id="predict" data-t="seal"></button><p class="soft" id="predwhy"></p><ul class="rows" id="preds"></ul></details></div>
@@ -118,7 +120,11 @@
 
 <section id="game" hidden><h2 class="headline" id="gh"></h2><p id="gt" data-t="gt"></p><div id="gs"></div><button class="b main" id="again" data-t="again"></button><button class="b" id="same" data-t="same"></button><button class="b" id="dare" data-t="dare"></button><p class="soft" data-t="gamenote"></p></section>
 
-<section id="real" hidden><h2 class="headline" data-t="realh"></h2><p class="km" id="realnum"></p><p id="realtext"></p><p data-t="real2"></p><p class="soft" data-t="real3"></p></section>
+<section id="real" hidden><div class="seg" id="rtabs" role="group"><button data-real="test" data-t="c_tab1"></button><button data-real="city" data-t="c_tab2"></button></div>
+<div id="rtest"><h2 class="headline" data-t="realh"></h2><p class="km" id="realnum"></p><p id="realtext"></p><p data-t="real2"></p><p class="soft" data-t="real3"></p></div>
+<div id="city" hidden><h2 class="headline" data-t="c_h"></h2>
+  <h3 data-t="c_rose"></h3><div class="wind8"><svg id="rose" viewBox="-110 -110 220 220" role="group" data-l="c_rose"></svg><p aria-live="polite"><b id="cfrom"></b><span id="ctimes"></span></p></div><p class="soft" data-t="c_map"></p>
+  <h3 data-t="c_clock"></h3><p id="ccell" aria-live="polite"></p><div id="heat" tabindex="0" role="application" data-l="c_clock"></div><p class="soft" data-t="c_note"></p><p class="soft" id="csrc"></p></div></section>
 
 <section id="privacy" hidden><h2 class="headline" data-t="privacy"></h2><h3 data-t="pv1h"></h3><p data-t="pv1"></p><h3 data-t="pv2h"></h3><p data-t="pv2"></p><h3 data-t="pv3h"></h3><p data-t="pv3"></p><h3 data-t="pv4h"></h3><p data-t="pv4"></p><h3 data-t="pv5h"></h3><p data-t="pv5"></p><h3 data-t="pv6h"></h3><p data-t="pv6"></p></section>
 </div></aside>

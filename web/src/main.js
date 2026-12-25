@@ -7,7 +7,7 @@ import {windPanel, mapKey} from './mapui.js';
 const $$ = s => [...document.querySelectorAll(s)], TOWN = [[40.318, -80.027], [40.482, -79.813]], wait = ms => new Promise(r => setTimeout(r, ms));
 const LIVE_SITE = import.meta.env.VITE_PUBLIC_URL || 'https://whifftrace.deployxa.online';
 const LOCAL = /^(localhost|127\.|\[::1\])/.test(location.hostname);
-let coach = null, lounge = null; // The guide and the live room. Each is downloaded when it is first opened.
+let coach = null, lounge = null, city = null; // The guide and the live room. Each is downloaded when it is first opened.
 let cur = null, timer = null, busy = false, picking = false, hero = 0;
 let device = mem.get('device') || (crypto.randomUUID?.() || 'tab-' + Math.random().toString(36).slice(2) + 'xxxxxxxx'); mem.set('device', device);
 const owners = mem.get('owners', {}), ownerHead = () => ({'X-Owner': owners[cur.id] || ''});
@@ -62,7 +62,7 @@ narrow.addEventListener('change', dockTools); dockTools();
 function windSync() { const b = $('#windtag'); b.classList.toggle('off', !prefs.wind); b.setAttribute('aria-label', `${t('wp_h')}: ${$('#windtag span').textContent}`); b.title = t('wp_h'); }
 // Where a reader tries another wind, the areas, the peak and the trails follow it until the panel is closed.
 const trial = windPanel({pill: $('#windtag'), sheet, caseNow: () => cur && !$('#case').hidden ? cur : null, show: r => {
-  if (!cur || $('#case').hidden) return; const c = r || cur; sheet.draw(sheet.main, c.cells); peak(c, !!r); if (r) sheet.back(0); else setBack(+$('#back').value);
+  if (!cur || $('#case').hidden) return; if (r) $('#why').open = false; const c = r || cur; sheet.draw(sheet.main, c.cells); peak(c, !!r); if (r) sheet.back(0); else setBack(+$('#back').value);
   // An area that moved out of sight is brought back, unless the reader has placed the map themselves.
   if (c.best && !sheet.touched) { const q = sheet.project(...c.best); if (q.x < (innerWidth > 800 ? board.offsetWidth + 40 : 20) || q.x > sheet.cam.w - 80 || q.y < barH() + 40 || q.y > sheet.cam.h - (innerWidth > 800 ? 60 : peek() + 60)) sheet.fit(frameOf(c.cells)); } }});
 const legendKey = mapKey();
@@ -77,11 +77,11 @@ function roll(box, km2, ms) { const el = $(box); el.hidden = km2 == null; clearI
   const put = v => $('b', el).textContent = num(v, dp); if (still()) return put(to); put(from); el.timer = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); put(from + (to - from) * (1 - (1 - k) ** 3)); if (k === 1) clearInterval(el.timer); }, 40); }
 const counter = km2 => roll('#km', km2, 900);
 
+let top = null;
 // The distance from the best guess that takes in 80% of the belief drawn on the map.
 function reach([lat, lon], cells) { const k = Math.cos(lat * Math.PI / 180), d = cells.map(c => [Math.hypot((c[0] - lat) * 110.57, (c[1] - lon) * 111.32 * k), c[2]]).sort((a, b) => a[0] - b[0]), all = d.reduce((s, c) => s + c[1], 0); let had = 0;
   for (const [km, w] of d) if ((had += w) >= all * .8) return km; return 0; }
-let top = null;
-function peak(c, tried) { if (top) sheet.unpin([top]); top = null; if (!c.best || !c.cells.length) return; const s = t(tried ? 'peakt' : 'peakl', {d: dist(reach(c.best, c.cells))}); top = sheet.pin(c.best[0], c.best[1], 'peak', {label: s, name: s}); }
+function peak(c, tried) { if (top) sheet.unpin([top]); top = null; if (!c.best || !c.cells.length) return; const s = `${t(tried ? 'peakt' : 'mk_peak')}\n${t('peakr', {d: dist(reach(c.best, c.cells))})}\n${t('fromn', {n: c.used}).replace(/[.。]\s*$/, '')}`; top = sheet.pin(c.best[0], c.best[1], 'peak', {label: s, name: s}); }
 
 // ---- One case ----
 const blew = w => w ? ' · ' + t('tipwind', {s: speed(w.speed), d: w.towards}) : '';
@@ -117,7 +117,7 @@ function draw(c) {
   $('#evidence').href = apiUrl(`/case/${c.id}/evidence`); $('#csv').href = apiUrl(`/case/${c.id}/answers.csv`); $('#steps').replaceChildren(...steps(c)); inspector(c); after(c); letter(c); $('#data').hidden = c.demo && !owners[c.id]; $('#takeback').hidden = c.demo; $('#delcase').hidden = !owners[c.id]; $('#rep').hidden = c.reports.length < 2; $('#pre').hidden = $('#str').hidden = c.historical; people(c.witnesses); tape(c.reports, was);
   sheet.setTrails(c.reports.filter(r => r.smell && r.used), c.paths); stopTrace(); setBack(18);
   if (first) { coach?.moved('case', c.id); lounge?.leave(); history.replaceState(null, '', '#' + c.id); if (owners[c.id]) { invite(c); remember(c); } for (const d of $$('#case details')) d.open = false; pane('explore'); $('#hours').hidden = true; $('#strtext').textContent = t('strpick'); beat(); const m = mem.get('place'); if (m && !c.demo && c.best && !c.historical) street(m, true); }
-  if (myPlace) house(myPlace); gates(); dockSync(); }
+  if (myPlace) house(myPlace); gates(); dockSync(); $('#whyb').hidden = $('#why').hidden = !c.best; if (first || !c.best) { spot8 = null; $('#why').open = false; } else if ($('#why').open) explain(spot8, true).catch(() => {}); }
 // The smallest frame that holds these areas and answers, at least a few km wide so there is context around them.
 function frameOf(points, km = 3.5) { const a = points.map(p => p[0]), o = points.map(p => p[1]), lat = (Math.min(...a) + Math.max(...a)) / 2, lon = (Math.min(...o) + Math.max(...o)) / 2, m = around(lat, lon, km); return [[Math.min(m[0][0], ...a), Math.min(m[0][1], ...o)], [Math.max(m[1][0], ...a), Math.max(m[1][1], ...o)]]; }
 const around = (lat, lon, km) => { const a = km / 110.57, o = km / (111.32 * Math.cos(lat * Math.PI / 180)); return [[lat - a, lon - o], [lat + a, lon + o]]; };
@@ -157,6 +157,12 @@ const upper = s => s.charAt(0).toLocaleUpperCase(prefs.lang) + s.slice(1);
 const choice = (title, note, fn) => { const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('b'); s.textContent = title; b.append(s, span(note)); b.onclick = () => fn(b); li.append(b); return li; };
 function yours() { const l = [...mine().filter(m => !m.demo), ...mine().filter(m => m.demo)].slice(0, 3); $('#yours').hidden = !l.length;
   $('#yours ul').replaceChildren(...l.map(m => choice(upper(smellName(m.kind)), [new Date(m.t * 1000).toLocaleString(locale(), {dateStyle: 'medium', timeStyle: 'short'}), m.demo && t('simtag')].filter(Boolean).join(' · '), () => { location.hash = m.id; }))); }
+// Follow my area: live cases near one place, looked up when the home page opens and once a minute while it stays open.
+let watch = 0; async function followed(note) { clearTimeout(watch); const p = mem.get('follow'), on = !$('#start').hidden; $('#follow').textContent = t(p ? 'f_stop' : 'f_b'); $('#followed').hidden = !p; if (!p || !on) return;
+  if (!document.hidden || note) try { const l = (await api('/api/near', {...p, kind: 'other'})).cases, seen = mem.get('seen', []); if ($('#start').hidden || !mem.get('follow')) return; $('#fnone').hidden = !!l.length;
+    $('#followed ul').replaceChildren(...l.map(c => { const li = choice(upper(smellName(c.target)), t('nearrow', {d: dist(c.km), n: c.answers, t: clock(c.last)}), () => { mem.set('seen', [c.id, ...seen.filter(i => i !== c.id)].slice(0, 40)); location.hash = c.id; }); if (!seen.includes(c.id)) li.querySelector('b').append(Object.assign(document.createElement('em'), {textContent: t('f_new')})); return li; })); } catch (e) { console.warn(e); }
+  watch = setTimeout(followed, 60000); }
+act('#follow', async b => { if (mem.get('follow')) { mem.set('follow', null); return followed(); } const p = await locate(b), r = v => +(Math.round(v / .005) * .005).toFixed(3); mem.set('follow', {lat: r(p.lat), lon: r(p.lon)}); drawer(true); await followed(true); $('#followed').scrollIntoView({block: 'nearest'}); });
 let kind = null, started = null, spot = null; act('#new', async () => { await morph(() => show('begin')); kind = started = spot = null; hide('#near'); hide('#go', false); chips('#kinds', (k, b) => { kind = k; spot = null; hide('#near'); hide('#go', false); tick(); tell('#go', ''); $$('#kinds button').forEach(x => x.setAttribute('aria-pressed', x === b)); }); });
 act('#go', async btn => { if (!kind) throw Error(t('picksmell'));
   if (started?.kind !== kind) { const p = await locate(btn), k = kind; tell(btn, t('starting'));
@@ -220,6 +226,21 @@ function trace(from, paths, step, end) { stopTrace(); sheet.setTrails(from, path
 const rewind = () => { drawer(false); cap(t('tracing')); return trace(cur.reports.filter(r => r.smell && r.used), cur.paths, k => setBack(18 - k), t('overlap')).then(() => { $('#back').value = $('#back').dataset.v = 18; $('#backt').textContent = ''; }); };
 act('#trace', async () => { rewind(); });
 
+// ---- Why here? ----
+// Every answer is taken out in turn on the server. What comes back says only which way each one points, and how much.
+let spot8 = null; // The place that was asked about. Null means the best guess.
+const kmTo = (a, b) => Math.hypot((a.lat - b.lat) * 110.57, (a.lon - b.lon) * 111.32 * Math.cos(a.lat * Math.PI / 180));
+async function explain(at, quiet) { const c = cur, w = await api(`/api/cases/${c.id}/why` + (at ? `?lat=${at.lat}&lon=${at.lon}` : '')); if (cur !== c || $('#case').hidden || w.pulls.length !== c.reports.length) return; spot8 = at;
+  const all = c.reports.map((r, i) => ({r, pull: w.pulls[i], km: kmTo(w, r)})).filter(a => a.pull), side = (s, k) => { const l = all.filter(a => a.pull * s > 0).sort((a, b) => Math.abs(b.pull) - Math.abs(a.pull) || a.km - b.km); if (!l.length) return []; const h = document.createElement('h3'), ul = Object.assign(document.createElement('ul'), {className: 'rows'}); h.textContent = `${t(k)} (${num(l.length)})`; ul.append(...l.slice(0, 5).map(a => { const e = row(`${t(a.r.smell ? 's_yes' : 's_no')}, ${clock(a.r.t)} · ${dist(a.km)}`, t(Math.abs(a.pull) > 1 ? 'w_strong' : 'w_some')); e.className = a.r.smell ? 'y' : 'n'; e.onpointerenter = () => light(a.r); e.onpointerleave = () => light(null); return e; })); return [h, ul]; };
+  const few = c.reports.filter((r, i) => w.pulls[i] === 0).length, p = Object.assign(document.createElement('p'), {textContent: all.length ? few ? t('w_rest', {n: few}) : '' : t('w_none')});
+  $('#wshare').textContent = t('w_share', {p: w.share < .01 ? '<' + pct(.01) : pct(w.share)}); $('#wlist').replaceChildren(...side(1, 'w_for'), ...side(-1, 'w_away'), p);
+  sheet.clearMarks(); sheet.ring(sheet.main, w.lat, w.lon, 1, 'circle'); for (const a of all) sheet.link(sheet.main, [w.lat, w.lon], [a.r.lat, a.r.lon], `${a.pull > 0 ? 'for' : 'away'} p${Math.abs(a.pull)}`); if (!quiet) tick(); }
+async function askWhy(at) { trial.close(); pane('explore'); $('#why').dataset.busy = 1; $('#why').open = true; try { await explain(at); $('#why').scrollIntoView({block: 'start', behavior: still() ? 'auto' : 'smooth'}); } catch (e) { $('#why').open = false; throw e; } finally { delete $('#why').dataset.busy; } }
+$('#why').addEventListener('toggle', () => { if (!cur || $('#why').dataset.busy) return; if (!$('#why').open) { spot8 = null; if (trial.open) sheet.clearMarks(); else draw(cur); } else { trial.close(); explain(null).catch(e => tell('#wshare', e.message)); } });
+act('#whyb', () => askWhy(null));
+// Tapping the coloured area asks about that spot. While the answer is open, any place can be compared.
+const canWhy = at => cur?.best && !$('#case').hidden && !lounge?.on && ($('#why').open || cur.cells.some(c => kmTo({lat: c[0], lon: c[1]}, at) < .4));
+
 // ---- My street ----
 let myPlace = null, home1 = null; function house(p) { myPlace = p; if (home1) sheet.unpin([home1]); home1 = sheet.pin(p.lat, p.lon, 'home', {tip: t('yourplace')}); }
 async function street(p, quiet) { try { const d = await api(`/api/cases/${cur.id}/street`, p), h = d.hours, m = h.reduce((a, b) => b.chance > a.chance ? b : a); house(p); $('#str').open = true; $('#hours').hidden = false;
@@ -228,6 +249,7 @@ async function street(p, quiet) { try { const d = await api(`/api/cases/${cur.id
 act('#pick', async () => { dropTap(); picking = true; drawer(false); cap(t('tapstreet'), 0, 'pick'); }); act('#here', async b => { const p = await locate(b); if (!cur.demo) mem.set('place', p); await street(p); });
 async function mapClick(at) { sheet.point(null); if (gauge.on && !tap && !picking) { const q = sheet.project(at.lat, at.lon); return gaugeAt(q.x, q.y); } const p = {lat: +at.lat.toFixed(3), lon: +(((at.lon + 540) % 360) - 180).toFixed(3)};
   if (tap) { if (sheet.cam.z < 11) { sheet.look(at.lat, at.lon, Math.min(13, sheet.cam.z + 5)); cap(t('zoomin'), 0, 'tap'); return; } const w = tap; tap = null; return w.ok(p); }
+  if (!picking && canWhy(p)) return askWhy(p).catch(x => cap(x.message, 5000));
   if (!picking || !cur) return; picking = false; cap(''); say(); if (!cur.demo) mem.set('place', p); try { await street(p); drawer(true); } catch (x) { tell('#pick', x.message); } }
 
 // ---- Replay ----
@@ -320,8 +342,11 @@ let game = {seed: 0, picks: []}; async function play(seed) { if (seed !== undefi
   g.app.picks.forEach((p, n) => probe(g.people[p.i], n + 1, {tip: t('appq', {n: n + 1})})); named(g.you.guess, t('yourguess'), 'guess you'); named(g.app.guess, t('appguess'), 'guess'); named(g.source, t('hidden'), 'source'); sheet.link(sheet.main, g.you.guess, g.source, 'gap'); sheet.link(sheet.main, g.app.guess, g.source, 'gap'); }
 const dice = () => Math.floor(Math.random() * 1e6); act('#play', () => play(seedOf() ?? dice())); act('#again', () => play(dice())); act('#same', () => play(game.seed)); act('#dare', () => share(location.origin + '/?play=' + game.seed, t('gh'), t('dared')));
 const dared = () => { const s = new URLSearchParams(location.search).get('play'); return s && /^\d{1,6}$/.test(s) ? +s : null; };
-async function real() { const d = await (await fetch(new URL('../pittsburgh.json', import.meta.url))).json(); await morph(() => { show('real'); sheet.origin(40.4, -79.9); sheet.fit([[40.27, -80.02], [40.46, -79.8]]); sheet.draw(sheet.main, d.cells, {step: 1}); for (const [n, p] of Object.entries(d.plants)) named(p, n, 'site'); named(d.best, t('bestmatch'), 'guess'); $('#realnum').innerHTML = `<b>${dist(d.error_km).split(' ')[0]}</b><span>${miles() ? 'mi' : 'km'}</span>`; $('#realtext').textContent = t('realtext', {n: num(d.reports)}); }); }
-act('#proof', real);
+// Two views of the same reports: the blind test, and when and with which wind they came in.
+let realTab = 'test'; $('#rtabs').onclick = e => { const k = e.target.closest('button')?.dataset.real; if (k && k !== realTab) { realTab = k; tick(); real().catch(x => say(x.message)); } };
+async function cityMap() { city ||= await (await import('./city.js')).createCity(w => { sheet.origin(40.4, -79.92); sheet.draw(sheet.main, w.cells, {step: 1}); setWind({speed: w.speed, towards: (w.from + 180) % 360}); }); if (realTab !== 'city' || $('#real').hidden) return; city(); }
+async function real() { $$('#rtabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.real === realTab)); if (realTab === 'city') { await morph(() => { show('real'); hide('#rtest'); hide('#city', false); sheet.fit([[40.25, -80.1], [40.52, -79.78]]); }); return cityMap(); } const d = await (await fetch(new URL('../pittsburgh.json', import.meta.url))).json(); await morph(() => { show('real'); hide('#city'); hide('#rtest', false); sheet.origin(40.4, -79.9); sheet.fit([[40.27, -80.02], [40.46, -79.8]]); sheet.draw(sheet.main, d.cells, {step: 1}); for (const [n, p] of Object.entries(d.plants)) named(p, n, 'site'); named(d.best, t('bestmatch'), 'guess'); $('#realnum').innerHTML = `<b>${dist(d.error_km).split(' ')[0]}</b><span>${miles() ? 'mi' : 'km'}</span>`; $('#realtext').textContent = t('realtext', {n: num(d.reports)}); }); }
+act('#proof', () => { realTab = 'test'; return real(); });
 
 // ---- The dock: zoom, fit the area with north up, and the probe ----
 $('#zin').onclick = () => sheet.zoom(1); $('#zout').onclick = () => sheet.zoom(-1);
@@ -374,13 +399,17 @@ $('#tour').onclick = playTour;
 
 // ---- Home, settings, start-up ----
 let first = null;
-async function welcome(note) { tourView = null; tilt(); await morph(() => { live = null; show('start'); yours(); sheet.fit(TOWN); }); history.replaceState(null, '', location.pathname.replace(/privacy$/, '') + (dared() === null ? location.search : '')); if (typeof note === 'string') say(note); const me = hero;
+async function welcome(note) { tourView = null; tilt(); await morph(() => { live = null; show('start'); yours(); followed(); sheet.fit(TOWN); }); history.replaceState(null, '', location.pathname.replace(/privacy$/, '') + (dared() === null ? location.search : '')); if (typeof note === 'string') say(note); const me = hero;
   try { const d = first ||= await api('/api/one-more', {seed: 36}); if (hero !== me) return; sheet.origin(40.4, -79.92); setWind(d.wind); d.people.forEach((p, i) => { const k = d.known.find(q => q.i === i); k ? answer(p, k.smell) : person(p); });
     await wait(600); if (hero !== me) return; sheet.draw(sheet.main, d.start.before.cells); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => hero === me && sheet.back(k), t('simexample')); } catch {} }
 $('#home').onclick = welcome;
 const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'real') real(); else if (id === 'game') play(); sheet.sync(); };
 const panelAgain = () => { const {c, n} = live; live = null; cur = c; liveFuture(c, n); };
-function legend() { for (const s of ['#slang', '#mlang']) $(s).replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $('#langpick b').textContent = prefs.lang.toUpperCase(); $$('[data-pref]>button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const p = mem.get('place'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
+// One button in the header steps through the three looks. It names the one on screen.
+const LOOKS = ['light', 'dark', 'print'];
+function themeSync() { const b = $('#themes'), name = t(`th_${prefs.look}`); $('span', b).textContent = name; b.title = t('theme'); b.setAttribute('aria-label', `${t('theme')}: ${name}`); }
+$('#themes').onclick = () => { prefs.look = LOOKS[(LOOKS.indexOf(prefs.look) + 1) % LOOKS.length]; tick(); changed('look'); };
+function legend() { themeSync(); for (const s of ['#slang', '#mlang']) $(s).replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $('#langpick b').textContent = prefs.lang.toUpperCase(); $$('[data-pref]>button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const p = mem.get('place') || mem.get('follow'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
 const knobs = () => ({quality: prefs.quality, still: prefs.still, wind: prefs.wind, theme: prefs.look, calm: ['case', 'more', 'game'].includes(document.body.dataset.at)});
 // ---- 3D map ----
 // The tour may tip the map without touching the saved choice.
@@ -394,7 +423,7 @@ $('#slang').onchange = $('#mlang').onchange = e => { prefs.lang = e.target.value
 let offer = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; hide('#install', false); }); addEventListener('appinstalled', () => { offer = null; hide('#install'); });
 $('#install').onclick = async () => { const o = offer; offer = null; hide('#install'); await o?.prompt(); };
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
-$('#sforget').onclick = () => { mem.set('place', null); myPlace = null; if (home1) sheet.unpin([home1]); home1 = null; legend(); };
+$('#sforget').onclick = () => { mem.set('place', null); mem.set('follow', null); followed(); myPlace = null; if (home1) sheet.unpin([home1]); home1 = null; legend(); };
 $('#legend').addEventListener('beforetoggle', e => { if (e.newState === 'open') { legend(); paper(); } });
 if (!('popover' in HTMLElement.prototype)) { const l = $('#legend'); l.hidden = true; $('#gear').onclick = () => { legend(); l.hidden = !l.hidden; }; $('#sclose').onclick = () => l.hidden = true; }
 // Escape closes Settings first, and only then the hint.

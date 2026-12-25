@@ -49,18 +49,23 @@ export function createSheet(stage, {onClick, metric, label}) {
     apart(); if (active) place(); if (spot) pinTag();
     graticule();
   }
+  // The map key lies over the map, so names keep clear of it too.
+  let keep = null; const key = document.querySelector('#mapkey');
+  if (key) new ResizeObserver(() => { const r = key.getBoundingClientRect(); keep = r.width ? {x: r.left, y: r.top, w: r.width, h: r.height} : null; apart(); graticule(); }).observe(key);
   // Names of places that sit close together move down or up, so none covers another.
   function apart() {
-    const taken = []; for (const p of pins) { if (!p.wide) continue; const b = p.el.querySelector('b'), q = project(p.lat, p.lon, p.up), x = p.el.classList.contains('flip') ? q.x - p.wide : q.x + 15, h = p.tall;
-      const hit = d => taken.some(r => x < r.x + r.w + 4 && r.x < x + p.wide + 4 && q.y - 13 + d < r.y + r.h + 3 && r.y < q.y - 13 + d + h + 3), dy = [0, h + 4, -h - 4, 2 * h + 8, -2 * h - 8].find(d => !hit(d)) ?? 0;
-      taken.push({x, y: q.y - 13 + dy, w: p.wide, h}); b.style.transform = dy ? `translateY(${dy}px)` : ''; }
+    const taken = keep ? [keep] : []; for (const p of pins) { if (!p.wide) continue; const b = p.el.querySelector('b'), q = project(p.lat, p.lon, p.up), x = p.el.classList.contains('flip') ? q.x - p.wide : q.x + 15, h = p.tall, y = q.y + p.rise;
+      const hit = d => taken.some(r => x < r.x + r.w + 4 && r.x < x + p.wide + 4 && y + d < r.y + r.h + 3 && r.y < y + d + h + 3), dy = [0, h + 4, -h - 4, 2 * h + 8, -2 * h - 8].find(d => !hit(d)) ?? 0;
+      taken.push({x, y: y + dy, w: p.wide, h}); b.style.transform = dy ? `translateY(${dy}px)` : ''; }
   }
   // Crosses and edge labels like a printed survey sheet, plus the scale bar.
   function graticule() {
     const c = [[0, 0], [cam.w, 0], [0, cam.h], [cam.w, cam.h]].map(p => unproject(...p)), la0 = c.map(p => p.lat), lo0 = c.map(p => p.lon), a = {lat: Math.max(...la0), lon: Math.min(...lo0)}, b = {lat: Math.min(...la0), lon: Math.max(...lo0)}, tip = !!cam.view, span = b.lon - a.lon, steps = [30, 10, 5, 2, 1, .5, .2, .1, .05, .02, .01, .005];
     const step = steps.find(s => span / s >= 3) || .005, dp = step >= 1 ? 0 : step >= .1 ? 1 : step >= .01 ? 2 : 3; let d = '', ticks = '', out = '';
+    // A label is about 48px wide. One that the clipboard, the map key or the edge would cut is left out.
+    const board = document.querySelector('#board').getBoundingClientRect(), covers = [innerWidth > 800 && board, keep && {left: keep.x, right: keep.x + keep.w}].filter(Boolean), clear = x => x >= 0 && x + 50 <= cam.w && !covers.some(r => x + 4 < r.right + 4 && x + 50 > r.left - 4);
     for (let lo = Math.ceil(a.lon / step) * step; lo < b.lon; lo += step) { const x = project(cam.lat, lo).x;
-      if (!tip) out += `<text x="${x + 4}" y="11">${Math.abs(lo).toFixed(dp)}°${lo < 0 ? 'W' : 'E'}</text>`; if (!tip) ticks += `M${x} 0v7`;
+      if (!tip && clear(x)) out += `<text x="${x + 4}" y="11">${Math.abs(lo).toFixed(dp)}°${lo < 0 ? 'W' : 'E'}</text>`; if (!tip) ticks += `M${x} 0v7`;
       for (let la = Math.ceil(b.lat / step) * step; la < a.lat; la += step) { const q = tip ? project(la, lo) : {x, y: project(la, lo).y}; d += `M${q.x - 5} ${q.y}h10M${q.x} ${q.y - 5}v10`; } }
     grat.innerHTML = `<path d="${d}"/><path class="ticks" d="${ticks}"/>${out}`;
     const [f, u] = metric(), per = 40075.017 * Math.cos(cam.lat * RAD) / (512 * 2 ** cam.z) * f, nice = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find(n => n / per > 55) || 5000;
@@ -80,7 +85,9 @@ export function createSheet(stage, {onClick, metric, label}) {
   // A new window size frames the same places again, unless the person has moved the map. Small height changes are only a phone's address bar.
   let framed = null, later = 0;
   function size() {
-    const r = stage.getBoundingClientRect(); cam.w = r.width; cam.h = r.height; engine?.resize(); sync(); framed ||= [cam.w, cam.h];
+    const r = stage.getBoundingClientRect(); cam.w = r.width; cam.h = r.height; engine?.resize();
+    // Labels change shape with the window, so their sizes are read again.
+    for (const p of pins) { const b = p.el.querySelector('b'); if (b) { p.wide = b.offsetWidth + 16; p.tall = b.offsetHeight; p.rise = b.offsetTop; } } sync(); framed ||= [cam.w, cam.h];
     if (cam.w === framed[0] && Math.abs(cam.h - framed[1]) < 120) return; clearTimeout(later);
     later = setTimeout(() => { framed = [cam.w, cam.h]; if (fitted && !api.touched) fit(fitted[0], true, fitted[1], fitted[2]); }, 150);
   }
@@ -96,7 +103,7 @@ export function createSheet(stage, {onClick, metric, label}) {
     if (l) { const b = document.createElement('b'); b.textContent = l; el.append(b); }
     if (name || tip) el.setAttribute('aria-label', name || tip); else el.setAttribute('aria-hidden', 'true');
     const p = {lat, lon, el, tip, up: tilted && engine ? engine.height(lat, lon) : 0}; pins.push(p); pinBox.append(el);
-    p.wide = l ? el.querySelector('b').offsetWidth + 16 : 0; p.tall = l ? el.querySelector('b').offsetHeight : 0; const q = project(lat, lon, p.up); el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; if (l) sync();
+    p.wide = l ? el.querySelector('b').offsetWidth + 16 : 0; p.tall = l ? el.querySelector('b').offsetHeight : 0; p.rise = l ? el.querySelector('b').offsetTop : 0; const q = project(lat, lon, p.up); el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; if (l) sync();
     if (tip) { el.onpointerenter = el.onfocus = () => point(p); el.onpointerleave = el.onblur = () => active === p && point(null); }
     if (click) el.onclick = e => { e.stopPropagation(); click(e); }; else if (tip) el.onclick = e => { e.stopPropagation(); point(p); };
     return p;

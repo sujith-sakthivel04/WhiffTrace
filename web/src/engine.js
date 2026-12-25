@@ -14,6 +14,8 @@ const ARCHIVE = import.meta.env.VITE_PMTILES_URL || new URL(/* @vite-ignore */ '
 const FALLBACK = import.meta.env.VITE_FALLBACK_STYLE || 'https://tiles.openfreemap.org/styles/positron';
 // Resolution cap, number of strokes.
 const TILT = 48, TURN = -14;
+// How strong the wind strokes stay while a case is open, so the likely area reads first. 1 is full strength.
+const CASE_WIND = .5;
 export const QUALITY = {auto: [1.5, 2000], high: [2, 4500], low: [1, 800]};
 
 // The map draws its own lettering, so these must be ready before the names are drawn.
@@ -59,7 +61,7 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   function draw() {
     const live = wind && o.wind, model = relief.layers(); if (!live) return overlay.setProps({layers: model});
     const a = wind.towards * Math.PI / 180, w = sheet.cam.w, h = sheet.cam.h, p = sheet.flat(40, -80), deep = tilted || !!sheet.cam.view, room = deep ? ground() : {org: [-80, -80], tile: [w + 160, h + 160]}, m = sheet.warp(), at = near && deep && sheet.cam.view ? sheet.flatten(...pointer) : pointer, n = QUALITY[drop ? 'low' : o.quality][1], [r, g, b, v] = windInk(o.theme);
-    const ink = {color: [r / 255, g / 255, b / 255, deep ? .28 : calm() ? .5 : v], size: [w, h], pan: [p.x % 1e4, p.y % 1e4], dir: [Math.sin(a), -Math.cos(a)], pointer: at, ...room, m0: [...m[0], 0], m1: [...m[1], 0], m2: [...m[2], 0], time, speed: 14 + Math.min(9, wind.speed) * 11, len: calm() ? 30 : 40 + Math.min(9, wind.speed) * 14, width: 2, bend, arrows: calm() ? 1 : 0};
+    const ink = {color: [r / 255, g / 255, b / 255, deep ? .28 : calm() ? .5 : o.calm ? v * CASE_WIND : v], size: [w, h], pan: [p.x % 1e4, p.y % 1e4], dir: [Math.sin(a), -Math.cos(a)], pointer: at, ...room, m0: [...m[0], 0], m1: [...m[1], 0], m2: [...m[2], 0], time, speed: 14 + Math.min(9, wind.speed) * 11, len: calm() ? 30 : 40 + Math.min(9, wind.speed) * 14, width: 2, bend, arrows: calm() ? 1 : 0};
     // The setting is the most strokes a big screen gets. Small screens get fewer, so the map stays readable.
     const count = Math.min(n, Math.round(n * Math.min(1, w * h / 7e5) * (deep ? 1.8 : 1)));
     overlay.setProps({layers: [new InkLayer({id: 'ink', data: [0], ink, count: calm() ? (Math.ceil(w / 74) + 1) * (Math.ceil(h / 74) + 1) : count, still: calm()}), ...model]});
