@@ -12,8 +12,9 @@ const span = s => Object.assign(document.createElement('span'), {textContent: s}
 const row = (a, b) => { const e = document.createElement('li'), s = document.createElement('strong'); e.append(span(a), s); s.textContent = b; return e; };
 const hide = (o, v = true) => { for (const s of [].concat(o)) $(s).hidden = v; };
 
+const barH = () => $('.mast').offsetHeight;
 const sheet = createSheet($('#stage'), {onClick: mapClick, metric: () => miles() ? [.621371, 'mi'] : [1, 'km']});
-sheet.setInset(() => innerWidth > 800 ? {[prefs.lang === 'ar' ? 'right' : 'left']: board.offsetWidth + 60, [prefs.lang === 'ar' ? 'left' : 'right']: 60, top: 70, bottom: 50} : {top: 78, bottom: Math.min(innerHeight * .5, peek()) + 72, left: 24, right: 24});
+sheet.setInset(() => innerWidth > 800 ? {[prefs.lang === 'ar' ? 'right' : 'left']: board.offsetWidth + 60, [prefs.lang === 'ar' ? 'left' : 'right']: 60, top: barH() + 24, bottom: 50} : {top: barH() + 24, bottom: Math.min(innerHeight * .5, peek()) + 72, left: 24, right: 24});
 
 // ---- Page changes: the headline, the area counter and the contours move from the old state to the new one ----
 // Only transform, opacity and clip-path are animated. The browser's default size animation is switched off in CSS.
@@ -30,19 +31,33 @@ function act(b, fn) { $(b).addEventListener('click', async () => { const e = $(b
 // When the phone cannot give a location, the person taps their place on the map instead.
 let tap = null; const cancelled = () => Object.assign(Error('cancelled'), {cancel: true});
 function dropTap() { if (tap) { const w = tap; tap = null; cap(''); w.no(cancelled()); } }
+// Closing a hint that waits for a tap on the map also gives up that step.
+function closeHint() { const waits = cap.waits; cap(''); if (waits === 'tap') dropTap(); else if (waits === 'pick') picking = false; }
 async function locate(btn) { dropTap(); const screen = hero, note = m => tell(btn, m);
   try { const p = await where(note); if (screen !== hero) throw cancelled(); note(''); return p; } catch (x) { if (screen !== hero) throw cancelled(); if (!x.location) throw x;
-    note(x.message + ' ' + t('tapmap')); if (!cur) sheet.look(20, 0, 1.4); cap(t('tapmap')); drawer(false); picking = false; return new Promise((ok, no) => tap = {no, ok: p => { cap(''); note(''); ok(p); }}); } }
+    note(x.message + ' ' + t('tapmap')); if (!cur) sheet.look(20, 0, 1.4); cap(t('tapmap'), 0, 'tap'); drawer(false); picking = false; return new Promise((ok, no) => tap = {no, ok: p => { cap(''); note(''); ok(p); }}); } }
 function gates() { if (!cur) return; $('#predict').disabled = !cur.best || cur.historical; $('#predwhy').textContent = cur.best ? '' : t(cur.status === 'waiting_for_wind' ? 'needwind' : 'needlead'); $('#blind').disabled = !cur.witnesses.available;
   $('#whatif').disabled = !cur.best || !cur.next.length; $('#back').disabled = $('#trace').disabled = !cur.reports.some(r => r.smell && r.used) || !Object.keys(cur.paths).length; }
 
 function wipe() { sheet.clearPins(); sheet.clearMarks(); sheet.draw(sheet.main, []); sheet.setTrails([], {}); sheet.back(0); home1 = null; split(null); cap(''); }
-function show(id) { hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== id; wipe(); setWind(null); say(); picking = false; stopReplay(); if (id !== 'case') { clearTimeout(timer); cur = null; }
-  simulated(!['begin', 'real', 'privacy'].includes(id)); $('#scroll').scrollTop = 0; document.body.dataset.at = id; sheet.options(knobs()); dockSync(); }
-// Small phones show the badge as a dot, so the word also stands at the top of the drawer.
-function simulated(v) { $('#simtag').hidden = !v; $('#simtag').title = $('#grip').dataset.sim = v ? t('simtag') : ''; }
-function setWind(w) { sheet.wind(w); sheet.rate(1); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.setProperty('--to', +w.towards + 'deg'); $('#windtag span').textContent = speed(w.speed); } }
-function cap(s, ms) { const c = $('#caption'); c.textContent = s; c.hidden = !s; clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, ms); }
+function show(id) { hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== id; wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); if (id !== 'case') { clearTimeout(timer); cur = null; }
+  document.body.dataset.at = id; status(); $('#scroll').scrollTop = 0; sheet.options(knobs()); dockSync(); }
+// The header says what is on screen. "Live" is only for an open real case that is still running: never for
+// simulations, past cases, the Pittsburgh reports, or the two possible futures of "What if?".
+// Small phones show the label as a dot, so the word also stands at the top of the drawer.
+const TITLES = {begin: 'start', game: 'm_play', real: 'm_proof', privacy: 'privacy'};
+function status() { const at = document.body.dataset.at, c = at === 'case' ? cur : null, demo = at === 'start' || at === 'game' || (at === 'more' ? !live || live.c.demo : !!c?.demo), k = demo ? 'simtag' : c && !c.historical ? 'live' : '';
+  const tag = $('#simtag'); tag.hidden = !k; if (k) { tag.dataset.t = k; tag.textContent = t(k); } tag.title = $('#grip').dataset.sim = k ? t(k) : ''; $('#grip').dataset.kind = k;
+  const h = $('#mtitle'), title = c ? upper(smellName(c.target)) : at === 'more' ? t(live ? 'whatif' : 'm_more') : TITLES[at] ? t(TITLES[at]) : ''; h.textContent = h.title = title; h.hidden = !title; fitBar(); }
+// Words in the header give way to icons when they would not fit on one line.
+function fitBar() { const bar = $('.mast'), h = $('#mtitle'); bar.classList.remove('compact'); const used = ['#home', '#simtag', '#strip'].reduce((a, s) => a + $(s).offsetWidth, 0) + (h.hidden ? 0 : Math.min(110, h.scrollWidth)) + 68; bar.classList.toggle('compact', used > bar.clientWidth); }
+{ const o = new ResizeObserver(fitBar); for (const s of ['.mast', '#home', '#simtag', '#strip']) o.observe($(s)); }
+// On a phone the map controls stay above the drawer. On wider screens they are part of the header.
+const narrow = matchMedia('(max-width:800px)'), dockTools = () => narrow.matches ? $('#stage').append($('#tools')) : $('#strip').prepend($('#tools'));
+narrow.addEventListener('change', dockTools); dockTools();
+function windSync() { const b = $('#windtag'); b.setAttribute('aria-pressed', !!prefs.wind); b.setAttribute('aria-label', `${t('showwind')}: ${$('#windtag span').textContent}`); b.title = t('showwind'); }
+function setWind(w) { sheet.wind(w); sheet.rate(1); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.setProperty('--to', +w.towards + 'deg'); $('#windtag span').textContent = speed(w.speed); windSync(); } }
+function cap(s, ms, waits) { const c = $('#caption'); $('span', c).textContent = s; c.hidden = !s; cap.waits = waits; clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, ms); }
 
 const answer = (p, yes, o = {}) => sheet.pin(p[0], p[1], yes ? 'yes' : 'no', o), person = (p, o = {}) => sheet.pin(p[0], p[1], 'person', o);
 const probe = (p, text, o) => sheet.pin(p[0], p[1], 'probe', {text, ...o}), named = (p, label, cls) => sheet.pin(p[0], p[1], cls, {label, name: label});
@@ -66,7 +81,7 @@ let zoomed = 0; setInterval(() => { if (!document.hidden && cur && !$('#case').h
 const HEAD = {not_enough_evidence: 'nolead', narrowing: 'narrow', located: 'lead', waiting_for_wind: 'wind'}, SAY = {not_enough_evidence: 'd_none', narrowing: 'd_narrow', located: 'd_lead', waiting_for_wind: 'd_wind'};
 const paint = async c => !cur || cur.id !== c.id || cur.status !== c.status || $('#case').hidden ? morph(() => draw(c)) : draw(c);
 function draw(c) {
-  if ($('#case').hidden) show('case'); const first = cur?.id !== c.id, was = first ? 0 : cur.reports.length; cur = c; document.body.dataset.at = 'case'; simulated(c.demo); split(null);
+  if ($('#case').hidden) show('case'); const first = cur?.id !== c.id, was = first ? 0 : cur.reports.length; cur = c; document.body.dataset.at = 'case'; status(); split(null);
   hide(['#live', '#liveq'], c.demo || c.historical); hide(['#sim', '#reveal'], !c.demo); $('#stamps').classList.toggle('watch', c.demo || c.historical); for (const s of ['#ryes', '#rno']) $(s).disabled = c.demo || c.historical;
   $('#head').textContent = t(c.historical ? 'past' : HEAD[c.status]); counter(c.best ? c.area_km2 : null);
   const out = [c.older && t('old_n', {n: c.older}), c.other_smell && t('diff_n', {n: c.other_smell})].filter(Boolean);
@@ -183,9 +198,9 @@ let myPlace = null, home1 = null; function house(p) { myPlace = p; if (home1) sh
 async function street(p, quiet) { try { const d = await api(`/api/cases/${cur.id}/street`, p), h = d.hours, m = h.reduce((a, b) => b.chance > a.chance ? b : a); house(p); $('#str').open = true; $('#hours').hidden = false;
   $('#hours').replaceChildren(...h.map(x => { const e = document.createElement('div'), i = document.createElement('i'); i.style.height = Math.max(3, x.chance * 74) + 'px'; e.append(pct(x.chance), i, x.t === h[0].t ? t('now') : clock(x.t).replace(/\s?[ap]\.?m\.?/i, '')); return e; }));
   $('#strtext').textContent = m.chance < .1 ? t('st_no') : t(m.chance < .4 ? 'st_maybe' : 'st_likely') + ' ' + t(m.t === h[0].t ? 'st_now' : 'st_at', {p: pct(m.chance), t: clock(m.t)}); } catch (e) { if (!quiet) throw e; } }
-act('#pick', async () => { dropTap(); picking = true; drawer(false); cap(t('tapstreet')); }); act('#here', async b => { const p = await locate(b); if (!cur.demo) mem.set('place', p); await street(p); });
+act('#pick', async () => { dropTap(); picking = true; drawer(false); cap(t('tapstreet'), 0, 'pick'); }); act('#here', async b => { const p = await locate(b); if (!cur.demo) mem.set('place', p); await street(p); });
 async function mapClick(at) { sheet.point(null); if (gauge.on && !tap && !picking) { const q = sheet.project(at.lat, at.lon); return gaugeAt(q.x, q.y); } const p = {lat: +at.lat.toFixed(3), lon: +(((at.lon + 540) % 360) - 180).toFixed(3)};
-  if (tap) { if (sheet.cam.z < 11) { sheet.look(at.lat, at.lon, Math.min(13, sheet.cam.z + 5)); cap(t('zoomin')); return; } const w = tap; tap = null; return w.ok(p); }
+  if (tap) { if (sheet.cam.z < 11) { sheet.look(at.lat, at.lon, Math.min(13, sheet.cam.z + 5)); cap(t('zoomin'), 0, 'tap'); return; } const w = tap; tap = null; return w.ok(p); }
   if (!picking || !cur) return; picking = false; cap(''); say(); if (!cur.demo) mem.set('place', p); try { await street(p); drawer(true); } catch (x) { tell('#pick', x.message); } }
 
 // ---- Replay ----
@@ -257,7 +272,7 @@ act('#rev', async () => { const d = await api('/api/one-more', {seed: more.seed,
 act('#more1', () => loadMore(36)); act('#mnew', () => loadMore(GOOD[(GOOD.indexOf(more.seed) + 1) % GOOD.length])); act('#mfail', () => loadMore(FAIL));
 act('#mtrace', async () => { const d = more.data; if (d) { split(null); drawer(false); sheet.draw(sheet.main, d.start.before.cells); cap(t('tracing')); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => sheet.back(k), t('overlap')).then(() => setTimeout(() => more.data === d && !$('#more').hidden && !auto && d[more.who] && drawMore(), 2500)); } });
 async function liveFuture(c, n, wanted) { if (busy) return; busy = true; say(t('working')); try { const f = await api(`/api/cases/${c.id}/futures?lat=${n.lat}&lon=${n.lon}`); if (cur?.id !== c.id || wanted && !wanted()) return say(); clearTimeout(timer); lay(f, f.centre);
-    await morph(() => { const {lat, lon} = c; show('more'); sheet.origin(lat, lon); live = {c, n}; more = {who: 'you', shown: false}; simulated(c.demo); $('#mh').textContent = t('mh3'); for (const s of ['#mt', '#rev', '#out', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = true; $('#mback').hidden = false; $('#mnote').textContent = t('possible'); setWind(c.wind);
+    await morph(() => { const {lat, lon} = c; show('more'); sheet.origin(lat, lon); live = {c, n}; more = {who: 'you', shown: false}; status(); $('#mh').textContent = t('mh3'); for (const s of ['#mt', '#rev', '#out', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = true; $('#mback').hidden = false; $('#mnote').textContent = t('possible'); setWind(c.wind);
       split(f, 0, f.centre); for (const r of c.reports) if (r.used) answer([r.lat, r.lon], r.smell); ask(probe(f.spot, '?', {name: t('beingasked')})); panel(f); }); paper(); $('#mback').onclick = () => { live = null; morph(() => { show('case'); cur = null; draw(c); }); }; } catch (e) { say(e.message); } finally { busy = false; } }
 act('#whatif', async () => { if (cur.next[0]) await liveFuture(cur, cur.next[0]); });
 
@@ -306,7 +321,7 @@ $('#stage').addEventListener('wheel', () => { if (gauge.on) gaugeHide(); }, {pas
 let touring = 0, tours = 0, tourRaf = 0, tourRun = false;
 function dockSync() { const on = gaugeCan(); $('#probebtn').hidden = !on; if (!on) gaugeSet(false); else gauge.key = '';
   $('#tour').hidden = !touring && !(cur && !$('#case').hidden); tourLabel(); }
-function tourLabel() { $('#tour').textContent = touring ? '■ ' + t('stoptour') : '▶ ' + t('tour'); }
+function tourLabel() { const b = $('#tour'), s = t(touring ? 'stoptour' : 'tour'); b.replaceChildren(Object.assign(document.createElement('i'), {textContent: touring ? '■' : '▶', ariaHidden: 'true'}), span(s)); b.title = s; b.setAttribute('aria-label', s); }
 const interrupt = e => { if (!e.target.closest?.('#tour')) stopTour(true); };
 function stopTour(byHand) { if (!touring) return; touring = 0; for (const n of ['pointerdown', 'wheel']) removeEventListener(n, interrupt, true);
   cancelAnimationFrame(tourRaf); if (tourRun) { tourRun = false; busy = false; sheet.hold(false); sheet.rate(1); $('#back').dataset.v = 18; setBack(18); }
@@ -332,16 +347,17 @@ async function welcome(note) { tourView = null; tilt(); await morph(() => { live
 $('#home').onclick = welcome;
 const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'real') real(); else if (id === 'game') play(); sheet.sync(); };
 const panelAgain = () => { const {c, n} = live; live = null; cur = c; liveFuture(c, n); };
-function legend() { for (const s of ['#slang', '#mlang']) $(s).replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $('#langpick b').textContent = prefs.lang.toUpperCase(); $$('.seg[data-pref] button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const p = mem.get('place'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
+function legend() { for (const s of ['#slang', '#mlang']) $(s).replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $('#langpick b').textContent = prefs.lang.toUpperCase(); $$('[data-pref]>button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const p = mem.get('place'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
 const knobs = () => ({quality: prefs.quality, still: prefs.still, wind: prefs.wind, theme: prefs.look, calm: ['case', 'more', 'game'].includes(document.body.dataset.at)});
 // ---- 3D map ----
 // The tour may tip the map without touching the saved choice.
 let tourView = null; const deep = () => (tourView ?? prefs.relief) && !still() && prefs.quality !== 'low';
 function tilt() { const b = $('#tilt'), on = deep(); b.hidden = !sheet.engine; for (const x of b.children) x.setAttribute('aria-pressed', x.dataset.view === (on ? '3d' : '2d')); b.setAttribute('aria-disabled', still() || prefs.quality === 'low'); document.body.classList.toggle('relief', on && !!sheet.engine); sheet.tilt(on); }
 $('#tilt').onclick = e => { const want = e.target.closest('button')?.dataset.view; if (!want) return; if (still() || prefs.quality === 'low') return cap(t('flatonly'), 5000); if ((want === '3d') === deep()) return; tourView = null; sheet.point(null); prefs.relief = want === '3d'; mem.set('prefs', prefs); tick(); drawer(false); tilt(); cap(deep() ? t('higher') : '', 4000); };
-$('#simtag').onclick = () => cap(t('simtag'), 2500);
-async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); tourLabel(); legend(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) redraw(); if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
-$$('.seg[data-pref] button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; prefs[k] = b.value; tick(); changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
+$('#windtag').onclick = () => { prefs.wind = !prefs.wind; tick(); changed('wind'); };
+$('#caption button').onclick = closeHint;
+async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); tourLabel(); windSync(); status(); legend(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) redraw(); if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
+$$('[data-pref]>button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; prefs[k] = b.value; tick(); changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
 $('#slang').onchange = $('#mlang').onchange = e => { prefs.lang = e.target.value; changed('lang'); };
 let offer = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; hide('#install', false); }); addEventListener('appinstalled', () => { offer = null; hide('#install'); });
 $('#install').onclick = async () => { const o = offer; offer = null; hide('#install'); await o?.prompt(); };
@@ -349,11 +365,12 @@ if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.reg
 $('#sforget').onclick = () => { mem.set('place', null); myPlace = null; if (home1) sheet.unpin([home1]); home1 = null; legend(); };
 $('#legend').addEventListener('beforetoggle', e => { if (e.newState === 'open') { legend(); paper(); } });
 if (!('popover' in HTMLElement.prototype)) { const l = $('#legend'); l.hidden = true; $('#gear').onclick = () => { legend(); l.hidden = !l.hidden; }; $('#sclose').onclick = () => l.hidden = true; }
-addEventListener('keydown', e => { if (e.key === 'Escape' && $('#legend').matches(':popover-open')) $('#legend').hidePopover(); });
+// Escape closes Settings first, and only then the hint.
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('#legend').matches(':popover-open')) $('#legend').hidePopover(); else if (!$('#caption').hidden) closeHint(); });
 
 // ---- The clipboard is a drawer on phones. It only ever moves by transform. ----
 const board = $('#board'); let up = false; function peek() { return innerHeight * .47; }
-function drawer(open) { up = open; board.classList.toggle('up', open); $('#grip').setAttribute('aria-expanded', open); board.style.transform = ''; }
+function drawer(open) { up = open; board.classList.toggle('up', open); document.body.classList.toggle('raised', open); $('#grip').setAttribute('aria-expanded', open); board.style.transform = ''; }
 { const g = $('#grip'); let y0 = null, moved = 0; g.addEventListener('pointerdown', e => { if (innerWidth > 800) return; g.setPointerCapture(e.pointerId); y0 = e.clientY; moved = 0; board.classList.add('drag'); sheet.hold(true); });
   g.addEventListener('pointermove', e => { if (y0 === null) return; moved = e.clientY - y0; const h = board.offsetHeight, base = up ? 0 : h - peek(); board.style.transform = `translateY(${Math.max(0, Math.min(h - 60, base + moved))}px)`; });
   const drop = () => { if (y0 === null) return; y0 = null; board.classList.remove('drag'); sheet.hold(false); drawer(Math.abs(moved) < 6 ? !up : moved < 0); paper(); }; g.addEventListener('pointerup', drop); g.addEventListener('pointercancel', drop);

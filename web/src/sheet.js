@@ -58,11 +58,11 @@ export function createSheet(stage, {onClick, metric, label}) {
   // Crosses and edge labels like a printed survey sheet, plus the scale bar.
   function graticule() {
     const c = [[0, 0], [cam.w, 0], [0, cam.h], [cam.w, cam.h]].map(p => unproject(...p)), la0 = c.map(p => p.lat), lo0 = c.map(p => p.lon), a = {lat: Math.max(...la0), lon: Math.min(...lo0)}, b = {lat: Math.min(...la0), lon: Math.max(...lo0)}, tip = !!cam.view, span = b.lon - a.lon, steps = [30, 10, 5, 2, 1, .5, .2, .1, .05, .02, .01, .005];
-    const step = steps.find(s => span / s >= 3) || .005, dp = step >= 1 ? 0 : step >= .1 ? 1 : step >= .01 ? 2 : 3; let d = '', out = '';
+    const step = steps.find(s => span / s >= 3) || .005, dp = step >= 1 ? 0 : step >= .1 ? 1 : step >= .01 ? 2 : 3; let d = '', ticks = '', out = '';
     for (let lo = Math.ceil(a.lon / step) * step; lo < b.lon; lo += step) { const x = project(cam.lat, lo).x;
-      if (!tip) out += `<text x="${x + 4}" y="11">${Math.abs(lo).toFixed(dp)}°${lo < 0 ? 'W' : 'E'}</text>`; if (!tip) d += `M${x} 0v7`;
+      if (!tip) out += `<text x="${x + 4}" y="11">${Math.abs(lo).toFixed(dp)}°${lo < 0 ? 'W' : 'E'}</text>`; if (!tip) ticks += `M${x} 0v7`;
       for (let la = Math.ceil(b.lat / step) * step; la < a.lat; la += step) { const q = tip ? project(la, lo) : {x, y: project(la, lo).y}; d += `M${q.x - 5} ${q.y}h10M${q.x} ${q.y - 5}v10`; } }
-    grat.innerHTML = `<path d="${d}"/>${out}`;
+    grat.innerHTML = `<path d="${d}"/><path class="ticks" d="${ticks}"/>${out}`;
     const [f, u] = metric(), per = 40075.017 * Math.cos(cam.lat * RAD) / (512 * 2 ** cam.z) * f, nice = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find(n => n / per > 55) || 5000;
     const bar = $('#scale', stage); bar.style.width = nice / per + 'px'; bar.textContent = nice + ' ' + u;
   }
