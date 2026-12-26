@@ -256,7 +256,7 @@ section:not([hidden]) .headline{view-transition-name:headline}section:not([hidde
 }
 #scroll:before{content:"";display:block;position:sticky;top:-14px;z-index:3;height:1px;margin:0 calc(-1*var(--pad));background:var(--ink);opacity:0;transition:opacity .2s}
 @container scroll-state(scrollable:top){#scroll:before{opacity:1}}
-:root[data-still="1"] :is(*,*:before,*:after){animation:none!important;transition:none!important}:root[data-still="1"] .hit:after{display:none}
+:root[data-still="1"] *,:root[data-still="1"] *:before,:root[data-still="1"] *:after{animation:none!important;transition:none!important}:root[data-still="1"] .hit:after{display:none}
 
 /* ---- Corners and quieter details for Light and Dark ---- */
 #board,#legend,#windtag,.tab,#caption,#msg,.note,.verdict,.qr,#callout,.pin b,.seg,.stamp,.b{border-radius:var(--r)}.seg{overflow:hidden}.seg button{border-radius:0}.seg button:focus-visible{outline-offset:-4px}
@@ -466,7 +466,7 @@ body[data-focus=zone] #overlay .zone{fill-opacity:.2}body[data-focus=b1] #overla
 :root[data-theme] #caption{color:var(--ink)}
 :root[data-theme] #caption button:hover{background:var(--tint)}:root[data-theme] #caption button:focus-visible{outline-color:var(--ink)}
 :root[data-theme=light] :is(#board,#legend){--field:#ffffff;--well:#EDEEED;--line:rgba(17,17,17,.13);--rule:rgba(17,17,17,.11)}
-:root[data-theme=dark] :is(#board,#legend){--soft:#B4B4B4;--line:rgba(255,255,255,.12);--rule:rgba(255,255,255,.10)}
+:root[data-theme=dark] :is(#board,#legend){--soft:#BABABA;--line:rgba(255,255,255,.12);--rule:rgba(255,255,255,.10)}
 [data-theme=print] :is(#board,#legend,.mast){--soft:#4b4f55;--line:#2b2d31;--rule:#c9cacc;--bd:#2b2d31;--bar-line:#2b2d31}
 [data-theme=print] .clip{background:#2b2d31;border-color:#2b2d31}
 :root[data-grid="0"] #graticule{display:none}
