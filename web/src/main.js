@@ -366,7 +366,7 @@ async function street(p, quiet) { try { const d = await api(`/api/cases/${cur.id
   $('#hours').replaceChildren(...h.map(x => { const e = document.createElement('div'), i = document.createElement('i'); i.style.height = Math.max(3, x.chance * 74) + 'px'; e.append(pct(x.chance), i, x.t === h[0].t ? t('now') : clock(x.t).replace(/\s?[ap]\.?m\.?/i, '')); return e; }));
   $('#strtext').textContent = m.chance < .1 ? t('st_no') : t(m.chance < .4 ? 'st_maybe' : 'st_likely') + ' ' + t(m.t === h[0].t ? 'st_now' : 'st_at', {p: pct(m.chance), t: clock(m.t)}); } catch (e) { if (!quiet) throw e; } }
 act('#pick', async () => { dropTap(); picking = true; drawer(false); cap(t('tapstreet'), 0, 'pick'); }); act('#here', async b => { const p = await locate(b); if (!cur.demo) mem.set('place', p); await street(p); });
-async function mapClick(at) { sheet.point(null); if (gauge.on && !tap && !picking) { const q = sheet.project(at.lat, at.lon); return gaugeAt(q.x, q.y); } const p = {lat: +at.lat.toFixed(3), lon: +(((at.lon + 540) % 360) - 180).toFixed(3)};
+async function mapClick(at) { sheet.point(null); if (gauge.on && !tap && !picking) { const q = sheet.project(at.lat, at.lon); return probeTool?.at(q.x, q.y); } const p = {lat: +at.lat.toFixed(3), lon: +(((at.lon + 540) % 360) - 180).toFixed(3)};
   if (tap) { if (sheet.cam.z < 11) { sheet.look(at.lat, at.lon, Math.min(13, sheet.cam.z + 5)); cap(t('zoomin'), 0, 'tap'); return; } const w = tap; tap = null; return w.ok(p); }
   if (!picking && canWhy(p)) return askWhy(p).catch(x => cap(x.message, 5000));
   if (!picking || !cur) return; picking = false; cap(''); say(); if (!cur.demo) mem.set('place', p); try { await street(p); drawer(true); } catch (x) { tell('#pick', x.message); } }
@@ -471,50 +471,17 @@ act('#proof', () => { realTab = 'test'; return real(); });
 $('#zin').onclick = () => sheet.zoom(1); $('#zout').onclick = () => sheet.zoom(-1);
 $('#fitme').onclick = () => { const l = fork ? [...sheet.yes.data.cells, ...sheet.no.data.cells] : sheet.main.data?.cells || [], pts = l.length ? l : sheet.pins.map(p => [p.lat, p.lon]); sheet.touched = false; sheet.north(); sheet.fit(pts.length ? frameOf(pts) : TOWN); };
 
-// How far the pointer is from the best guess, and what a reply from there would do to the area. The estimate is
-// the server's own two futures, asked only when the pointer rests, for places rounded to about 500 m.
-const gauge = {on: false, x: 0, y: 0, raf: 0, timer: 0, key: '', busy: false, seen: new Map()};
+// The distance probe and the tour are downloaded when they are first used (tour.js).
+const gauge = {on: false}, touring = {on: 0};
+let probeTool = null, tourTool = null;
 const gaugeCan = () => !!(cur?.best && !$('#case').hidden);
-function gaugeSet(on) { gauge.on = on; $('#probebtn').setAttribute('aria-pressed', on); document.body.classList.toggle('probing', on); if (!on) gaugeHide(); }
-function gaugeHide() { $('#gauge').hidden = true; clearTimeout(gauge.timer); cancelAnimationFrame(gauge.raf); gauge.raf = 0; gauge.key = ''; }
-const delta = d => (Math.abs(d) < .05 ? '±' : d > 0 ? '+' : '−') + area(Math.abs(d));
-function gaugeText(at, r) { const el = $('#gauge'), km = Math.hypot((at.lat - cur.best[0]) * 110.57, (at.lon - cur.best[1]) * 111.32 * Math.cos(at.lat * Math.PI / 180));
-  $('b', el).textContent = t('pdist', {d: dist(km)}) + (cur.wind ? ' · ' + speed(cur.wind.speed) : '');
-  $('span', el).textContent = !r ? t('pwait') : r === 'far' ? t('pfar') : r === 'none' ? t('pnolead') : `${t('ifyes')} ${delta(r.yes)} · ${t('ifno')} ${delta(r.no)}`; }
-function gaugeAt(x, y) { if (!gauge.on || !gaugeCan()) return; const at = sheet.unproject(x, y), lat = (Math.round(at.lat * 200) / 200).toFixed(3), lon = (Math.round(at.lon * 200) / 200).toFixed(3), c = cur, key = `${c.id}/${c.reports.length}/${lat}/${lon}`, el = $('#gauge');
-  el.hidden = false; gaugeText(at, gauge.seen.get(key)); el.style.transform = `translate(${Math.max(6, Math.min(sheet.cam.w - el.offsetWidth - 64, x + 16))}px,${y + 16 + el.offsetHeight > sheet.cam.h ? y - el.offsetHeight - 12 : y + 16}px)`;
-  if (key === gauge.key) return; gauge.key = key; clearTimeout(gauge.timer); if (gauge.seen.has(key)) return;
-  const ask = async () => { if (gauge.busy) { gauge.timer = setTimeout(ask, 200); return; } gauge.busy = true; let r;
-    try { const f = await api(`/api/cases/${c.id}/futures?lat=${lat}&lon=${lon}`); r = {yes: f.yes.area_km2 - f.before.area_km2, no: f.no.area_km2 - f.before.area_km2}; } catch (e) { r = e.status === 422 ? 'far' : e.status === 409 ? 'none' : null; }
-    gauge.busy = false; if (r) gauge.seen.set(key, r); if (r && gauge.key === key && cur === c && !el.hidden) gaugeText(at, r); };
-  gauge.timer = setTimeout(ask, 350); }
-$('#probebtn').onclick = () => { gaugeSet(!gauge.on); if (gauge.on) { drawer(false); cap(t('pgauge'), 2500); } };
-$('#stage').addEventListener('pointermove', e => { if (!gauge.on) return; if (e.buttons || e.target.closest('#dock,#tools,#handle')) return gaugeHide(); gauge.x = e.clientX; gauge.y = e.clientY;
-  gauge.raf ||= requestAnimationFrame(() => { gauge.raf = 0; const r = $('#stage').getBoundingClientRect(); gaugeAt(gauge.x - r.left, gauge.y - r.top); }); }, {passive: true});
-$('#stage').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') gaugeHide(); });
-$('#stage').addEventListener('wheel', () => { if (gauge.on) gaugeHide(); }, {passive: true});
-
-// ---- The tour: tip the map, run the last three hours, look at one "What if?". Any touch or wheel ends it. ----
-let touring = 0, tours = 0, tourRaf = 0, tourRun = false;
-function dockSync() { const on = gaugeCan(); $('#probebtn').hidden = !on; if (!on) gaugeSet(false); else gauge.key = '';
-  $('#tour').hidden = !touring && !(cur && !$('#case').hidden); tourLabel(); }
-function tourLabel() { const b = $('#tour'), s = t(touring ? 'stoptour' : 'tour'); b.replaceChildren(Object.assign(document.createElement('i'), {textContent: touring ? '■' : '▶', ariaHidden: 'true'}), span(s)); b.title = s; b.setAttribute('aria-label', s); }
-const interrupt = e => { if (!e.target.closest?.('#tour')) stopTour(true); };
-function stopTour(byHand) { if (!touring) return; touring = 0; for (const n of ['pointerdown', 'wheel']) removeEventListener(n, interrupt, true);
-  cancelAnimationFrame(tourRaf); if (tourRun) { tourRun = false; busy = false; sheet.hold(false); sheet.rate(1); $('#back').dataset.v = 18; setBack(18); }
-  // Stopped by hand, the camera stays exactly where it is.
-  if (byHand) { sheet.halt(); if (tourView !== null) tourView = sheet.tilted; } else tourView = null;
-  tilt(); tourLabel(); $('#tour').hidden = !(cur && !$('#case').hidden) && document.body.dataset.at !== 'more'; }
-async function playTour() { if (touring) return stopTour(true); if (!cur || $('#case').hidden) return; const id = touring = ++tours, on = () => touring === id, c = cur;
-  for (const n of ['pointerdown', 'wheel']) addEventListener(n, interrupt, {capture: true, passive: true});
-  tourLabel(); drawer(false); gaugeSet(false); stopTrace(); stopReplay(); say(); cap('');
-  if (sheet.engine && !still() && prefs.quality !== 'low') { tourView = false; tilt(); await wait(700); if (!on()) return; tourView = true; tilt(); await wait(1500); }
-  if (on() && c.reports.some(r => r.smell && r.used) && Object.keys(c.paths).length) { busy = true; tourRun = true; sheet.hold(true); sheet.rate(3.2);
-    const t0 = performance.now(), ms = still() ? 1 : 4200; await new Promise(ok => { const run = n => { if (!on()) return ok(); const k = Math.max(0, Math.min(1, (n - t0) / ms)); setBack(18 * k); if (k < 1) tourRaf = requestAnimationFrame(run); else ok(); }; tourRaf = requestAnimationFrame(run); });
-    if (!on()) return; tourRun = false; busy = false; sheet.hold(false); sheet.rate(1); await wait(500); }
-  if (on() && c.best && c.next[0]) { await liveFuture(c, c.next[0], on); if (!on()) return; await wait(2800); if (!on()) return; if (!$('#more').hidden) $('#mback').click(); await wait(900); }
-  if (on()) stopTour(false); }
-$('#tour').onclick = playTour;
+function gaugeSet(on) { gauge.on = on; $('#probebtn').setAttribute('aria-pressed', on); document.body.classList.toggle('probing', on); if (!on) probeTool?.hide(); }
+$('#probebtn').onclick = async () => { gaugeSet(!gauge.on); if (!gauge.on) return; drawer(false); cap(t('pgauge'), 2500); probeTool ||= (await import('./tour.js')).createProbe(sheet, gauge, () => gaugeCan() ? cur : null); };
+function dockSync() { const on = gaugeCan(); $('#probebtn').hidden = !on; if (!on) gaugeSet(false); else probeTool?.forget();
+  $('#tour').hidden = !touring.on && !(cur && !$('#case').hidden); tourLabel(); }
+function tourLabel() { const b = $('#tour'), s = t(touring.on ? 'stoptour' : 'tour'); b.replaceChildren(Object.assign(document.createElement('i'), {textContent: touring.on ? '■' : '▶', ariaHidden: 'true'}), span(s)); b.title = s; b.setAttribute('aria-label', s); }
+$('#tour').onclick = async () => { tourTool ||= (await import('./tour.js')).createTour({sheet, state: touring, cur: () => cur, busy: v => busy = v, view: v => v === undefined ? tourView : tourView = v, tilt, label: tourLabel, setBack, wait, future: liveFuture,
+  clear: () => { drawer(false); gaugeSet(false); stopTrace(); stopReplay(); say(); cap(''); }}); tourTool.play(); };
 
 // ---- Home, settings, start-up ----
 let first = null;
