@@ -4,6 +4,8 @@ const $ = s => document.querySelector(s), STEPS = 6, MOST = 7;
 export function createGuide(app) {
   let on = 0, runs = 0, at = 0, id = null, off = 0, note = '';
   const box = $('#coach'), here = run => on === run;
+  // On phones the bar with Back and Close sits on top of the card, so it has to know how tall the card is.
+  new ResizeObserver(() => document.documentElement.style.setProperty('--coach-h', box.offsetHeight + 'px')).observe(box);
   function words() { if (!on) return; $('#cstep').textContent = t('gd_step', {a: at + 1, b: STEPS}); $('#ctext').textContent = t(`gd${at + 1}`, {d: note ? app.dist(off) : ''}); size();
     const end = at === STEPS - 1; $('#cnext').hidden = end; $('#croom').hidden = $('#creal').hidden = !end; }
   // On phones the drawer is away while the guide runs, so the area is shown here as well.
