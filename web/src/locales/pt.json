@@ -168,7 +168,7 @@
  "sealed": "Previsão selada. Dentro dos círculos, deve-se sentir o cheiro em uma hora.",
  "tracing": "Cada “senti” é seguido contra o vento…",
  "overlap": "Veja onde os rastros se cruzam. As respostas “sem cheiro” descartam lugares.",
- "simexample": "Um exemplo simulado. Experimente na prancheta.",
+ "simexample": "Um exemplo simulado.",
  "yourplace": "Seu local",
  "st_no": "É pouco provável que chegue aqui nas próximas três horas.",
  "st_maybe": "Pode chegar a este local.",
@@ -419,5 +419,8 @@
   "other": "algo incomum"
  },
 "r_location": "Local", "r_smelld": "Detalhes do cheiro", "r_timing": "Horário e notas", "r_nearby": "Buscas por perto", "r_submitted": "Enviado", "r_sentview": "O que você enviou", "r_saved": "Seu relato foi salvo.", "r_see": "Ver no mapa", "r_another": "Adicionar outro relato", "rf_expo": "Dentro ou fora", "rf_outdoors": "Ao ar livre", "rf_inopen": "Dentro, janelas abertas", "rf_inshut": "Dentro, janelas fechadas", "rf_pattern": "Como ele vem", "rf_constant": "Constante", "rf_waves": "Vem em ondas", "rf_brief": "Só por um instante", "rf_fuel": "Combustível / escapamento", "rf_120": "há 2 h ou mais", "rf_travel2": "Em 2 horas ou mais o vento leva o ar por pelo menos {d}.", "rf_cond": "Condições", "rf_calm": "Calmaria / ar parado", "rf_breeze": "Brisa leve", "rf_rain": "Depois da chuva", "rf_fog": "Neblina / névoa", "rf_feel": "Efeitos em você", "rf_none": "Nenhum", "rf_eyes": "Irritação nos olhos ou na garganta", "rf_head": "Dor de cabeça", "rf_nausea": "Enjoo", "rf_optional": "opcional", "rf_landmark": "Ponto de referência ou nota", "rf_private": "Salvo com o seu relato. O app nunca o mostra a ninguém.", "rf_bearing": "rumo {b}°", "rf_windline": "vento para {t}° · linha contra o vento {u}°", "rf_nowind": "Defina seu local para ver o vento ali.", "rf_angle": "O ponto mais provável por perto está a {a}° da sua linha contra o vento, a {d}.", "rf_upline": "Sua linha contra o vento aponta para {u}°.", "rf_card": "Antes de enviar",
-"x_clean": "Vista limpa", "x_keys": "Atalhos", "x_new": "Novo aviso", "x_3d": "Mapa 2D ou 3D", "x_secrets": "Segredos encontrados: {n} de 3", "x_nose": "Melhor faro que o app"
+"x_clean": "Vista limpa", "x_keys": "Atalhos", "x_new": "Novo aviso", "x_3d": "Mapa 2D ou 3D", "x_secrets": "Segredos encontrados: {n} de 3", "x_nose": "Melhor faro que o app",
+ "tp_h": "Fácil de passar despercebido",
+ "tp_touch": "Segure o mapa para ver mais",
+ "tp_mouse": "Clique com o botão direito no mapa para ver mais"
 }

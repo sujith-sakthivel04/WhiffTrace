@@ -1,6 +1,6 @@
 // The parts of the frame that move: the wind tape in the header, the footer with its scent line, and how buttons
 // answer. Downloaded right after the first screen. Nothing here changes data or results.
-import {prefs} from './i18n.js';
+import {prefs, mem} from './i18n.js';
 import {buzz} from './sound.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -9,7 +9,7 @@ const NAMES = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], mod = v => (v % 360 
 const PX = 2.6; // Pixels for one degree of the tape.
 const SCRIPTS = ['あ', 'Я', '한', 'ع', '中'];
 
-export function createShell({trial, sheet, still, tick, wheel: actions, keys}) {
+export function createShell({trial, sheet, still, tick, wheel: actions, drawer, keys}) {
   const root = document.documentElement, foot = $('#foot'), vane = $('#vane'), tag = $('#windtag'), arrow = $('svg', tag);
   const quiet = () => still() || calm.matches;
   function canvas(c) {
@@ -84,6 +84,9 @@ export function createShell({trial, sheet, still, tick, wheel: actions, keys}) {
   // ---- Letters that the wind carries ----
   const spell = (el, word) => el.replaceChildren(...[...word].map((c, i) => { const s = document.createElement('span'); s.textContent = c; s.style.setProperty('--i', i); return s; }));
   const name = $('#home .word'); spell(name, 'WhiffTrace'); spell($('#fbig'), 'WhiffTrace');
+  // The big name in the footer always fills its line and never runs past it, whatever the letters or the text size.
+  function fit() { const el = $('#fbig'), room = $('#fmore').clientWidth; if (!room) return; el.style.fontSize = '100px'; const wide = el.lastChild.offsetLeft + el.lastChild.offsetWidth - el.firstChild.offsetLeft + 34; el.style.fontSize = Math.min(100 * room / wide, innerHeight * (narrow.matches ? 1 : .4)) + 'px'; }
+  document.fonts.ready.then(fit); new ResizeObserver(fit).observe($('#fmore'));
   const once = (el, cls, ms) => { if (quiet() || el.classList.contains(cls)) return; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); };
   $('#home').addEventListener('pointerenter', () => once($('#home'), 'go', 1300)); setTimeout(() => once($('#home'), 'go', 1300), 500);
   $('#fbig').addEventListener('pointerover', e => { const s = e.target.closest('span'); if (!s || quiet() || s.getAnimations().some(a => a.id)) return; const x = +root.style.getPropertyValue('--gx') * 26, y = +root.style.getPropertyValue('--gy') * 26;
@@ -138,7 +141,7 @@ export function createShell({trial, sheet, still, tick, wheel: actions, keys}) {
   // ---- The map wheel: a right click, or a finger held still, on the map ----
   let wheel = null, press = null; const stage = $('#stage'), onMap = e => e.target.closest?.('#stage') && !e.target.closest('button:not(.pin),[role=slider],#dock,#tools,#mapkey,a');
   const theWheel = async () => wheel ||= (await import('./wheel.js')).createWheel(actions);
-  async function spread(x, y, keys) { const r = stage.getBoundingClientRect(), p = sheet.unproject(x - r.left, y - r.top), at = {lat: +p.lat.toFixed(3), lon: +(((p.lon + 540) % 360) - 180).toFixed(3)}; if (!actions.now()) return false; (await theWheel()).open(x, y, at, keys); return true; }
+  async function spread(x, y, keys) { const r = stage.getBoundingClientRect(), p = sheet.unproject(x - r.left, y - r.top), at = {lat: +p.lat.toFixed(3), lon: +(((p.lon + 540) % 360) - 180).toFixed(3)}; if (!actions.now()) return false; (await theWheel()).open(x, y, at, keys); mem.set('held', 1); document.querySelector('#tip')?.remove(); return true; }
   addEventListener('contextmenu', e => { if (!onMap(e)) return; e.preventDefault(); if (press || wheel?.open_) return; const r = stage.getBoundingClientRect(), k = e.clientX || e.clientY; spread(k ? e.clientX : r.left + r.width * .65, k ? e.clientY : r.top + r.height / 2, !k || e.button !== 2); });
   addEventListener('pointerdown', e => { clearTimeout(press?.timer); if (e.pointerType === 'mouse') { press = null; return; } if (!e.isPrimary || !onMap(e)) { press = null; return; } const me = press = {x: e.clientX, y: e.clientY, open: false};
     me.timer = setTimeout(async () => { if (press !== me || !await spread(me.x, me.y)) return; if (press === me) me.open = true; }, 460); }, {passive: true});
@@ -146,6 +149,9 @@ export function createShell({trial, sheet, still, tick, wheel: actions, keys}) {
   // While a finger steers the wheel, the map under it keeps still.
   addEventListener('touchmove', e => { if (press?.open) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); } }, {capture: true, passive: false});
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (!press) return; clearTimeout(press.timer); if (press.open) { wheel.swallow(); if (n === 'pointerup') wheel.pick(); } press = null; });
+
+  // ---- What is easy to miss: a button for the wheel and a few shortcuts on the home page ----
+  import('./tips.js').then(m => m.createTips({stage, spread, now: actions.now, tick, drawer})).catch(e => console.warn(e));
 
   // ---- The sound of the wind, downloaded when it is first turned on ----
   let breeze = null; const air = async () => { if (!breeze && !prefs.breeze) return; breeze ||= (await import('./breeze.js')).createBreeze(); breeze.sync(); };
@@ -157,12 +163,21 @@ export function createShell({trial, sheet, still, tick, wheel: actions, keys}) {
   lang.addEventListener('pointerenter', () => { if (quiet() || roll) return; let i = 0; roll = setInterval(() => { if (i < SCRIPTS.length) code.textContent = SCRIPTS[i++]; else { clearInterval(roll); roll = 0; code.textContent = prefs.lang.toUpperCase(); } }, 95); });
 
   // ---- A new look spreads over the page from the button that asked for it ----
+  // The letters of the new look are fetched first, and the map is repainted inside the change, so nothing jumps afterwards.
+  const FACES = {print: ['400 16px "Instrument Serif"', '400 16px "IBM Plex Mono"', '600 16px "IBM Plex Mono"', '400 16px "IBM Plex Sans"', '600 16px "IBM Plex Sans"'], flat: ['16px "Bricolage Grotesque"', '16px "Schibsted Grotesk"', '16px "Azeret Mono"', '16px "Plus Jakarta Sans"']};
+  const faces = l => Promise.all(l.map(f => document.fonts.load(f))).catch(() => {}), all = () => faces([...FACES.print, ...FACES.flat]);
+  $('#legend').addEventListener('beforetoggle', all, {once: true}); $('#themes').addEventListener('pointerenter', all, {once: true});
+  let turning = null;
   async function sweep(from, change) {
-    if (!document.startViewTransition || quiet() || document.hidden) return change();
-    const r = from.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    root.classList.add('sweep'); const v = document.startViewTransition(change);
-    v.ready.then(() => root.animate({clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`]}, {duration: 620, easing: 'cubic-bezier(.5,0,.2,1)', pseudoElement: '::view-transition-new(root)'})).catch(() => {});
-    await v.finished.catch(() => {}); root.classList.remove('sweep');
+    if (quiet() || document.hidden) return change();
+    const me = turning = {}, r = from.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    await Promise.race([faces(FACES[prefs.look] || FACES.flat), new Promise(ok => setTimeout(ok, 900))]); if (turning !== me) return;
+    root.classList.add('sweep'); sheet.hold(true);
+    if (document.startViewTransition) { const v = document.startViewTransition(change);
+      v.ready.then(() => root.animate({clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`]}, {duration: 620, easing: 'cubic-bezier(.5,0,.2,1)', pseudoElement: '::view-transition-new(root)'})).catch(() => {});
+      await v.finished.catch(() => {}); }
+    else { await change(); await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))); }
+    if (turning === me) { root.classList.remove('sweep'); sheet.hold(false); fit(); }
   }
 
   colours(); heading(); shown = aim - (quiet() ? 0 : 50); answers();

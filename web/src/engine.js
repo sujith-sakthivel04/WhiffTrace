@@ -41,7 +41,7 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   // Pick the sheet that covers the view: our own archive, else the wider world. If neither loads, the plain paper stays.
   const sheetStyle = () => which === 'local' ? local(ARCHIVE, o.theme, o.calm) : printed(world, o.theme, o.calm); let drawn = '';
   // A new theme repaints the layers that are there. If the sheet is still arriving, it is repainted when it lands.
-  async function retheme() { const want = o.theme; if (drawn === want || !drawn) return; await Promise.all((want === 'print' ? PRINT : FLAT).map(f => document.fonts.load(f))).catch(() => {}); if (want !== o.theme || !map.style?._loaded || !map.getStyle()?.layers.length) return; drawn = want; repaint(map, sheetStyle(), o.still ? 0 : 300); }
+  async function retheme() { const want = o.theme; if (drawn === want || !drawn) return; await Promise.all((want === 'print' ? PRINT : FLAT).map(f => document.fonts.load(f))).catch(() => {}); if (want !== o.theme || !map.style?._loaded || !map.getStyle()?.layers.length) return; drawn = want; const now = o.still || document.documentElement.classList.contains('sweep'); repaint(map, sheetStyle(), now ? 0 : 300); if (now) map.redraw(); }
   map.on('style.load', retheme);
   const named = () => { for (const id of PLACES) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', o.names === false ? 'none' : 'visible'); };
   map.on('style.load', named);
@@ -138,6 +138,6 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
     gust() { gustAt = performance.now(); go(); },
     resize() { map.resize(); if (!raf) draw(); avoid(); }, avoid,
     wind(w) { if (w) { if (!wind) { fade = calm() ? 1 : 0; air = null; } leaving = null; } else if (wind) { leaving = calm() ? null : wind; fade = leaving ? fade : 1; } wind = w; go(); }, rate(r) { aim = r; }, hold(v) { held = v; },
-    options(n) { const q = n.quality !== o.quality, c = !!n.calm !== !!o.calm; o = {...o, ...n}; retheme(); named(); if (c && drawn === o.theme && map.style?._loaded) hush(map, o.theme, o.calm); if (q) { drop = false; frames = slow = 0; map.setPixelRatio(ratio(o.quality)); overlay.setProps({useDevicePixels: ratio(o.quality)}); } go(); },
+    options(n) { const q = n.quality !== o.quality, c = !!n.calm !== !!o.calm; o = {...o, ...n}; const done = retheme(); named(); if (c && drawn === o.theme && map.style?._loaded) hush(map, o.theme, o.calm); if (q) { drop = false; frames = slow = 0; map.setPixelRatio(ratio(o.quality)); overlay.setProps({useDevicePixels: ratio(o.quality)}); } go(); return done;},
     stats: () => ({strokes: wind && o.wind ? calm() ? 'arrows' : QUALITY[drop ? 'low' : o.quality][1] : 0, count: wind && o.wind ? shown : 0, running: !!raf, wake: bend, sheet: which, theme: drawn, time, rate, drop, ratio: map.getPixelRatio(), pitch: map.getPitch(), terraces: relief.sets.filter(s => !s.gone).flatMap(s => s.data).reduce((m, d) => Math.max(m, d.n + 1), 0)})};
 }

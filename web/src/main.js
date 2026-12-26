@@ -20,7 +20,7 @@ const desk = () => innerWidth > 800; // Wide enough for the panel beside the map
 const rtl = () => prefs.lang === 'ar';
 const barH = () => $('.mast').offsetHeight, footH = () => desk() ? $('.fbar').offsetHeight : 0;
 const sheet = createSheet($('#stage'), {onClick: mapClick, metric: () => miles() ? [.621371, 'mi'] : [1, 'km']});
-sheet.setInset(() => desk() ? {[rtl() ? 'right' : 'left']: board.offsetWidth + 60 + legendKey.width(), [rtl() ? 'left' : 'right']: 60, top: barH() + 24, bottom: footH() + (coach?.on ? $('#coach').offsetHeight + 44 : 50)} : {top: barH() + 24, bottom: Math.min(innerHeight * .5, peek()) + 72, left: 24, right: 24});
+sheet.setInset(() => desk() ? {[rtl() ? 'right' : 'left']: board.offsetWidth + 60 + legendKey.width(), [rtl() ? 'left' : 'right']: 60, top: barH() + 24, bottom: footH() + (coach?.on ? $('#coach').offsetHeight + 44 : 50)} : {top: barH() + 24, bottom: Math.min(innerHeight * .5, peek()) + 72, [rtl() ? 'left' : 'right']: 68, [rtl() ? 'right' : 'left']: 24});
 
 // ---- Page changes: the headline, the area counter and the contours move from the old state to the new one ----
 // Only transform, opacity and clip-path are animated. The browser's default size animation is switched off in CSS.
@@ -97,7 +97,7 @@ let top = null;
 // The distance from the best guess that takes in 80% of the belief drawn on the map.
 function reach([lat, lon], cells) { const k = Math.cos(lat * Math.PI / 180), d = cells.map(c => [Math.hypot((c[0] - lat) * 110.57, (c[1] - lon) * 111.32 * k), c[2]]).sort((a, b) => a[0] - b[0]), all = d.reduce((s, c) => s + c[1], 0); let had = 0;
   for (const [km, w] of d) if ((had += w) >= all * .8) return km; return 0; }
-function peak(c, tried) { if (top) sheet.unpin([top]); top = null; if (!c.best || !c.cells.length) return; const s = `${t(tried ? 'peakt' : 'mk_peak')}\n${t('peakr', {d: dist(reach(c.best, c.cells))})}\n${t('fromn', {n: c.used}).replace(/[.。]\s*$/, '')}`; top = sheet.pin(c.best[0], c.best[1], 'peak', {label: s, name: s}); }
+function peak(c, tried) { if (top) sheet.unpin([top]); top = null; if (!c.best || !c.cells.length) return; const s = `${t(tried ? 'peakt' : 'mk_peak')}\n${t('peakr', {d: dist(reach(c.best, c.cells))})}\n${t('fromn', {n: c.used}).replace(/[.。]\s*$/, '')}`; top = sheet.pin(c.best[0], c.best[1], 'peak', {label: desk() ? s : s.split('\n')[0], name: s}); }
 
 // ---- One case ----
 const blew = w => w ? ' · ' + t('tipwind', {s: speed(w.speed), d: w.towards}) : '';
@@ -384,11 +384,8 @@ act('#trace', async () => { rewind(); });
 // Every answer is taken out in turn on the server. What comes back says only which way each one points, and how much.
 let spot8 = null; // The place that was asked about. Null means the best guess.
 const kmTo = (a, b) => Math.hypot((a.lat - b.lat) * 110.57, (a.lon - b.lon) * 111.32 * Math.cos(a.lat * Math.PI / 180));
-async function explain(at, quiet) { const c = cur, w = await api(`/api/cases/${c.id}/why` + (at ? `?lat=${at.lat}&lon=${at.lon}` : '')); if (cur !== c || $('#case').hidden || w.pulls.length !== c.reports.length) return; spot8 = at;
-  const all = c.reports.map((r, i) => ({r, pull: w.pulls[i], km: kmTo(w, r)})).filter(a => a.pull), side = (s, k) => { const l = all.filter(a => a.pull * s > 0).sort((a, b) => Math.abs(b.pull) - Math.abs(a.pull) || a.km - b.km); if (!l.length) return []; const h = document.createElement('h3'), ul = Object.assign(document.createElement('ul'), {className: 'rows'}); h.textContent = `${t(k)} (${num(l.length)})`; ul.append(...l.slice(0, 5).map(a => { const e = row(`${t(a.r.smell ? 's_yes' : 's_no')}, ${clock(a.r.t)} · ${dist(a.km)}`, t(Math.abs(a.pull) > 1 ? 'w_strong' : 'w_some')); e.className = a.r.smell ? 'y' : 'n'; e.onpointerenter = () => light(a.r); e.onpointerleave = () => light(null); return e; })); return [h, ul]; };
-  const few = c.reports.filter((r, i) => w.pulls[i] === 0).length, p = Object.assign(document.createElement('p'), {textContent: all.length ? few ? t('w_rest', {n: few}) : '' : t('w_none')});
-  $('#wshare').textContent = t('w_share', {p: w.share < .01 ? '<' + pct(.01) : pct(w.share)}); $('#wlist').replaceChildren(...side(1, 'w_for'), ...side(-1, 'w_away'), p);
-  sheet.clearMarks(); sheet.ring(sheet.main, w.lat, w.lon, 1, 'circle'); for (const a of all) sheet.link(sheet.main, [w.lat, w.lon], [a.r.lat, a.r.lon], `${a.pull > 0 ? 'for' : 'away'} p${Math.abs(a.pull)}`); if (!quiet) tick(); }
+async function explain(at, quiet) { const c = cur, [w, y] = await Promise.all([api(`/api/cases/${c.id}/why` + (at ? `?lat=${at.lat}&lon=${at.lon}` : '')), import('./why.js')]); if (cur !== c || $('#case').hidden || w.pulls.length !== c.reports.length) return; spot8 = at;
+  y.drawWhy(c, w, {sheet, row, light, kmTo}); if (!quiet) tick(); }
 async function askWhy(at) { trial.close(); pane('explore'); $('#why').dataset.busy = 1; $('#why').open = true; try { await explain(at); $('#why').scrollIntoView({block: 'start', behavior: still() ? 'auto' : 'smooth'}); } catch (e) { $('#why').open = false; throw e; } finally { delete $('#why').dataset.busy; } }
 $('#why').addEventListener('toggle', () => { if (!cur || $('#why').dataset.busy) return; if (!$('#why').open) { spot8 = null; if (trial.open) sheet.clearMarks(); else draw(cur); } else { trial.close(); explain(null).catch(e => tell('#wshare', e.message)); } });
 act('#whyb', () => askWhy(null));
@@ -560,7 +557,7 @@ let tourView = null; const deep = () => (tourView ?? prefs.relief) && !still() &
 function tilt() { const b = $('#tilt'), on = deep(); b.hidden = !sheet.engine; for (const x of b.children) x.setAttribute('aria-pressed', x.dataset.view === (on ? '3d' : '2d')); b.setAttribute('aria-disabled', still() || prefs.quality === 'low'); document.body.classList.toggle('relief', on && !!sheet.engine); sheet.tilt(on); }
 $('#tilt').onclick = e => { const want = e.target.closest('button')?.dataset.view; if (!want) return; if (still() || prefs.quality === 'low') return cap(t('flatonly'), 5000); if ((want === '3d') === deep()) return; tourView = null; sheet.point(null); prefs.relief = want === '3d'; mem.set('prefs', prefs); tick(); drawer(false); tilt(); cap(deep() ? t('higher') : '', 4000); };
 $('#caption button').onclick = closeHint;
-async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); secrets(); tourLabel(); windSync(); status(); legend(); trial.words(); legendKey.words(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) { redraw(); coach?.words(); } if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
+async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); secrets(); tourLabel(); windSync(); status(); legend(); trial.words(); legendKey.words(); await sheet.options(knobs()); if (['lang', 'units'].includes(k)) { redraw(); coach?.words(); } if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
 $$('[data-pref]>button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; if (prefs[k] === b.value) return; prefs[k] = b.value; tick(); k === 'look' ? recolour(b) : changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
 $('#sglass').oninput = e => { prefs.glass = Object.keys(GLASS)[e.target.value]; tick(); applyPrefs(); legend(); };
 // The screens are only drawn again if the language or the units actually change.
@@ -569,7 +566,7 @@ $('#slang').onchange = $('#mlang').onchange = e => { prefs.lang = e.target.value
 let offer = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; hide('#install', false); }); addEventListener('appinstalled', () => { offer = null; hide('#install'); });
 $('#install').onclick = async () => { const o = offer; offer = null; hide('#install'); await o?.prompt(); };
 // The wind tape, the footer and the way buttons move. Downloaded right after the first screen is up.
-let shell = null; import('./shell.js').then(s => shell = s.createShell({trial, sheet, still, tick, wheel, keys: () => theExtras().then(x => x.key('?'))})).catch(e => console.warn(e));
+let shell = null; import('./shell.js').then(s => shell = s.createShell({trial, sheet, still, tick, wheel, drawer, keys: () => theExtras().then(x => x.key('?'))})).catch(e => console.warn(e));
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
 $('#sforget').onclick = () => { mem.set('place', null); mem.set('follow', null); followed(); myPlace = null; if (home1) sheet.unpin([home1]); home1 = null; legend(); };
 $('#legend').addEventListener('beforetoggle', e => { if (e.newState === 'open') { $('#sdone').textContent = ''; legend(); paper(); } });

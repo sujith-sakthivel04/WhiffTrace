@@ -168,7 +168,7 @@
  "sealed": "Vorhersage versiegelt. Leute in den gestrichelten Kreisen sollten es in einer Stunde riechen.",
  "tracing": "Jedes „Gerochen“ wird gegen den Wind zurückverfolgt …",
  "overlap": "Achte darauf, wo sich die Spuren überlappen. Die Antworten „Reine Luft“ schließen dann Orte aus.",
- "simexample": "Ein simuliertes Beispiel. Tippe auf das Klemmbrett, um es auszuprobieren.",
+ "simexample": "Ein simuliertes Beispiel.",
  "yourplace": "Dein Ort",
  "st_no": "In den nächsten drei Stunden erreicht es diesen Ort wohl nicht.",
  "st_maybe": "Es könnte diesen Ort erreichen.",
@@ -419,5 +419,8 @@
   "other": "ein ungewöhnlicher Geruch"
  },
 "r_location": "Standort", "r_smelld": "Geruch im Detail", "r_timing": "Zeit & Notizen", "r_nearby": "Suchen in der Nähe", "r_submitted": "Gesendet", "r_sentview": "Das hast du gesendet", "r_saved": "Deine Meldung ist gespeichert.", "r_see": "Auf der Karte ansehen", "r_another": "Weitere Meldung hinzufügen", "rf_expo": "Drinnen oder draußen", "rf_outdoors": "Draußen", "rf_inopen": "Drinnen, Fenster offen", "rf_inshut": "Drinnen, Fenster zu", "rf_pattern": "Wie er auftritt", "rf_constant": "Dauerhaft", "rf_waves": "In Wellen", "rf_brief": "Nur kurz", "rf_fuel": "Treibstoff / Abgase", "rf_120": "vor 2 Std. oder länger", "rf_travel2": "In 2 Stunden oder mehr trägt der Wind die Luft mindestens {d} weit.", "rf_cond": "Bedingungen", "rf_calm": "Windstille / stehende Luft", "rf_breeze": "Leichte Brise", "rf_rain": "Nach Regen", "rf_fog": "Nebel / Dunst", "rf_feel": "Wirkung auf dich", "rf_none": "Keine", "rf_eyes": "Reizung in Augen/Hals", "rf_head": "Kopfschmerzen", "rf_nausea": "Übelkeit", "rf_optional": "freiwillig", "rf_landmark": "Orientierungspunkt oder Notiz", "rf_private": "Wird mit deiner Meldung gespeichert. Die App zeigt es niemandem.", "rf_bearing": "Richtung {b}°", "rf_windline": "Wind nach {t}° · Linie gegen den Wind {u}°", "rf_nowind": "Lege deinen Ort fest, um den Wind dort zu sehen.", "rf_angle": "Die wahrscheinlichste Stelle in der Nähe liegt {a}° neben deiner Linie gegen den Wind, {d} entfernt.", "rf_upline": "Deine Linie gegen den Wind zeigt nach {u}°.", "rf_card": "Vor dem Senden",
-"x_clean": "Nur die Karte", "x_keys": "Tastenkürzel", "x_new": "Neue Meldung", "x_3d": "2D- oder 3D-Karte", "x_secrets": "Geheimnisse gefunden: {n} von 3", "x_nose": "Bessere Nase als die App"
+"x_clean": "Nur die Karte", "x_keys": "Tastenkürzel", "x_new": "Neue Meldung", "x_3d": "2D- oder 3D-Karte", "x_secrets": "Geheimnisse gefunden: {n} von 3", "x_nose": "Bessere Nase als die App",
+ "tp_h": "Leicht zu übersehen",
+ "tp_touch": "Karte gedrückt halten für mehr",
+ "tp_mouse": "Rechtsklick auf die Karte für mehr"
 }

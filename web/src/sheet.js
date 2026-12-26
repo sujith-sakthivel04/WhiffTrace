@@ -183,7 +183,7 @@ export function createSheet(stage, {onClick, metric, label}) {
     free: () => { const p = {top: 40, bottom: 40, ...inset()}; return Math.max(120, cam.h - p.top - p.bottom); },
     clearPins() { unpin([...pins]); }, setInset(f) { inset = f; },
     wind(w) { wind = w; engine?.wind(w); }, gust() { engine?.gust(); },
-    zoom(d) { this.touched = true; engine ? engine.zoom(d) : look(cam.lat, cam.lon, Math.max(1, Math.min(16, cam.z + d))); }, north() { engine?.north(); }, halt() { engine?.halt(); }, rate(r) { engine?.rate(r); }, hold(v) { engine?.hold(v); }, options(o) { engine?.options(o); }, retheme() { for (const l of [main, yes, no]) l.area.again(); engine?.recolour(); },
+    zoom(d) { this.touched = true; engine ? engine.zoom(d) : look(cam.lat, cam.lon, Math.max(1, Math.min(16, cam.z + d))); }, north() { engine?.north(); }, halt() { engine?.halt(); }, rate(r) { engine?.rate(r); }, hold(v) { engine?.hold(v); }, options(o) { return engine?.options(o); }, retheme() { for (const l of [main, yes, no]) l.area.again(); engine?.recolour(); },
     attach(e) { engine = e; engine.wind(wind); engine.avoid(); }, moved(c) { Object.assign(cam, c); sync(); }
   };
   return api;
