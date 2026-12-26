@@ -2,6 +2,8 @@
 
 **Something stinks. Neighbours answer yes or no. WhiffTrace traces the wind back and shows where to look.**
 
+**Live app:** https://whifftrace.deployxa.online
+
 GenHacks 2026, Healthcare & Environmental track.
 
 ## How it works
@@ -37,7 +39,7 @@ For judges: two possible futures for one question, six questions against the app
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt -r requirements-dev.txt
 uvicorn app.main:app --reload                          # http://localhost:8000
-pytest -q
+python -m pytest -q
 ```
 The pages are already built into `app/dist`, so running or deploying the app needs no Node. To change them, edit `web/` and rebuild:
 ```bash
@@ -125,4 +127,4 @@ Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 300`
 Smell Pittsburgh and OdourCollect collect reports. The EU D-NOSES project and Italy's NOSE system trace odours back with professional dispersion models. WhiffTrace adds: choosing the next person to ask, using "no smell" answers, refusing weak cases, and predictions sealed in advance, all in a link with no install.
 
 ## Credits
-Data: CMU CREATE Lab Smell Pittsburgh dataset (BSD-3-Clause), Open-Meteo (CC BY 4.0), OpenStreetMap contributors and Overture Maps Foundation (ODbL). Libraries: FastAPI, NumPy, SQLAlchemy, httpx, MapLibre GL JS, deck.gl, PMTiles, Vite. Fonts: Plus Jakarta Sans, Bricolage Grotesque, Schibsted Grotesk, Azeret Mono, Instrument Serif, IBM Plex Mono, IBM Plex Sans and IBM Plex Sans Arabic (OFL). QR codes: qrcode-generator (MIT). **AI tools: Claude and Claude Code helped with the idea, code, design, translations and tests. ChatGPT reviewed the project and wrote the first versions of the challenge-question, sealed-receipt and availability experiments.** (GenHacks requires listing AI tools. Add any others you use.)
+Data: CMU CREATE Lab Smell Pittsburgh dataset (BSD-3-Clause), Open-Meteo (CC BY 4.0), OpenStreetMap contributors and Overture Maps Foundation (ODbL). Libraries: FastAPI, NumPy, SQLAlchemy, httpx, MapLibre GL JS, deck.gl, PMTiles, Vite. Fonts: Plus Jakarta Sans, Bricolage Grotesque, Schibsted Grotesk, Azeret Mono, Instrument Serif, IBM Plex Mono, IBM Plex Sans and IBM Plex Sans Arabic (OFL). QR codes: qrcode-generator (MIT). **AI tools: Claude and Claude Code helped with the idea, code, design, translations and tests. ChatGPT reviewed the project and wrote the first versions of the challenge-question, sealed-receipt and availability experiments.**
