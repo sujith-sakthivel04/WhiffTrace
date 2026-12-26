@@ -41,6 +41,11 @@ export function raster(cells, origin, step) {
   return {px, py, kx, rel, all, at};
 }
 
+// Where a first area grows from: a point at the middle of its innermost band, the same for every band.
+function seed(fields) {
+  const band = [...fields].reverse().find(f => f.some(v => v < 0)) || fields[0], c = band.reduce((b, v, i) => v < band[b] ? i : b, 0), ci = c % N, cj = c / N | 0;
+  const dot = new Float32Array(N * N); for (let k = 0; k < dot.length; k++) dot[k] = Math.hypot(k % N - ci, (k / N | 0) - cj) + .5; return fields.map(() => dot);
+}
 const print = () => document.documentElement.dataset.theme === 'print';
 export const still = () => document.documentElement.dataset.still === '1';
 let made = 0;
@@ -67,17 +72,19 @@ export class Contours {
   // Draws the same area again after a change of theme.
   again() { if (this.last) { const [c, o, p, x] = this.last; this.now = null; this.set(c, o, p, {...x, jump: true}); } }
   set(cells, origin, plot, opts = {}) {
-    const {step = .5, ghost = null, jump = false, ms = 950} = opts; this.last = [cells, origin, plot, opts]; this.g.parentNode.classList.toggle('flat', !print());
+    const {step = .5, ghost = null, jump = false, ms = 950, delay = 0} = opts; this.last = [cells, origin, plot, opts]; this.g.parentNode.classList.toggle('flat', !print());
     cancelAnimationFrame(this.raf); const ref = origin.lat + ',' + origin.lon + ',' + step + print(), kx = 111.32 * Math.cos(origin.lat * Math.PI / 180);
     const at = (F, [i, j]) => { const p = plot(origin.lat + (R - j + F.py) * step / 110.57, origin.lon + (i - R + F.px) * step / kx); return p[0].toFixed(1) + ' ' + p[1].toFixed(1); };
     const d = (F, f) => rings(f).map(r => 'M' + r.map(p => at(F, p)).join('L') + 'Z').join('');
     this.ghost.setAttribute('d', ghost?.length ? (G => d(G, G.f[0]))(this.fields(ghost, origin, step)) : '');
     if (!cells.length) { this.now = null; this.g.style.opacity = 0; [...this.soft, ...this.fill, ...this.line].forEach(p => p.setAttribute('d', '')); return; }
-    const to = this.fields(cells, origin, step), fresh = !this.now || this.ref !== ref, from = fresh ? to.f.map((f, n) => f.map(v => v - 5 + n)) : this.now; this.ref = ref;
-    const paint = k => { const e = 1 - (1 - k) ** 3, f = to.f.map((b, n) => k >= 1 ? b : b.map((v, i) => from[n][i] + (v - from[n][i]) * e)), D = f.map(x => d(to, x)); this.now = f;
+    const to = this.fields(cells, origin, step), fresh = !this.now || this.ref !== ref, from = fresh ? seed(to.f) : this.now; this.ref = ref;
+    // A first area starts its outer band first, and each band inside follows.
+    const ease = (k, n) => 1 - (1 - (fresh ? Math.max(0, Math.min(1, (k - n * .14) / .58)) : k)) ** 3;
+    const paint = k => { const f = to.f.map((b, n) => { const e = ease(k, n); return e >= 1 ? b : b.map((v, i) => from[n][i] + (v - from[n][i]) * e); }), D = f.map(x => d(to, x)); this.now = f;
       const flat = !print(); this.soft.forEach((p, n) => p.setAttribute('d', flat ? D[n] || '' : ''));
-      this.fill.forEach((p, n) => p.setAttribute('d', flat ? '' : D[n] + (D[n + 1] || ''))); this.line.forEach((p, n) => p.setAttribute('d', D[n] || '')); this.g.style.opacity = fresh ? e : 1; };
+      this.fill.forEach((p, n) => p.setAttribute('d', flat ? '' : D[n] + (D[n + 1] || ''))); this.line.forEach((p, n) => p.setAttribute('d', D[n] || '')); this.g.style.opacity = fresh ? Math.min(1, k * 4) : 1; };
     if (jump || still()) return paint(1);
-    const t0 = performance.now(), run = t => { const k = Math.min(1, (t - t0) / ms); paint(Math.max(0, k)); if (k < 1) this.raf = requestAnimationFrame(run); }; paint(0); this.raf = requestAnimationFrame(run);
+    const t0 = performance.now() + (fresh ? delay : 0), run = t => { const k = Math.min(1, (t - t0) / ms); paint(Math.max(0, k)); if (k < 1) this.raf = requestAnimationFrame(run); }; paint(0); this.raf = requestAnimationFrame(run);
   }
 }

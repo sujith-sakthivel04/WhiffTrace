@@ -53,7 +53,7 @@ export function windPanel({pill, sheet, caseNow, show}) {
 
 // What each mark means. Pointing at a line, or pressing it, makes that layer stand out and fades the rest.
 const KEYS = ['zone', 'b1', 'b2', 'b3', 'yes', 'no', 'peak', 'probe'];
-export function mapKey() {
+export function mapKey(moved) {
   const box = $('#mapkey'), btn = $('#mkbtn'), list = $('#mklist'); let held = '';
   const focus = k => { document.body.dataset.focus = k; if (!k) delete document.body.dataset.focus; };
   for (const k of KEYS) {
@@ -62,15 +62,22 @@ export function mapKey() {
     b.onpointerenter = b.onfocus = () => focus(k); b.onpointerleave = b.onblur = () => focus(held);
     b.onclick = () => { held = held === k ? '' : k; $$('button', list).forEach(x => x.setAttribute('aria-pressed', x.dataset.k === held)); focus(held); };
   }
-  let pressed = false;
+  // It stays closed until there is a likely area or it is pressed. What the reader chose by hand is left alone.
+  let pressed = false, chose = null;
   const openUp = v => { list.hidden = !v; btn.setAttribute('aria-expanded', v); };
-  btn.onclick = () => { pressed = list.hidden; openUp(list.hidden); };
+  const press = () => { chose = pressed = list.hidden; openUp(list.hidden); moved?.(); };
+  btn.onclick = press;
   // A window narrowed to phone size has no room to leave it open.
   matchMedia('(max-width:800px)').addEventListener('change', e => e.matches && openUp(false));
-  openUp(innerWidth >= 1100 && innerHeight >= 700);
+  openUp(false);
   return {
+    press,
+    // There is a likely area, or there no longer is one.
+    area(has) { openUp(chose ?? (has && innerWidth >= 1100 && innerHeight >= 700)); },
+    // How much of the map's side the open key takes.
+    width: () => !list.hidden && innerWidth > 800 ? list.offsetWidth + 16 : 0,
     // Escape closes a key that was opened by hand. It says whether it did.
-    shut() { if (!pressed || list.hidden) return false; pressed = false; openUp(false); return true; },
+    shut() { if (!pressed || list.hidden) return false; pressed = chose = false; openUp(false); moved?.(); return true; },
     clear() { held = ''; $$('button', list).forEach(x => x.setAttribute('aria-pressed', 'false')); focus(''); },
     // Survey Print draws its bands at other steps, so the numbers follow the theme.
     words() {

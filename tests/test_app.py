@@ -341,7 +341,7 @@ def test_every_language_has_every_line():
     for lang, w in words.items():
         assert set(w) == set(words["en"]) and set(w["k"]) == set(words["en"]["k"]), lang
         assert all(v and slots(v) == slots(words["en"][k]) for k, v in w.items() if k != "k"), lang
-    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "src/poster.js", "src/guide.js", "src/room.js", "src/city.js", "src/progress.js", "src/inspect.js", "src/tour.js", "index.html", "volunteer.html", "poster.html", "inspect.html"))
+    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "src/poster.js", "src/guide.js", "src/room.js", "src/city.js", "src/progress.js", "src/inspect.js", "src/tour.js", "src/game.js", "src/replay.js", "src/proof.js", "index.html", "volunteer.html", "poster.html", "inspect.html"))
     used = set(re.findall(r"""(?:\bt\('|data-[tl]=")(\w+)""", code))
     assert len(used) > 50 and used <= set(words["en"]), used - set(words["en"])
     # Every language the pages offer must be accepted when a volunteer joins.

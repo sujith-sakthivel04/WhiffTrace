@@ -71,16 +71,16 @@ export function createSheet(stage, {onClick, metric, label}) {
     const [f, u] = metric(), per = 40075.017 * Math.cos(cam.lat * RAD) / (512 * 2 ** cam.z) * f, nice = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find(n => n / per > 55) || 5000;
     const bar = $('#scale', stage); bar.style.width = nice / per + 'px'; bar.textContent = nice + ' ' + u;
   }
-  function look(lat, lon, z, still) { fitted = null; Object.assign(cam, {lat, lon, z}); if (engine) engine.look(cam, still); else sync(); }
+  function look(lat, lon, z, still, soft) { fitted = null; Object.assign(cam, {lat, lon, z}); if (engine) engine.look(cam, still, soft); else sync(); }
   // pad overrides the insets, to put the middle of the frame somewhere in particular.
-  function fit([[s, w], [n, e]], still, room = 0, pad = null) {
+  function fit([[s, w], [n, e]], still, room = 0, pad = null, soft = false) {
     const p = {top: 40, right: 40, bottom: 40, left: 40, ...inset(), ...pad?.()}; p.top += room;
     const W = Math.max(80, cam.w - p.left - p.right), H = Math.max(80, cam.h - p.top - p.bottom);
     // Tilted, the ground looks shorter from top to bottom, and the near edge looks wider.
     const deep = tilted && engine, z = Math.min(16, Math.log2(Math.min(W / (X(e, 0) - X(w, 0)) * (deep ? .84 : 1), H / (Y(s, 0) - Y(n, 0)) * (deep ? 1.08 : 1))));
-    if (deep) { const t = engine.aim({lat: LAT((Y(s, z) + Y(n, z)) / 2, z), lon: (e + w) / 2}, [(p.left - p.right) / 2, (p.top - p.bottom) / 2 + H * .03], z); look(t.lat, t.lon, t.z, still); fitted = [[[s, w], [n, e]], room, pad]; return; }
+    if (deep) { const t = engine.aim({lat: LAT((Y(s, z) + Y(n, z)) / 2, z), lon: (e + w) / 2}, [(p.left - p.right) / 2, (p.top - p.bottom) / 2 + H * .03], z); look(t.lat, t.lon, t.z, still, soft); fitted = [[[s, w], [n, e]], room, pad]; return; }
     const cx = (X(e, z) + X(w, z)) / 2 - (p.left - p.right) / 2, cy = (Y(s, z) + Y(n, z)) / 2 - (p.top - p.bottom) / 2;
-    look(LAT(cy, z), LON(cx, z), z, still); fitted = [[[s, w], [n, e]], room, pad];
+    look(LAT(cy, z), LON(cx, z), z, still, soft); fitted = [[[s, w], [n, e]], room, pad];
   }
   // A new window size frames the same places again, unless the person has moved the map. Small height changes are only a phone's address bar.
   let framed = null, later = 0;
@@ -106,9 +106,20 @@ export function createSheet(stage, {onClick, metric, label}) {
     p.wide = l ? el.querySelector('b').offsetWidth + 16 : 0; p.tall = l ? el.querySelector('b').offsetHeight : 0; p.rise = l ? el.querySelector('b').offsetTop : 0; const q = project(lat, lon, p.up); el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; if (l) sync();
     if (tip) { el.onpointerenter = el.onfocus = () => point(p); el.onpointerleave = el.onblur = () => active === p && point(null); }
     if (click) el.onclick = e => { e.stopPropagation(); click(e); }; else if (tip) el.onclick = e => { e.stopPropagation(); point(p); };
-    return p;
+    engine?.avoid(); return p;
   }
-  function unpin(list) { for (const p of list) { p.el.remove(); if (active === p) point(null); if (spot === p) tag(null); } pins = pins.filter(p => !list.includes(p)); }
+  function unpin(list) { for (const p of list) { p.el.remove(); if (active === p) point(null); if (spot === p) tag(null); } pins = pins.filter(p => !list.includes(p)); engine?.avoid(); }
+  // The places on screen that names on the map should keep out of.
+  function taken() {
+    const s = stage.getBoundingClientRect(), out = [];
+    // The small dots of neighbours not yet asked are left out: there are so many that the town names would go.
+    for (const p of pins) { if (p.el.classList.contains('person')) continue; const q = project(p.lat, p.lon, p.up), ring = p.el.classList.contains('peak') ? 11 : 0;
+      for (const e of p.el.children) { if (!e.offsetWidth) continue; const label = e.tagName === 'B', dy = label && e.style.transform ? parseFloat(e.style.transform.slice(11)) || 0 : 0, more = label ? 0 : ring;
+        out.push({x: q.x + e.offsetLeft - more, y: q.y + e.offsetTop + dy - more, w: e.offsetWidth + 2 * more, h: e.offsetHeight + 2 * more}); } }
+    for (const id of ['#board', '#mapkey', '.mast']) { const r = document.querySelector(id)?.getBoundingClientRect(); if (!r?.width) continue; const x = r.left - s.left, y = r.top - s.top;
+      out.push({x: x - 6, y, w: 12, h: r.height}, {x: x + r.width - 6, y, w: 12, h: r.height}, {x, y: y - 6, w: r.width, h: 12}, {x, y: y + r.height - 6, w: r.width, h: 12}); }
+    return out;
+  }
   function point(p) {
     if (active) active.el.classList.remove('active'); active = p; callout.hidden = !p; if (!p) return;
     p.el.classList.add('active'); callout.textContent = p.tip; place();
@@ -161,7 +172,7 @@ export function createSheet(stage, {onClick, metric, label}) {
   const clearMarks = () => { for (const l of [main, yes, no]) l.under.replaceChildren(); };
 
   const api = {
-    touched: false, cam, main, yes, no, project, unproject, flat, flatten, warp, tag, fit, look, pin, unpin, point, setTrails, back, ring, link, clearMarks, sync,
+    touched: false, cam, main, yes, no, project, unproject, flat, flatten, warp, tag, taken, fit, look, pin, unpin, point, setTrails, back, ring, link, clearMarks, sync,
     get pins() { return pins; }, get engine() { return engine; },
     origin(lat, lon) { if (lat === origin.lat && lon === origin.lon) return; origin = {lat, lon}; sync(); },
     draw(l, cells, o = {}) { l.area.set(cells, origin, plot, o); const s = o.step || .5; l.data = {cells, origin, step: s, ghost: o.ghost}; if (o.ghost) l.data.marks = l === no && yes.data?.ghost === o.ghost ? yes.data.marks : {ghost: o.ghost, circle: o.circle, origin, step: s}; if (l === main && !fork) relief(); },
@@ -173,7 +184,7 @@ export function createSheet(stage, {onClick, metric, label}) {
     clearPins() { unpin([...pins]); }, setInset(f) { inset = f; },
     wind(w) { wind = w; engine?.wind(w); },
     zoom(d) { this.touched = true; engine ? engine.zoom(d) : look(cam.lat, cam.lon, Math.max(1, Math.min(16, cam.z + d))); }, north() { engine?.north(); }, halt() { engine?.halt(); }, rate(r) { engine?.rate(r); }, hold(v) { engine?.hold(v); }, options(o) { engine?.options(o); }, retheme() { for (const l of [main, yes, no]) l.area.again(); engine?.recolour(); },
-    attach(e) { engine = e; engine.wind(wind); }, moved(c) { Object.assign(cam, c); sync(); }
+    attach(e) { engine = e; engine.wind(wind); engine.avoid(); }, moved(c) { Object.assign(cam, c); sync(); }
   };
   return api;
 }

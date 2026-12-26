@@ -41,7 +41,7 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   // Pick the sheet that covers the view: our own archive, else the wider world. If neither loads, the plain paper stays.
   const sheetStyle = () => which === 'local' ? local(ARCHIVE, o.theme, o.calm) : printed(world, o.theme, o.calm); let drawn = '';
   // A new theme repaints the layers that are there. If the sheet is still arriving, it is repainted when it lands.
-  async function retheme() { const want = o.theme; if (drawn === want || !drawn) return; await Promise.all((want === 'print' ? PRINT : FLAT).map(f => document.fonts.load(f))).catch(() => {}); if (want !== o.theme || !map.style?._loaded || !map.getStyle()?.layers.length) return; drawn = want; repaint(map, sheetStyle()); }
+  async function retheme() { const want = o.theme; if (drawn === want || !drawn) return; await Promise.all((want === 'print' ? PRINT : FLAT).map(f => document.fonts.load(f))).catch(() => {}); if (want !== o.theme || !map.style?._loaded || !map.getStyle()?.layers.length) return; drawn = want; repaint(map, sheetStyle(), o.still ? 0 : 300); }
   map.on('style.load', retheme);
   const named = () => { for (const id of PLACES) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', o.names === false ? 'none' : 'visible'); };
   map.on('style.load', named);
@@ -52,6 +52,20 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   }
   map.on('moveend', choose); choose();
   map.on('error', () => {});
+  // ---- Names keep clear ----
+  // Markers, their labels and the edges of the panels each hold their place with an invisible picture. The layer is
+  // drawn last, so it is placed first, and the names on the map give way to it.
+  let asked = 0; const nothing = {type: 'FeatureCollection', features: []};
+  function avoid() { clearTimeout(asked); asked = setTimeout(space, 120); }
+  function space() {
+    if (dead || !map.style?._loaded) return avoid();
+    if (!map.getSource('clear')) { map.addSource('clear', {type: 'geojson', data: nothing}); map.addLayer({id: 'clear', type: 'symbol', source: 'clear', layout: {'icon-image': ['get', 'i'], 'icon-anchor': 'top-left', 'icon-allow-overlap': true, 'icon-padding': 1}}); }
+    const features = sheet.taken().map(r => { const w = Math.max(4, Math.ceil(r.w / 4) * 4), h = Math.max(4, Math.ceil(r.h / 4) * 4), i = `clear${w}x${h}`; if (!map.hasImage(i)) map.addImage(i, {width: w, height: h, data: new Uint8Array(w * h * 4)});
+      const at = map.unproject([r.x, r.y]); return {type: 'Feature', properties: {i}, geometry: {type: 'Point', coordinates: [at.lng, at.lat]}}; });
+    map.getSource('clear').setData({type: 'FeatureCollection', features});
+  }
+  map.on('style.load', avoid); map.on('moveend', avoid);
+  for (const s of ['#board', '#mapkey']) { const e = document.querySelector(s); if (e) new ResizeObserver(avoid).observe(e); }
   // ---- Tilt ----
   // The same camera sums that deck.gl uses, so markers, terraces and wind all land on the same spot.
   let tilted = false, turn = TURN; const view = (lon, lat, zoom, pitch, bearing) => new WebMercatorViewport({width: sheet.cam.w, height: sheet.cam.h, longitude: lon, latitude: lat, zoom, pitch, bearing});
@@ -59,7 +73,7 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   map.on('move', moved); map.on('click', e => onClick({lat: e.lngLat.lat, lon: e.lngLat.lng}));
 
   // ---- Ink wind ----
-  let shown = 0, wind = null, rate = 1, aim = 1, time = 40, raf = 0, last = 0, held = false, seen = true, pointer = [-999, -999], bend = 0, near = 0, slow = 0, frames = 0, drop = false;
+  let shown = 0, wind = null, leaving = null, fade = 1, rate = 1, aim = 1, time = 40, raf = 0, last = 0, held = false, seen = true, pointer = [-999, -999], bend = 0, near = 0, slow = 0, frames = 0, drop = false;
   // The strokes drift by adding up small steps, so a new wind turns them without making them jump.
   let target = [-999, -999], stirred = 0, air = null, travel = null, drift = [0, 0], home = null;
   const still = matchMedia('(prefers-reduced-motion:reduce)');
@@ -68,17 +82,24 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   const calm = () => o.still || still.matches, relief = new Relief(); relief.changed = () => { if (!raf) draw(); };
   // The ground that can be seen when tilted, in flat pixels. It depends only on the window size, so strokes never jump while the map moves.
   let field = null; const ground = () => { const {w, h} = sheet.cam; if (field?.w === w && field.h === h) return field; const v = view(0, 0, 10, TILT, turn), px = 512 * 2 ** 10 / 360, c = [[0, 0], [w, 0], [0, h], [w, h]].map(p => v.unproject(p)), x = c.map(p => p[0] * px + w / 2), y = c.map(p => h / 2 - p[1] * px), org = [Math.min(...x) - 80, Math.min(...y) - 80]; return field = {w, h, org, tile: [Math.max(...x) + 80 - org[0], Math.max(...y) + 80 - org[1]]}; };
+  // Where the likely area is, as a circle on the flat drawing. It is worked out again only for a new area.
+  let holeOf = null, holeAt = null;
+  function hole() {
+    const d = sheet.main.data; if (d !== holeOf) { holeOf = d; holeAt = null; const cells = d?.cells || [], top = cells.reduce((a, c) => Math.max(a, c[2]), 0), near = cells.filter(c => c[2] >= top * .25), n = near.reduce((a, c) => a + c[2], 0);
+      if (n) { const lat = near.reduce((a, c) => a + c[0] * c[2], 0) / n, lon = near.reduce((a, c) => a + c[1] * c[2], 0) / n, kx = 111.32 * Math.cos(lat * Math.PI / 180), far = near.reduce((a, c) => a + c[2] * (((c[0] - lat) * 110.57) ** 2 + ((c[1] - lon) * kx) ** 2), 0) / n; holeAt = {lat, lon, km: Math.max(.4, Math.sqrt(far) * 1.6)}; } }
+    if (!holeAt) return [0, 0, 0, 0]; const a = sheet.flat(holeAt.lat, holeAt.lon); return [a.x, a.y, a.y - sheet.flat(holeAt.lat + holeAt.km / 110.57, holeAt.lon).y, 0];
+  }
   function draw() {
     // Strokes follow the ground when the map is moved, and stay put when it is only zoomed.
     { const {w, h, lat, lon} = sheet.cam; if (home && home.w === w && home.h === h) { const q = sheet.flat(home.lat, home.lon); drift = [drift[0] + q.x - w / 2, drift[1] + q.y - h / 2]; } home = {lat, lon, w, h}; }
-    const live = wind && o.wind, model = relief.layers(); if (!live) return overlay.setProps({layers: model});
-    const flow = active() && air || wind, w = sheet.cam.w, h = sheet.cam.h, deep = tilted || !!sheet.cam.view, room = deep ? ground() : {org: [-80, -80], tile: [w + 160, h + 160]}, m = sheet.warp(), [share, gap] = DENSITY[o.density] || DENSITY.balanced, at = bend > .001 && deep && sheet.cam.view ? sheet.flatten(...pointer) : pointer, n = QUALITY[drop ? 'low' : o.quality][1], [r, g, b, v] = windInk(o.theme);
-    const ink = {color: [r / 255, g / 255, b / 255, deep ? .28 : calm() ? .5 : o.calm ? v * CASE_WIND : v], size: [w, h], pan: drift.map((v, i) => v % room.tile[i]), travel: travel || heading(flow).map(v => v * pace(flow) * time), dir: heading(flow), pointer: at, ...room, m0: [...m[0], 0], m1: [...m[1], 0], m2: [...m[2], 0], time, speed: pace(flow), len: calm() ? 30 : 40 + Math.min(9, flow.speed) * 14, width: 2.2, bend, arrows: calm() ? 1 : 0, gap};
+    const blow = wind || leaving, live = blow && o.wind, model = relief.layers(); if (!live) return overlay.setProps({layers: model});
+    const flow = active() && air || blow, fine = o.theme !== 'print', w = sheet.cam.w, h = sheet.cam.h, deep = tilted || !!sheet.cam.view, room = deep ? ground() : {org: [-80, -80], tile: [w + 160, h + 160]}, m = sheet.warp(), [share, gap] = DENSITY[o.density] || DENSITY.balanced, at = bend > .001 && deep && sheet.cam.view ? sheet.flatten(...pointer) : pointer, n = QUALITY[drop ? 'low' : o.quality][1], [r, g, b, v] = windInk(o.theme);
+    const ink = {color: [r / 255, g / 255, b / 255, (deep ? .28 : calm() ? .5 : o.calm ? v * CASE_WIND : v) * fade], hole: fine ? hole() : [0, 0, 0, 0], fine: fine ? 1 : 0, size: [w, h], pan: drift.map((v, i) => v % room.tile[i]), travel: travel || heading(flow).map(v => v * pace(flow) * time), dir: heading(flow), pointer: at, ...room, m0: [...m[0], 0], m1: [...m[1], 0], m2: [...m[2], 0], time, speed: pace(flow), len: calm() ? 30 : fine ? 70 + Math.min(9, flow.speed) * 22 : 40 + Math.min(9, flow.speed) * 14, width: fine && !calm() ? 1.8 : 2.2, bend, arrows: calm() ? 1 : 0, gap};
     // The setting is the most strokes a big screen gets. Small screens get fewer, so the map stays readable.
-    const count = shown = calm() ? (Math.ceil(w / gap) + 1) * (Math.ceil(h / gap) + 1) : Math.round(share * Math.min(n, Math.round(n * Math.min(1, w * h / 7e5) * (deep ? 1.8 : 1))));
+    const count = shown = calm() ? (Math.ceil(w / gap) + 1) * (Math.ceil(h / gap) + 1) : Math.round(share * (fine ? .85 : 1) * Math.min(n, Math.round(n * Math.min(1, w * h / 7e5) * (deep ? 1.8 : 1))));
     overlay.setProps({layers: [new InkLayer({id: 'ink', data: [0], ink, count, still: calm()}), ...model]});
   }
-  const active = () => wind && o.wind && !calm() && !document.hidden && seen && !dead;
+  const active = () => (wind || leaving) && o.wind && !calm() && !document.hidden && seen && !dead;
   function loop(t) {
     raf = 0; if (!active()) return; const dt = Math.min(.05, (t - last) / 1000); if (last && t - last < 400) { frames++; slow += t - last; } last = t;
     // On Auto, a phone that cannot keep up gets the light setting without being asked.
@@ -86,7 +107,10 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
     rate += (aim - rate) * Math.min(1, dt * 7); time += dt * rate;
     // A changed wind swings round over about a third of a second.
     const ease = tau => 1 - Math.exp(-dt / tau);
-    if (!air) air = {...wind}; else { air.towards += (((wind.towards - air.towards) % 360 + 540) % 360 - 180) * ease(.12); air.speed += (wind.speed - air.speed) * ease(.12); }
+    // The strokes come and go over 400 ms.
+    if (wind) fade = Math.min(1, fade + dt / .4); else if ((fade -= dt / .4) <= 0) { fade = 0; leaving = null; return draw(); }
+    const blow = wind || leaving;
+    if (!air) air = {...blow}; else { air.towards += (((blow.towards - air.towards) % 360 + 540) % 360 - 180) * ease(.12); air.speed += (blow.speed - air.speed) * ease(.12); }
     const step = heading(air).map(v => v * pace(air)); travel = travel ? travel.map((v, i) => v + step[i] * dt * rate) : step.map(v => v * time);
     // The wake rises at once while the pointer moves, and has died away about 450 ms after it stops or leaves.
     if (!held) { const on = near && !map.isMoving() && t - stirred < 100; bend += ((on ? 1 : 0) - bend) * ease(on ? .06 : .12); pointer = pointer.map((v, i) => v + (target[i] - v) * ease(.04)); }
@@ -104,13 +128,14 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   map.on('remove', () => dead = true);
 
   return {map,
-    look(k, now) { const to = {center: [k.lon, k.lat], zoom: k.z, pitch: tilted ? TILT : 0, bearing: tilted ? turn : 0}, tipping = Math.abs(map.getPitch() - to.pitch) > 1; now || o.still ? map.jumpTo(to) : map.easeTo({...to, duration: tipping ? 1100 : 650, easing: k => 1 - (1 - k) ** 3}); },
+    look(k, now, soft) { const to = {center: [k.lon, k.lat], zoom: k.z, pitch: tilted ? TILT : 0, bearing: tilted ? turn : 0}, tipping = Math.abs(map.getPitch() - to.pitch) > 1; now || o.still ? map.jumpTo(to) : map.easeTo({...to, duration: soft ? 900 : tipping ? 1100 : 650, easing: soft ? k => k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2 : k => 1 - (1 - k) ** 3}); },
     // Where the camera must look so that a place shows up this many pixels away from the middle of the tilted view.
     aim(t, [x, y], z) { const v = view(t.lon, t.lat, z, TILT, turn), g = v.unproject([sheet.cam.w / 2 + x, sheet.cam.h / 2 + y]); return {lon: 2 * t.lon - g[0], lat: 2 * t.lat - g[1], z}; },
     tilt(v) { tilted = v; turn = TURN; field = null; },
     zoom(d) { map.easeTo({zoom: map.getZoom() + d, duration: o.still ? 0 : 260}); }, north() { turn = 0; field = null; }, halt() { map.stop(); },
     model(d, marks) { const eye = {km: 40075.017 * Math.cos(sheet.cam.lat * Math.PI / 180) / (512 * 2 ** sheet.cam.z), free: sheet.free()}, a = relief.show(d, eye), b = relief.ground(marks, eye); if ((a || b) && !raf) draw(); return a; }, raise(v) { if (!relief.raise(v)) return false; if (!raf) draw(); return true; }, height: (lat, lon) => relief.height(lat, lon), recolour() { relief.look(); if (!raf) draw(); },
-    resize() { map.resize(); if (!raf) draw(); }, wind(w) { wind = w; go(); }, rate(r) { aim = r; }, hold(v) { held = v; },
+    resize() { map.resize(); if (!raf) draw(); avoid(); }, avoid,
+    wind(w) { if (w) { if (!wind) { fade = calm() ? 1 : 0; air = null; } leaving = null; } else if (wind) { leaving = calm() ? null : wind; fade = leaving ? fade : 1; } wind = w; go(); }, rate(r) { aim = r; }, hold(v) { held = v; },
     options(n) { const q = n.quality !== o.quality, c = !!n.calm !== !!o.calm; o = {...o, ...n}; retheme(); named(); if (c && drawn === o.theme && map.style?._loaded) hush(map, o.theme, o.calm); if (q) { drop = false; frames = slow = 0; map.setPixelRatio(ratio(o.quality)); overlay.setProps({useDevicePixels: ratio(o.quality)}); } go(); },
     stats: () => ({strokes: wind && o.wind ? calm() ? 'arrows' : QUALITY[drop ? 'low' : o.quality][1] : 0, count: wind && o.wind ? shown : 0, running: !!raf, wake: bend, sheet: which, theme: drawn, time, rate, drop, ratio: map.getPixelRatio(), pitch: map.getPitch(), terraces: relief.sets.filter(s => !s.gone).flatMap(s => s.data).reduce((m, d) => Math.max(m, d.n + 1), 0)})};
 }
