@@ -175,7 +175,7 @@ html:is([lang=ar],[lang=zh],[lang=ja],[lang=ko]) :is(.headline,.fold h2){letter-
 @keyframes stamp{from{transform:scale(1.9) rotate(-12deg);opacity:.2}}@keyframes inked{from{opacity:.4}to{opacity:0}}
 
 /* Ticker tape: every report in order. Edge marks show when there is more to scroll to. */
-.tape{border:solid var(--line);border-width:1px 0;margin:4px calc(-1*var(--pad)) 16px;background:var(--paper)}
+.tape{border:solid var(--line);border-width:1px 0;margin:4px calc(-1*var(--pad)) 16px}
 #ticker{display:flex;list-style:none;margin:0;padding:0;overflow-x:auto;scrollbar-width:none;container-type:scroll-state;scroll-snap-type:x proximity}
 #ticker li{flex:none;border-inline-end:1px dashed var(--contour);scroll-snap-align:end}#ticker button{display:block;padding:8px 14px;border:0;background:none;text-align:start;font-size:.76rem;line-height:1.45}#ticker button:hover{background:var(--well)}#ticker b{color:var(--soft)}#ticker em{font-style:normal;font-weight:600;text-transform:uppercase}#ticker .y em{color:var(--stamp)}#ticker .n em{color:var(--clear)}#ticker span{display:block;white-space:nowrap}
 #ticker:before,#ticker:after{content:"";position:sticky;flex:none;width:0;z-index:2;opacity:0;transition:opacity .2s;pointer-events:none}#ticker:before{left:0;box-shadow:0 0 0 2px var(--stamp)}#ticker:after{right:0;box-shadow:0 0 0 2px var(--stamp)}
@@ -267,7 +267,6 @@ section:not([hidden]) .headline{view-transition-name:headline}section:not([hidde
 [data-theme=print] .cmp thead th,[data-theme=print] .links,[data-theme=print] .tick{--line:#17191A}
 @media(max-width:800px){#board{border-radius:var(--r) var(--r) 0 0}[data-theme=print] #board{border-radius:0}:root:not([data-theme=print]) #grip i{width:40px;height:4px;border:0;border-radius:2px;background:var(--track)}}
 :root:not([data-theme=print]) .seg button{font-size:.88rem;padding:6px 4px}
-:root:not([data-theme=print]) #legend{background:var(--solid)}
 
 /* ---- Small phones: the badge becomes a dot beside the name. The word moves to the top of the drawer. ---- */
 @media(max-width:419.98px){#simtag{position:relative;flex:none;width:10px;height:10px;padding:0;border:0;border-radius:50%;background:var(--stamp);font-size:0}#simtag[data-t=live]{background:var(--ink)}#simtag:before{content:"";position:absolute;inset:-14px}
@@ -297,8 +296,8 @@ html:is([lang=ar],[lang=zh],[lang=ja],[lang=ko]):not([data-theme=print]) :is(h1,
 :root:not([data-theme=print]) :is(#tilt button,#tilt:before){border-radius:999px}
 :root:not([data-theme=print]) :is(#windtag,.tab,#caption,#tour){border-color:transparent}
 :root:not([data-theme=print]) #dock{border-color:transparent;border-radius:999px;box-shadow:var(--lift)}
-:root:not([data-theme=print]) .stamp{background:var(--field)}:root:not([data-theme=print]) :is(.fates button,select){border-color:transparent;background:var(--field)}:root:not([data-theme=print]) .fates [aria-pressed=true]{border-color:var(--ink)}
-:root:not([data-theme=print]) .verdict{border-width:0 0 0 3px;border-inline-start:3px solid var(--stamp);background:var(--field)}
+:root:not([data-theme=print]) :is(.fates button,select){border-color:transparent;background:var(--btn)}:root:not([data-theme=print]) .fates [aria-pressed=true]{border-color:var(--ink)}
+:root:not([data-theme=print]) .verdict{border-width:0 0 0 3px;border-inline-start:3px solid var(--stamp);background:var(--tint)}
 /* Segmented choices: one pill slides under the chosen button. */
 :root:not([data-theme=print]) .seg{position:relative;isolation:isolate;padding:3px;border:0;background:var(--well);border-radius:12px}
 :root:not([data-theme=print]) #tilt.seg{border-radius:999px;background:var(--sheet)}:root:not([data-theme=print]) #tilt.seg:before{background:var(--ink);border-radius:999px}
@@ -317,8 +316,6 @@ html[dir=rtl]:not([data-theme=print]) .seg:not(#tilt):before{left:auto;right:3px
 @media(prefers-reduced-motion:reduce){:root:not([data-theme=print]) *,:root:not([data-theme=print]) *:before,:root:not([data-theme=print]) *:after{transition:none!important}}
 .tab{white-space:nowrap;transition:opacity .2s}.tab.noroom{opacity:0}
 .pin.flip b{left:auto;right:15px}
-/* Text on the clipboard stays clear of the map lettering behind it. */
-:root:not([data-theme=print]) #board{background:var(--solid)}
 /* Short phones keep the compass and probe. Zoom is a pinch. */
 @media(max-width:800px) and (max-height:619.98px){#zin,#zout{display:none}}
 
@@ -327,7 +324,7 @@ html:lang(ja){--cjk:"Hiragino Sans","Yu Gothic UI","Noto Sans JP","Noto Sans CJK
 html[data-theme]:is(:lang(ja),:lang(ko)){--grotesk:"IBM Plex Sans",var(--cjk),system-ui,sans-serif;--sans:var(--grotesk);--title:"Plus Jakarta Sans",var(--cjk),system-ui,sans-serif;--display:var(--title)}
 html[data-theme=print]:is(:lang(ja),:lang(ko)){--sans:"IBM Plex Sans",var(--cjk),system-ui,sans-serif;--serif:"Instrument Serif","Hiragino Mincho ProN","AppleMyungjo","Noto Serif CJK JP",var(--cjk),serif;--title:var(--serif)}
 html:is(:lang(de),:lang(ru),:lang(id),:lang(tr)) :is(h1,h2,.headline,.b,summary){hyphens:auto;overflow-wrap:anywhere}
-#lettertext{display:block;width:100%;min-height:15rem;margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--field);color:var(--ink);font:400 .95rem/1.5 var(--sans);resize:vertical}
+#lettertext{display:block;width:100%;min-height:15rem;margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--btn);color:var(--ink);font:400 .95rem/1.5 var(--sans);resize:vertical}
 
 /* ---- Language and settings, always in reach ---- */
 #langpick{position:relative;overflow:hidden}#langpick b{font:600 .82rem/1 var(--mono)}#langpick select{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
@@ -401,7 +398,7 @@ html[dir=rtl] #start .links button:after{transform:rotate(-135deg)}html[dir=rtl]
 }
 
 /* ---- Three surfaces that read apart: the map ground, the header and the clipboard. ---- */
-:root:not([data-theme=print]) #board{background:var(--card);border:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+:root:not([data-theme=print]) #board{border:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
 /* Survey Print stays flat. A double rule frames it instead of a shadow. */
 [data-theme=print] #board{border:3px double var(--ink);box-shadow:none}[data-theme=print] .mast{border-bottom:3px double var(--ink)}[data-theme=print] #legend{border:3px double var(--ink);box-shadow:none}
 @media(max-width:800px){:root:not([data-theme=print]) #board{border-width:1px 0 0}[data-theme=print] #board{border-width:3px 0 0}}
@@ -457,11 +454,11 @@ body[data-focus=zone] #overlay .zone{fill-opacity:.2}body[data-focus=b1] #overla
 
 /* ---- Neutral glass on the outer shells only: the header, the clipboard with the report form, Settings and the
    hint at the foot of the map. Nothing inside them blurs again. Survey Print is solid white, ruled in charcoal. ---- */
-:root{--ease:cubic-bezier(.22,1,.36,1);--pad:24px;--glass-alpha:.42;--blur:blur(22px) saturate(185%) brightness(1.03);--spec:linear-gradient(135deg,rgba(255,255,255,.24) 0%,rgba(255,255,255,.04) 48%,rgba(255,255,255,.14) 100%);
+:root{--ease:cubic-bezier(.22,1,.36,1);--pad:24px;--glass-alpha:.5;--blur:blur(12px) saturate(160%) brightness(1.04);--spec:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 28px);
  --cut-border:rgba(255,255,255,.78);--cut-line:rgba(17,17,17,.12);--cut-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(17,17,17,.06),0 16px 38px rgba(17,17,17,.14),0 3px 8px rgba(17,17,17,.07);
  --glass:rgba(255,255,255,var(--glass-alpha));--shell-edge:rgba(17,17,17,.12);
  --accent:#b83a24;--on-accent:#ffffff;--tint:rgba(17,17,17,.055);--btn:rgba(255,255,255,.7);--btn-edge:rgba(17,17,17,.24);--thumb:#ffffff}
-:root[data-theme=dark]{--glass-alpha:.46;--blur:blur(22px) saturate(175%);--spec:linear-gradient(135deg,rgba(255,255,255,.08) 0%,rgba(255,255,255,0) 48%);--glass:rgba(16,16,16,var(--glass-alpha));--shell-edge:rgba(255,255,255,.11);--cut-border:rgba(255,255,255,.16);--cut-line:transparent;--cut-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 1px 0 rgba(255,255,255,.18),0 18px 42px rgba(0,0,0,.45);--tint:rgba(255,255,255,.07);--btn:rgba(255,255,255,.06);--btn-edge:rgba(255,255,255,.2);--thumb:#3A3A3A}
+:root[data-theme=dark]{--glass-alpha:.58;--blur:blur(12px) saturate(150%) brightness(1.45);--spec:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,0) 22px);--glass:rgba(16,16,16,var(--glass-alpha));--shell-edge:rgba(255,255,255,.11);--cut-border:rgba(255,255,255,.16);--cut-line:transparent;--cut-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 1px 0 rgba(255,255,255,.18),0 18px 42px rgba(0,0,0,.45);--tint:rgba(255,255,255,.07);--btn:rgba(255,255,255,.06);--btn-edge:rgba(255,255,255,.2);--thumb:#3A3A3A}
 :root[data-theme=print]{--blur:none;--spec:none;--glass:#ffffff;--shell-edge:#2b2d31;--cut-border:#2b2d31;--cut-line:transparent;--cut-shadow:none;--accent:var(--stamp);--on-accent:var(--on-stamp);--tint:#f1f1f1;--btn:#ffffff;--btn-edge:#2b2d31;--thumb:#2b2d31}
 :root[data-ink=safe]{--accent:var(--stamp);--on-accent:var(--on-stamp)}
 @media(prefers-reduced-transparency:reduce){:root,:root[data-theme]{--glass-alpha:.95!important;--blur:none!important}}
@@ -474,7 +471,7 @@ body[data-focus=zone] #overlay .zone{fill-opacity:.2}body[data-focus=b1] #overla
 :root[data-theme] #caption{color:var(--ink)}
 :root[data-theme] #caption button:hover{background:var(--tint)}:root[data-theme] #caption button:focus-visible{outline-color:var(--ink)}
 :root[data-theme=light] :is(#board,#legend){--field:#ffffff;--well:#EDEEED;--line:rgba(17,17,17,.13);--rule:rgba(17,17,17,.11)}
-:root[data-theme=dark] :is(#board,#legend){--line:rgba(255,255,255,.12);--rule:rgba(255,255,255,.10)}
+:root[data-theme=dark] :is(#board,#legend){--soft:#B4B4B4;--line:rgba(255,255,255,.12);--rule:rgba(255,255,255,.10)}
 [data-theme=print] :is(#board,#legend,.mast){--soft:#4b4f55;--line:#2b2d31;--rule:#c9cacc;--bd:#2b2d31;--bar-line:#2b2d31}
 [data-theme=print] .clip{background:#2b2d31;border-color:#2b2d31}
 :root[data-grid="0"] #graticule{display:none}
@@ -534,7 +531,7 @@ body[data-at=begin] #rhead{display:block}
 #begin .chips button:before{content:"";position:absolute;inset-inline-start:10px;top:50%;width:5px;height:10px;margin-top:-7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);opacity:0;transition:transform 180ms var(--ease),opacity 180ms var(--ease)}
 #begin .chips [aria-pressed=true]:before{transform:rotate(45deg);opacity:1}
 #kinds [data-main]{outline:2px solid var(--ink);outline-offset:2px}
-#rnote{display:block;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--field);color:var(--ink);font:inherit;resize:vertical}
+#rnote{display:block;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--btn);color:var(--ink);font:inherit;resize:vertical}
 :root{interpolate-size:allow-keywords}
 .reveal{overflow:clip;transition:height 180ms var(--ease),opacity 180ms var(--ease)}@starting-style{.reveal{height:0;opacity:0}}
 #rplace{margin:9px 0 0}#rplace b{display:block;font:600 .84rem/1.5 var(--mono);font-variant-numeric:tabular-nums}#rplace span{display:block;color:var(--soft);font-size:.8rem;font-variant-numeric:tabular-nums}

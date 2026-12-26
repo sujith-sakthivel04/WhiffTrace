@@ -13,7 +13,7 @@ export const prefs = {...defaults(), ...mem.get('prefs', {})};
 // Choices only. Cases, keys and the saved place are kept elsewhere and are not touched.
 export const resetPrefs = () => Object.assign(prefs, defaults());
 // How solid the glass panels are: [on the light map, on the dark map].
-export const GLASS = {subtle: [.28, .30], balanced: [.42, .46], solid: [.82, .84]};
+export const GLASS = {subtle: [.22, .3], balanced: [.5, .58], solid: [.86, .9]};
 if (!LANGS[prefs.lang]) prefs.lang = 'en';
 if (!['light', 'dark', 'print'].includes(prefs.look)) prefs.look = 'light';
 delete prefs.theme;
