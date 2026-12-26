@@ -18,7 +18,7 @@ FALSE_YES, MISS = 0.05, 0.15   # noses are imperfect
 # Weather readings can point the wrong way, so we average over five wind rotations.
 TURNS = np.radians([-24, -12, 0, 12, 24.0])
 TURN_P = np.array([.08, .24, .36, .24, .08])
-STRENGTHS = np.array([1, 2, 4, 8, 16.0])  # unknown source strength, averaged over
+STRENGTHS = np.array([1, 2, 4, 8, 16.0])  # unknown source strength, averaged over. p_smell needs each to be twice the last
 BLOCK = 8                                 # points worked out together; changes speed only
 
 
@@ -57,33 +57,37 @@ def make_grid(cx, cy, half=12.0, step=0.5):
     return np.c_[gx.ravel(), gy.ravel()]
 
 
-def exposure(sources, px, py, t, wind):
-    """0..1 exposure at each point (px[i], py[i]) at time t from every source. -> (points, sources)"""
+def exposure(sources, px, py, t, wind, exact=True):
+    """0..1 exposure at each point (px[i], py[i]) at time t from every source. -> (points, sources)
+    exact=False counts in 32-bit numbers: several times faster, and good to about six digits."""
     dx, dy, dist = wind.back_path(t)
     sig = SIGMA0 + SPREAD * dist
-    px, py = np.atleast_1d(px).astype(float), np.atleast_1d(py).astype(float)
-    best = np.zeros((len(px), len(sources)))
-    x, y = px[:, None], py[:, None]
-    sx, sy = sources[None, :, 0].copy(), sources[None, :, 1].copy()
-    r, q = np.empty_like(best), np.empty_like(best)   # reused for every step: new arrays each time cost more than the maths
+    px, py = np.atleast_1d(px).astype(float)[:, None], np.atleast_1d(py).astype(float)[:, None]
+    # A round puff is an east-west bell times a north-south bell, and sources lie on a grid: so work out one bell for
+    # each column and each row, and multiply. That saves almost every exponential.
+    gx, ix = np.unique(sources[:, 0], return_inverse=True)
+    gy, iy = np.unique(sources[:, 1], return_inverse=True)
+    kind, low = (np.float64, -300) if exact else (np.float32, -40)
+    whole = len(gx) * len(gy) <= 3 * len(sources)
+    best = np.zeros((len(px), len(gy), len(gx)) if whole else (len(px), len(sources)), kind)
+    r = np.empty_like(best)
     for a in range(len(dx)):
-        np.subtract(x - dx[a], sx, out=r)
-        np.subtract(y - dy[a], sy, out=q)
-        r *= r
-        q *= q
-        r += q                                        # squared distance
-        np.negative(r, out=r)
-        r /= 2 * sig[a] ** 2
-        np.exp(r, out=r)
-        r *= SIGMA0 / sig[a]
+        k = -1 / (2 * sig[a] ** 2)
+        # Below this a puff is nothing at all, and such tiny numbers are slow to multiply.
+        ex = np.exp(np.maximum((px - dx[a] - gx) ** 2 * k, low, dtype=kind, casting="same_kind")) * kind(SIGMA0 / sig[a])
+        ey = np.exp(np.maximum((py - dy[a] - gy) ** 2 * k, low, dtype=kind, casting="same_kind"))
+        np.multiply(ex[:, None, :], ey[:, :, None], out=r) if whole else np.multiply(ex[:, ix], ey[:, iy], out=r)
         np.maximum(best, r, out=best)
-    return best
+    return best[:, iy, ix] if whole else best
 
 
 def p_smell(k):
     """Chance of a 'yes', for every source strength. Adds a trailing axis."""
-    p = -STRENGTHS * k[..., None]
-    np.exp(p, out=p)
+    p = np.empty(k.shape + (len(STRENGTHS),), k.dtype)
+    e = np.exp(-k)                                    # strength 1; each next strength is twice the last, so its square
+    for i in range(len(STRENGTHS)):
+        p[..., i] = e
+        e *= e
     np.subtract(1, p, out=p)
     p *= 1 - FALSE_YES - MISS
     p += FALSE_YES
@@ -164,11 +168,11 @@ class Case:
         mean, noise = np.zeros(len(pts)), np.zeros(len(pts))
         places = self.grid[keep]
         for w, j in zip(self.winds, self.joint):
-            j = j[keep]
+            j = j[keep].astype(np.float32).ravel()
             for i in range(0, len(pts), BLOCK):   # a few points at a time stays in the processor's cache
-                p = p_smell(exposure(places, pts[i:i + BLOCK, 0], pts[i:i + BLOCK, 1], t, w))
-                mean[i:i + BLOCK] += np.einsum("csq,sq->c", p, j)
-                noise[i:i + BLOCK] += np.einsum("csq,sq->c", entropy(p), j)
+                p = p_smell(exposure(places, pts[i:i + BLOCK, 0], pts[i:i + BLOCK, 1], t, w, exact=False))
+                mean[i:i + BLOCK] += p.reshape(len(p), -1) @ j
+                noise[i:i + BLOCK] += entropy(p).reshape(len(p), -1) @ j
         z = self.joint[:, keep].sum()
         return mean / z, noise / z
 
@@ -179,11 +183,14 @@ class Case:
         last = self._asked   # read once: another request may replace it
         if last and last[0] == key:
             return list(last[1])
-        mean, noise = self._chances(cand, t)
-        gain = entropy(mean) - noise
+        free = np.ones(len(cand), bool)
         for r in self.reports:      # same spot within the hour adds little new evidence, so do not re-ask
             if t - r.t < 3600:
-                gain[np.hypot(cand[:, 0] - r.x, cand[:, 1] - r.y) < 0.15] = -np.inf
+                free &= np.hypot(cand[:, 0] - r.x, cand[:, 1] - r.y) >= 0.15
+        mean, gain = np.zeros(len(cand)), np.full(len(cand), -np.inf)
+        if free.any():
+            mean[free], noise = self._chances(cand[free], t)
+            gain[free] = entropy(mean[free]) - noise
         out = []
         for i in np.argsort(-gain):
             if not np.isfinite(gain[i]):

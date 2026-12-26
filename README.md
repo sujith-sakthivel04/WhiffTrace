@@ -112,7 +112,7 @@ Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 300`
 
 **Can the street forecast be trusted?** In simulation, places given under 10% smelled it about 5% of the time, and places given over 60% about 63%. Its error is about 20% lower than always giving the average. The simulated wind forecast is kinder than a real one, so expect worse in practice.
 
-**Tests.** 55 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
+**Tests.** 56 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
 
 ## Limits
 - Volunteers may see the case page through someone else, so "blind" is best effort.

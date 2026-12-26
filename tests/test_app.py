@@ -5,7 +5,7 @@ import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from app import guard, mail, main, services, store, witness
-from app.engine import Case, Report, Wind, make_grid
+from app.engine import Case, Report, Wind, exposure, make_grid, p_smell
 
 cl = TestClient(main.app)
 EAST = lambda now: Wind([now - 86400, now + 86400], [2, 2], [0, 0])   # blowing towards the east
@@ -649,3 +649,11 @@ def test_the_player_turns_the_wind_as_a_whole():
     a, b = main.world(7, 0.0)[0], main.world(7, 0.0, (1.0, 2.0, 180.0))[0]
     assert np.allclose(np.hypot(a.u, a.v), np.hypot(b.u, b.v)) and np.allclose(np.hypot(a.measured.u, a.measured.v), np.hypot(b.measured.u, b.measured.v))
     assert abs(b.u[24]) < 1e-6 and b.v[24] < 0 and tuple(b.source) == (1.0, 2.0)
+
+
+def test_the_fast_sums_match_the_plain_formula():
+    w = Wind(np.arange(-5, 2) * 3600.0, [1, 2, 3, 2, 1, 2, 3], [2, 1, 0, -1, 1, 2, 1]); g = make_grid(0, 0); dx, dy, far = w.back_path(0)
+    sig = .3 + .25 * far; plain = np.max([.3 / s * np.exp(-((4 - a - g[:, 0]) ** 2 + (-2 - b - g[:, 1]) ** 2) / (2 * s * s)) for a, b, s in zip(dx, dy, sig)], 0)
+    for places, want in ((g, plain), (g[::7], plain[::7]), (g[g[:, 0] < -8], plain[g[:, 0] < -8])):   # a whole grid, scattered places, a strip
+        assert np.allclose(exposure(places, 4, -2, 0, w)[0], want, atol=1e-13) and np.allclose(exposure(places, 4, -2, 0, w, exact=False)[0], want, atol=1e-6)
+    assert np.allclose(p_smell(plain), .05 + .8 * (1 - np.exp(-np.array([1, 2, 4, 8, 16]) * plain[:, None])), atol=1e-13)

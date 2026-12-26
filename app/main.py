@@ -807,24 +807,31 @@ class Picks(BaseModel):
 
 
 @functools.lru_cache(64)
-def puzzle(seed):
+def frozen(seed):
     """A frozen moment: everyone's answer is fixed in advance, so player and app face identical people."""
     w = World(np.random.default_rng(seed), hours=6); T = 4 * 3600.0
     people = np.random.default_rng(seed + 1).uniform(-9, 9, (150, 2))
     ans = [w.report(*p, T) for p in people]
     first = next((i for i, a in enumerate(ans) if a.smell), 0)
     start = [int(i) for i in np.argsort(np.hypot(*(people - people[first]).T))[:8]]
-    grid, chosen = make_grid(0, 0), []
-    for _ in range(QUESTIONS):
-        left = [i for i in range(150) if i not in start + chosen]
-        chosen.append(left[Case([ans[i] for i in start + chosen], w.measured, grid).next_checks(people[left], T, 1)[0][0]])
-    return w, people, ans, start, chosen, grid, T
+    return w, people, ans, start, [], make_grid(0, 0), T, threading.Lock()
+
+
+def puzzle(seed, asked=QUESTIONS):
+    """The frozen moment and the app's own questions. They are worked out one for each question the player asks,
+    so that the game opens at once. The result is the same as working them all out first."""
+    w, people, ans, start, chosen, grid, T, lock = frozen(seed)
+    with lock:
+        while len(chosen) < asked:
+            left = [i for i in range(150) if i not in start + chosen]
+            chosen.append(left[Case([ans[i] for i in start + chosen], w.measured, grid).next_checks(people[left], T, 1)[0][0]])
+        return w, people, ans, start, chosen[:asked], grid, T
 
 
 @app.post("/api/challenge")
 def challenge(b: Picks):
     """Player and app each ask six people. Stateless: the same seed always gives the same puzzle."""
-    w, people, ans, start, chosen, grid, T = puzzle(b.seed); geo = Geo({"lat": 40.40, "lon": -79.92})
+    w, people, ans, start, chosen, grid, T = puzzle(b.seed, len(b.picks)); geo = Geo({"lat": 40.40, "lon": -79.92})
     if len(set(b.picks)) != len(b.picks) or any(not 0 <= i < 150 or i in start for i in b.picks):
         raise HTTPException(422, "Pick six different people.")
     show = lambda i: {"i": i, "smell": ans[i].smell}
