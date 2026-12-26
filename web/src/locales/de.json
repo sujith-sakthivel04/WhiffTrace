@@ -168,7 +168,7 @@
  "sealed": "Vorhersage versiegelt. Leute in den gestrichelten Kreisen sollten es in einer Stunde riechen.",
  "tracing": "Jedes „Gerochen“ wird gegen den Wind zurückverfolgt …",
  "overlap": "Achte darauf, wo sich die Spuren überlappen. Die Antworten „Reine Luft“ schließen dann Orte aus.",
- "simexample": "Ein simuliertes Beispiel.",
+ "exmap": "Beispielkarte, simulierter Geruch",
  "yourplace": "Dein Ort",
  "st_no": "In den nächsten drei Stunden erreicht es diesen Ort wohl nicht.",
  "st_maybe": "Es könnte diesen Ort erreichen.",

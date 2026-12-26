@@ -168,7 +168,7 @@
  "sealed": "Tahmin mühürlendi. Kesikli dairelerin içindekiler bir saat sonra kokuyu almalı.",
  "tracing": "Her “Koku var” yanıtı rüzgâra karşı geriye izleniyor…",
  "overlap": "İzlerin kesiştiği yere bakın. “Temiz hava” yanıtları sonra yerleri eler.",
- "simexample": "Simüle edilmiş bir örnek.",
+ "exmap": "Örnek harita, simüle koku",
  "yourplace": "Sizin yeriniz",
  "st_no": "Önümüzdeki üç saatte buraya ulaşması pek olası değil.",
  "st_maybe": "Buraya ulaşabilir.",

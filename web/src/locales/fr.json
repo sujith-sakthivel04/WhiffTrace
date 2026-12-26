@@ -168,7 +168,7 @@
  "sealed": "Prédiction scellée. Dans les cercles, on devrait le sentir dans une heure.",
  "tracing": "Chaque « je le sens » est remonté contre le vent…",
  "overlap": "Regardez où les traces se croisent. Les réponses « aucune odeur » excluent des lieux.",
- "simexample": "Un exemple simulé.",
+ "exmap": "Carte d’exemple, odeur simulée",
  "yourplace": "Votre lieu",
  "st_no": "Peu probable ici dans les trois prochaines heures.",
  "st_maybe": "Elle pourrait atteindre ce lieu.",

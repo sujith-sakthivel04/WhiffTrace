@@ -168,7 +168,7 @@
  "sealed": "Predicción sellada. Dentro de los círculos debería olerse en una hora.",
  "tracing": "Cada «lo huelo» se sigue en contra del viento…",
  "overlap": "Mira dónde se cruzan los rastros. Las respuestas «sin olor» descartan lugares.",
- "simexample": "Un ejemplo simulado.",
+ "exmap": "Mapa de ejemplo, olor simulado",
  "yourplace": "Tu lugar",
  "st_no": "Es poco probable que llegue aquí en las próximas tres horas.",
  "st_maybe": "Podría llegar a este lugar.",

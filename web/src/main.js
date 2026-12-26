@@ -64,7 +64,7 @@ function show(id) { if (document.body.dataset.at === 'begin' && id !== 'begin') 
 // simulations, past cases, the Pittsburgh reports, or the two possible futures of "What if?".
 // Small phones show the label as a dot, so the word also stands at the top of the drawer.
 const TITLES = {begin: 'start', game: 'm_play', lab: 'm_hide', real: 'm_proof', privacy: 'privacy', follow: 'f_h'};
-function status() { const at = document.body.dataset.at, c = at === 'case' ? cur : null, demo = at === 'start' || at === 'game' || at === 'lab' || (at === 'more' ? !live || live.c.demo : !!c?.demo), k = demo ? 'simtag' : c && !c.historical ? 'live' : '';
+function status() { const at = document.body.dataset.at, c = at === 'case' ? cur : null, demo = at === 'game' || at === 'lab' || (at === 'more' ? !live || live.c.demo : !!c?.demo), k = demo ? 'simtag' : c && !c.historical ? 'live' : '';
   const tag = $('#simtag'); tag.hidden = !k; if (k) { tag.dataset.t = k; tag.textContent = t(k); } tag.title = $('#grip').dataset.sim = k ? t(k) : ''; $('#grip').dataset.kind = k;
   const h = $('#mtitle'), title = c ? upper(smellName(c.target)) : at === 'more' ? t(live ? 'whatif' : 'm_more') : TITLES[at] ? t(TITLES[at]) : ''; h.textContent = h.title = title; h.hidden = !title; fitBar();
   // The bar over the panel names the screen. The report form writes its own step names there.
@@ -524,7 +524,7 @@ $('#tour').onclick = async () => { tourTool ||= (await import('./tour.js')).crea
 let first = null;
 async function welcome(note) { if (hops) { await jump(-hops); hops = 0; } fromReport = null; tourView = null; tilt(); await morph(() => { live = null; show('start'); yours(); followed(); sheet.fit(TOWN); }); history.replaceState({at: 'start', depth: 0}, '', location.pathname.replace(/privacy$/, '') + (dared() === null ? location.search : '')); if (typeof note === 'string') say(note); const me = hero;
   try { const d = first ||= await api('/api/one-more', {seed: 36}); if (hero !== me) return; sheet.origin(40.4, -79.92); setWind(d.wind); d.people.forEach((p, i) => { const k = d.known.find(q => q.i === i); k ? answer(p, k.smell) : person(p); });
-    await wait(600); if (hero !== me) return; sheet.draw(sheet.main, d.start.before.cells); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => hero === me && sheet.back(k), t('simexample')); } catch {} }
+    await wait(600); if (hero !== me) return; sheet.draw(sheet.main, d.start.before.cells); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => hero === me && sheet.back(k), ''); } catch {} }
 // ---- Clean view, shortcuts and three hidden things. Downloaded when first used. ----
 let extras = null, extraWait = null, held = false, holding = 0;
 const theExtras = () => extraWait ||= import('./extras.js').then(m => extras = m.createExtras({simulated: () => { const a = document.body.dataset.at; return a === 'start' || a === 'case' && !!cur?.demo; }, gust: () => sheet.gust(), secrets}), e => { extraWait = null; throw e; });
