@@ -341,7 +341,7 @@ def test_every_language_has_every_line():
     for lang, w in words.items():
         assert set(w) == set(words["en"]) and set(w["k"]) == set(words["en"]["k"]), lang
         assert all(v and slots(v) == slots(words["en"][k]) for k, v in w.items() if k != "k"), lang
-    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "src/poster.js", "src/guide.js", "src/room.js", "src/city.js", "src/progress.js", "src/inspect.js", "src/tour.js", "src/game.js", "src/replay.js", "src/proof.js", "src/extras.js", "index.html", "volunteer.html", "poster.html", "inspect.html"))
+    code = "".join((src / x).read_text("utf-8") for x in ("src/main.js", "src/volunteer.js", "src/i18n.js", "src/poster.js", "src/guide.js", "src/room.js", "src/city.js", "src/progress.js", "src/inspect.js", "src/tour.js", "src/game.js", "src/lab.js", "src/wheel.js", "src/follow.js", "src/replay.js", "src/proof.js", "src/extras.js", "src/mapui.js", "src/shell.js", "index.html", "volunteer.html", "poster.html", "inspect.html"))
     used = set(re.findall(r"""(?:\bt\('|data-[tl]=")(\w+)""", code))
     assert len(used) > 50 and used <= set(words["en"]), used - set(words["en"])
     # Every language the pages offer must be accepted when a volunteer joins.
@@ -625,3 +625,27 @@ def test_the_report_form_previews_without_saving(monkeypatch):
     p = ask().json()
     assert p["joining"] and p["peak"] is None and store.answers(cid) == before   # one answer is not a lead, and nothing is saved
     assert ask(kind="none").status_code == 422
+
+
+def test_a_smell_a_player_hid_stays_hidden_until_revealed():
+    place = {"lat": 48.85712, "lon": 2.35213}
+    d = cl.post("/api/demo/hide", json={**place, "towards": 90}).json(); cid = d["id"]
+    geo = main.Geo(d)
+    assert d["demo"] and len(d["reports"]) == 8 and np.hypot(*geo.xy(place["lat"], place["lon"])) <= 6.2
+    assert abs((d["wind"]["towards"] - 90 + 180) % 360 - 180) <= 45      # the readings stay wrong on purpose, as in every simulated case
+    saved = store.get_case(cid); r = cl.get(f"/api/demo/{cid}/reveal").json()
+    assert abs(r["lat"] - place["lat"]) < .001 and abs(r["lon"] - place["lon"]) < .001
+    for body in (d, cl.get(f"/api/cases/{cid}").json(), cl.post(f"/api/demo/{cid}/ask", json={}).json()):
+        assert not {"hidden", "source", "x", "towards"} & set(body) and not re.search(r"48\.8571\d*, (\"lon\": )?2\.3521", json.dumps(body))
+    centres = {(e["lat"], e["lon"]) for e in (cl.post("/api/demo/hide", json=place).json() for _ in range(4))}
+    assert len(centres) == 4                                             # the centre moves, so it does not point at the place
+    assert cl.post("/api/demo/hide", json={"lat": 89, "lon": 0}).status_code == 422
+    far = cl.post("/api/demo/hide", json={"lat": 0, "lon": 179.999}).json()
+    assert -180 <= far["lon"] <= 180
+    assert abs(cl.get(f"/api/demo/{far['id']}/reveal").json()["lat"]) < .001
+
+
+def test_the_player_turns_the_wind_as_a_whole():
+    a, b = main.world(7, 0.0)[0], main.world(7, 0.0, (1.0, 2.0, 180.0))[0]
+    assert np.allclose(np.hypot(a.u, a.v), np.hypot(b.u, b.v)) and np.allclose(np.hypot(a.measured.u, a.measured.v), np.hypot(b.measured.u, b.measured.v))
+    assert abs(b.u[24]) < 1e-6 and b.v[24] < 0 and tuple(b.source) == (1.0, 2.0)

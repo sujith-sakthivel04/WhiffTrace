@@ -19,7 +19,7 @@
   <div id="pins"></div><div id="callout" hidden></div>
   <div id="handle" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" data-l="splitl" hidden><i></i></div>
   <div id="haze" aria-hidden="true"></div><p id="asktag" hidden></p>
-  <div id="dock"><button id="zin" data-l="zin">+</button><button id="zout" data-l="zout">−</button><button id="fitme" data-l="fitz"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><g class="needle"><path class="n" d="M12 4.5 15 12H9z"/><path d="M12 19.5 9 12h6z"/></g></svg></button><button id="probebtn" data-l="pgauge" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button></div>
+  <div id="dock"><button id="zin" data-l="zin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="zout" data-l="zout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button id="fitme" data-l="fitz"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><g class="needle"><path class="n" d="M12 4.5 15 12H9z"/><path d="M12 19.5 9 12h6z"/></g></svg></button><button id="probebtn" data-l="pgauge" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg></button></div>
   <div id="gauge" role="status" hidden><b></b><span></span></div>
   <div id="scale"></div>
 </div>
@@ -41,8 +41,9 @@
 <div id="coach" role="region" data-l="gd" hidden><p id="cstep"></p><p id="ctext" aria-live="polite"></p>
 <div><button class="b main" id="cnext" data-t="gd_next"></button><button class="b main" id="croom" data-t="r_open" hidden></button><button class="b" id="creal" data-t="start" hidden></button><button class="quiet" id="cend" data-t="gd_end"></button><strong id="carea"></strong></div></div>
 
-<header class="mast"><button id="home">WhiffTrace</button><span class="sim" id="simtag" data-t="simtag" hidden></span><p id="mtitle" dir="auto" hidden></p>
-<div id="strip"><div id="tools"><div id="tilt" class="seg" role="group" hidden><button data-view="2d"><b aria-hidden="true">2D</b><span data-t="to2d"></span></button><button data-view="3d"><b aria-hidden="true">3D</b><span data-t="to3d"></span></button></div><button id="tour" hidden></button><button id="windtag" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="windpop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V4M7 10l5-7 5 7"/></svg><span></span></button></div><button id="themes" type="button"><svg class="i-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><svg class="i-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><svg class="i-print" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><span></span></button><label id="langpick"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z"/></svg><b aria-hidden="true">EN</b><select id="mlang" data-l="lang" aria-label="Language"></select></label><button id="gear" popovertarget="legend" data-l="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span data-t="settings">Settings</span></button></div></header>
+<header class="mast"><div id="lead"><button id="home" aria-label="WhiffTrace"><svg viewBox="0 0 32 32" aria-hidden="true"><path pathLength="1" d="M29 3C24 5 21 3 17 7S12 15 9 21"/><path pathLength="1" d="M30 12c-5 1-7 0-11 3s-5 5-9 8"/><path pathLength="1" d="M29 21c-4 1-6 0-9 2s-5 3-9 3"/><circle cx="7" cy="25" r="3.6"/></svg><span class="word" aria-hidden="true">WhiffTrace</span></button><span class="sim" id="simtag" data-t="simtag" hidden></span><p id="mtitle" dir="auto" hidden></p></div>
+<div id="vane"><canvas aria-hidden="true"></canvas></div>
+<div id="strip"><div id="tools"><div id="tilt" class="seg" role="group" hidden><button data-view="2d"><b aria-hidden="true">2D</b><span data-t="to2d"></span></button><button data-view="3d"><b aria-hidden="true">3D</b><span data-t="to3d"></span></button></div><button id="tour" hidden></button><button id="windtag" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="windpop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V4M7 10l5-7 5 7"/></svg><span></span></button></div><button id="themes" type="button"><svg class="i-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><svg class="i-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><svg class="i-print" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><span></span></button><label id="langpick"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="mer" d="M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z"/></svg><b aria-hidden="true">EN</b><select id="mlang" data-l="lang" aria-label="Language"></select></label><button id="gear" popovertarget="legend" data-l="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle class="k1" cx="16" cy="7" r="2.8"/><circle class="k2" cx="8" cy="17" r="2.8"/></svg><span data-t="settings">Settings</span></button></div></header>
 
 <aside id="board"><button id="grip" data-l="drawer"><i></i></button><div class="clip" aria-hidden="true"></div>
 <header class="rhead" id="rhead">
@@ -61,6 +62,7 @@
     <li><button id="demo"><b data-t="m_demo">Run a whole case</b><span data-t="m_demo2">Watch the search narrow, and join in with your phone.</span></button></li>
     <li><button id="more1"><b data-t="m_more">You can ask one more person. Who?</b><span data-t="m_more2">See what a yes and a no would each do, then find out.</span></button></li>
     <li><button id="play"><b data-t="m_play">Beat the app in six questions</b><span data-t="m_play2">Same people, same wind. Can you get closer?</span></button></li>
+    <li><button id="hide"><b data-t="m_hide">Hide a smell from the app</b><span data-t="m_hide2">You pick the spot and the wind. Can it find you?</span></button></li>
     <li><button id="proof"><b data-t="m_proof">Real reports from Pittsburgh</b><span data-t="m_proof2">What the method found in 52,322 real smell reports.</span></button></li>
   </ul>
   <div id="followed" hidden><h3 data-t="f_h"></h3><p id="fnone" data-t="f_none"></p><ul class="links"></ul><p class="soft" data-t="f_note"></p></div>
@@ -147,6 +149,8 @@
 
 <section id="game" hidden><h2 class="headline" id="gh"></h2><p id="gt" data-t="gt"></p><div id="gs"></div><button class="b main" id="again" data-t="again"></button><button class="b" id="same" data-t="same"></button><button class="b" id="dare" data-t="dare"></button><p class="soft" data-t="gamenote"></p></section>
 
+<section id="lab" hidden><h2 class="headline" id="lh"></h2><button class="b main" id="lgo" data-t="l_go"></button><button class="b main" id="lagain" data-t="l_again" hidden></button><button class="b" id="lopen" data-t="l_open" hidden></button><p id="lp"></p><ol id="lrounds" aria-live="polite"></ol><p class="soft" id="lscore"></p></section>
+
 <section id="real" hidden><div class="seg" id="rtabs" role="group"><button data-real="test" data-t="c_tab1"></button><button data-real="city" data-t="c_tab2"></button></div>
 <div id="rtest"><h2 class="headline" data-t="realh"></h2><p class="km" id="realnum"></p><p id="realtext"></p><p data-t="real2"></p><p class="soft" data-t="real3"></p></div>
 <div id="city" hidden><h2 class="headline" data-t="c_h"></h2>
@@ -155,6 +159,12 @@
 
 <section id="privacy" hidden><h2 class="headline" data-t="privacy"></h2><h3 data-t="pv1h"></h3><p data-t="pv1"></p><h3 data-t="pv2h"></h3><p data-t="pv2"></p><h3 data-t="pv3h"></h3><p data-t="pv3"></p><h3 data-t="pv4h"></h3><p data-t="pv4"></p><h3 data-t="pv5h"></h3><p data-t="pv5"></p><h3 data-t="pv6h"></h3><p data-t="pv6"></p></section>
 </div></aside>
+
+<footer id="foot"><canvas id="scent" aria-hidden="true"></canvas>
+<div class="fbar"><button class="fkey" id="fup" type="button" aria-expanded="false" aria-controls="fmore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg><span data-t="ft_about"></span></button><button class="fkey" type="button" data-go="guide"><span data-t="gd"></span></button><button class="fkey" type="button" data-go="priv"><span data-t="privacy"></span></button><p id="fnote" data-t="unwell"></p><span id="fhere" dir="ltr" aria-hidden="true"></span><button class="fkey" id="fkeys" type="button" data-l="x_keys"><kbd>?</kbd></button></div>
+<div id="fmore"><div class="fcols"><div><h2 data-t="ft_explore"></h2><button type="button" data-go="new" data-t="start"></button><button type="button" data-go="demo" data-t="m_demo"></button><button type="button" data-go="play" data-t="m_play"></button><button type="button" data-go="hide" data-t="m_hide"></button><button type="button" data-go="proof" data-t="m_proof"></button></div>
+<div><h2 data-t="ft_trust"></h2><button type="button" data-go="guide" data-t="gd"></button><button type="button" data-go="priv" data-t="privacy"></button><a href="https://github.com/sujith-sakthivel04/whifftrace" target="_blank" rel="noopener" data-t="ft_src"></a></div>
+<div><h2 data-t="ft_built"></h2><ul><li data-t="ft_wind"></li><li data-t="ft_rep"></li><li data-t="ft_map"></li><li data-t="ft_gen"></li></ul></div></div><div id="fbig" aria-hidden="true"></div></div></footer>
 
 <div id="legend" popover="auto" role="region" data-l="settings">
 <div class="fold"><h2 data-t="settings"></h2><button id="sclose" popovertarget="legend" popovertargetaction="hide" data-t="done"></button></div>
@@ -168,7 +178,8 @@
   <fieldset><legend data-t="st_map"></legend><label class="tick"><input type="checkbox" data-pref="grid"><span data-t="st_grid"></span></label><label class="tick"><input type="checkbox" data-pref="names"><span data-t="st_names"></span></label></fieldset>
   <fieldset><legend data-t="units"></legend><div class="seg" data-pref="units"><button value="km">km</button><button value="mi">mi</button></div></fieldset>
   <fieldset><legend data-t="quality"></legend><div class="seg" data-pref="quality"><button value="auto" data-t="q_auto"></button><button value="high" data-t="q_high"></button><button value="low" data-t="q_low"></button></div></fieldset>
-  <label class="tick"><input type="checkbox" data-pref="sound"><span data-t="sound"></span></label><label class="tick"><input type="checkbox" data-pref="vibrate"><span data-t="vibrate"></span></label>
+  <label class="tick"><input type="checkbox" data-pref="sound"><span data-t="sound"></span></label><label class="tick"><input type="checkbox" data-pref="breeze"><span data-t="st_breeze"></span></label><label class="tick"><input type="checkbox" data-pref="vibrate"><span data-t="vibrate"></span></label>
+  <fieldset><legend data-t="st_spark"></legend><div class="seg" data-pref="spark"><button value="off" data-t="sp_off"></button><button value="soft" data-t="sp_soft"></button><button value="big" data-t="sp_big"></button></div></fieldset>
   <label class="tick"><input type="checkbox" data-pref="still"><span data-t="still"></span></label><label class="tick"><input type="checkbox" data-pref="large"><span data-t="large"></span></label>
   <button class="b" id="install" data-t="install" hidden></button>
   <p class="soft" id="splace"></p><button class="b" id="sforget" data-t="forget"></button>

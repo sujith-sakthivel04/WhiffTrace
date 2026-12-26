@@ -8,7 +8,7 @@ let words = {k: KINDS};
 export const mem = {get(k, d) { try { return JSON.parse(localStorage.getItem('nw.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('nw.' + k, JSON.stringify(v)); } catch {} }};
 // A link may name a language (posters do). Otherwise the first of the visitor's own languages that we have.
 function firstLang() { const link = new URLSearchParams(location.search).get('lang'); return [link, ...(navigator.languages || [navigator.language])].map(l => (l || '').slice(0, 2).toLowerCase()).find(l => LANGS[l]) || 'en'; }
-const defaults = () => ({lang: firstLang(), look: 'light', large: false, wind: true, relief: false, ink: 'stamp', units: 'km', quality: 'auto', sound: false, vibrate: true, still: matchMedia('(prefers-reduced-motion:reduce)').matches, density: 'balanced', grid: true, names: true, glass: 'balanced'});
+const defaults = () => ({lang: firstLang(), look: 'light', large: false, wind: true, relief: false, ink: 'stamp', units: 'km', quality: 'auto', sound: false, breeze: false, spark: 'soft', vibrate: true, still: matchMedia('(prefers-reduced-motion:reduce)').matches, density: 'balanced', grid: true, names: true, glass: 'balanced'});
 export const prefs = {...defaults(), ...mem.get('prefs', {})};
 // Choices only. Cases, keys and the saved place are kept elsewhere and are not touched.
 export const resetPrefs = () => Object.assign(prefs, defaults());

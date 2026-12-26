@@ -408,6 +408,8 @@
  "f_stop": "停止关注",
  "f_note": "你的位置只保存在此设备上。查找案例时会以约 500 米的精度发送，不会保存。",
  "f_new": "新",
+ "ft_about": "关于", "ft_explore": "探索", "ft_trust": "信任", "ft_src": "源代码", "ft_built": "数据来源", "ft_wind": "风：Open-Meteo", "ft_rep": "真实报告：Smell Pittsburgh, CMU CREATE Lab", "ft_map": "地图：OpenStreetMap, Overture Maps", "ft_gen": "为 GenHacks 2026 制作",
+ "m_hide": "把气味藏起来", "m_hide2": "你来选地点和风向。应用能找到吗？", "l_h": "藏好气味", "l_p": "点按地图或拖动标记，藏起一个模拟气味。拖动周围的箭头可以转动风向。然后让应用来找。", "l_go": "让应用来找", "l_blind": "应用永远不会知道你藏在哪里。它只得到模拟邻居的回答和略有误差的风数据。", "l_wind": "风向", "l_ask": "第 {n}/{m} 轮：正在询问邻居", "l_round": "第 {n} 轮", "l_found": "它找到你了：相差 {d}", "l_wrong": "你骗过了它：相差 {d}", "l_found2": "在真实搜寻中，人们会先查看这里。", "l_wrong2": "它指错了地方。真实线索也可能出错，所以应用从不说线索已被证实。", "l_none": "你逃脱了：它没有线索", "l_none2": "指向同一处的回答太少，所以应用表示不知道。", "l_again": "再藏一次", "l_open": "打开这个案例", "l_score": "逃脱次数：{a}/{b}", "w_title": "在这里可以做什么", "w_report": "在此报告气味", "w_hide": "在此藏气味", "w_reach": "会飘到这里吗？", "w_wind": "这里现在的风", "w_zoom": "放大这里", "st_breeze": "风声", "st_spark": "按钮火花", "sp_off": "关", "sp_soft": "柔和", "sp_big": "大",
  "k": {
   "rotten egg": "臭鸡蛋",
   "burning": "烧焦味",

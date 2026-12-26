@@ -27,6 +27,9 @@ withdrawn = sa.Table("withdrawn", meta, sa.Column("report_id", sa.Integer, prima
 outcomes = sa.Table("outcomes", meta, sa.Column("case_id", sa.String, primary_key=True), sa.Column("what", sa.String), sa.Column("t", sa.Float))
 # What someone with the inspector link reported back. Every step is kept, and the newest one counts.
 visits = sa.Table("visits", meta, sa.Column("id", sa.Integer, primary_key=True), sa.Column("case_id", sa.String, index=True), sa.Column("what", sa.String), sa.Column("t", sa.Float))
+# Where a player hid the smell in a simulated case (km from its centre), and the way they made the wind blow. Kept apart
+# from the case so that nothing which reads a case can give the answer away.
+hidden = sa.Table("hidden", meta, sa.Column("case_id", sa.String, primary_key=True), sa.Column("x", sa.Float), sa.Column("y", sa.Float), sa.Column("towards", sa.Float))
 settings = sa.Table("settings", meta, sa.Column("name", sa.String, primary_key=True), sa.Column("value", sa.String))
 meta.create_all(db)
 
@@ -78,7 +81,7 @@ def withdraw(case_id, device):
 
 def delete_case(case_id):
     with db.begin() as c:
-        for t in (reports, predictions, volunteers, checks, withdrawn, outcomes, visits, case_meta):
+        for t in (reports, predictions, volunteers, checks, withdrawn, outcomes, visits, hidden, case_meta):
             c.execute(t.delete().where(t.c.case_id == case_id))
         c.execute(cases.delete().where(cases.c.id == case_id))
 

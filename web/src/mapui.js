@@ -19,7 +19,7 @@ export function windPanel({pill, sheet, caseNow, show}) {
   };
   function place() {
     const r = pill.getBoundingClientRect(), w = box.offsetWidth, low = r.top > innerHeight / 2;
-    box.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+    box.style.left = Math.max(8, Math.min(innerWidth - w - 8, low ? r.right - w : r.left + (r.width - w) / 2)) + 'px';
     box.style.top = low ? '' : r.bottom + 8 + 'px'; box.style.bottom = low ? innerHeight - r.top + 8 + 'px' : '';
     box.style.maxHeight = (low ? r.top : innerHeight - r.bottom) - 16 + 'px';
   }
@@ -45,6 +45,8 @@ export function windPanel({pill, sheet, caseNow, show}) {
   addEventListener('resize', () => open && place());
   return {
     get open() { return open; }, close,
+    // The tape in the header turns the same wind as the dial.
+    turn(to) { if (!open) pill.onclick(); if (open) change({towards: to}); },
     // The wind that was measured, or null where there is none to show.
     set(w) { base = w && {towards: turn(w.towards), speed: Math.max(.5, Math.min(12, w.speed))}; if (!w) close(true); },
     words() { if (open) { paint(); out.textContent = ''; } }

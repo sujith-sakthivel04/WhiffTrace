@@ -63,7 +63,7 @@ export function createSheet(stage, {onClick, metric, label}) {
     const c = [[0, 0], [cam.w, 0], [0, cam.h], [cam.w, cam.h]].map(p => unproject(...p)), la0 = c.map(p => p.lat), lo0 = c.map(p => p.lon), a = {lat: Math.max(...la0), lon: Math.min(...lo0)}, b = {lat: Math.min(...la0), lon: Math.max(...lo0)}, tip = !!cam.view, span = b.lon - a.lon, steps = [30, 10, 5, 2, 1, .5, .2, .1, .05, .02, .01, .005];
     const step = steps.find(s => span / s >= 3) || .005, dp = step >= 1 ? 0 : step >= .1 ? 1 : step >= .01 ? 2 : 3; let d = '', ticks = '', out = '';
     // A label is about 48px wide. One that the clipboard, the map key or the edge would cut is left out.
-    const board = document.querySelector('#board').getBoundingClientRect(), covers = [innerWidth > 800 && board, keep && {left: keep.x, right: keep.x + keep.w}].filter(Boolean), clear = x => x >= 0 && x + 50 <= cam.w && !covers.some(r => x + 4 < r.right + 4 && x + 50 > r.left - 4);
+    const board = document.querySelector('#board')?.getBoundingClientRect(), covers = [innerWidth > 800 && board, keep && {left: keep.x, right: keep.x + keep.w}].filter(Boolean), clear = x => x >= 0 && x + 50 <= cam.w && !covers.some(r => x + 4 < r.right + 4 && x + 50 > r.left - 4);
     for (let lo = Math.ceil(a.lon / step) * step; lo < b.lon; lo += step) { const x = project(cam.lat, lo).x;
       if (!tip && clear(x)) out += `<text x="${x + 4}" y="11">${Math.abs(lo).toFixed(dp)}°${lo < 0 ? 'W' : 'E'}</text>`; if (!tip) ticks += `M${x} 0v7`;
       for (let la = Math.ceil(b.lat / step) * step; la < a.lat; la += step) { const q = tip ? project(la, lo) : {x, y: project(la, lo).y}; d += `M${q.x - 5} ${q.y}h10M${q.x} ${q.y - 5}v10`; } }

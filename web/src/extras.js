@@ -49,7 +49,7 @@ export function createExtras(app) {
     const turn = parseFloat($('#windtag svg').style.getPropertyValue('--to')) * Math.PI / 180, wx = Math.sin(turn) || 0, wy = -Math.cos(turn) || 0;
     el.querySelectorAll('.scent path').forEach((p, i) => p.setAttribute('d', `M12 ${16 + i * 10}q-24 ${(i - 1) * 7} ${-24 + wx * 46} ${(i - 1) * 7 + wy * 40}`));
     const board = $('#board').getBoundingClientRect(), wide = innerWidth > 800, rtl = prefs.lang === 'ar', from = wide && !rtl ? board.right : 0, to = wide && rtl ? board.left : innerWidth;
-    el.style.bottom = (wide ? 26 : Math.max(26, innerHeight - board.top + 4)) + 'px';
+    el.style.bottom = (wide ? 48 : Math.max(26, innerHeight - board.top + 4)) + 'px';
     const at = x => `translateX(${x}px)`, mid = (from + to) / 2 - 56;
     const walk = el.animate({transform: still() ? [at(mid), at(mid)] : [at(from - 20), at(to - 90)], opacity: [0, 1, 1, 1, 1, 1, 1, 1, 1, 0]}, {duration: still() ? 4000 : 9000, fill: 'both'});
     walk.onfinish = () => { if (walker === el) leave(); };

@@ -88,9 +88,21 @@ def need(cid):
 
 
 @functools.lru_cache(64)
-def world(seed, t0):
+def world(seed, t0, place=None):
+    """place is where a player hid the smell and which way they made the wind blow: (x, y, degrees or None)."""
     w = World(np.random.default_rng(seed), hours=14, t0=t0)
+    if place:
+        w.source = np.array(place[:2])
+        if place[2] is not None:       # the same wind, wobble and wrong readings, turned as a whole
+            i = np.searchsorted(w.t, t0 + 4 * 3600); a = math.atan2(w.v[i], w.u[i]) - math.radians(90 - place[2]); c, s = math.cos(a), math.sin(a)
+            for o in (w, w.measured):
+                o.u, o.v = o.u * c + o.v * s, o.v * c - o.u * s
     return w, np.random.default_rng(seed + 1).uniform(-9, 9, (150, 2))
+
+
+def world_of(c):
+    h = witness.one(sa.select(store.hidden).where(store.hidden.c.case_id == c["id"]))
+    return world(c["demo_seed"], c["created"], (h["x"], h["y"], h["towards"]) if h else None)
 
 
 def now_of(c): return c["clock"] if c["demo_seed"] is not None else time.time()
@@ -98,7 +110,7 @@ def now_of(c): return c["clock"] if c["demo_seed"] is not None else time.time()
 
 def context(c):
     if c["demo_seed"] is not None:
-        w, people = world(c["demo_seed"], c["created"])
+        w, people = world_of(c)
         return w.measured, people
     a = np.arange(-6, 6.1, 0.75); x, y = np.meshgrid(a, a)
     pts = np.c_[x.ravel(), y.ravel()]
@@ -543,7 +555,7 @@ def ask_people(c, n, spare=2):
     if not n:
         return 0
     if c["demo_seed"] is not None:      # each phone plays the part of a simulated neighbour
-        w, people = world(c["demo_seed"], c["created"])
+        w, people = world_of(c)
         # Phones that join one after another each get their own place, not one that another phone is still answering for.
         taken = [json.loads(k["snapshot"])["xy"] for k in witness.many(sa.select(store.checks.c.snapshot).where(store.checks.c.case_id == c["id"], store.checks.c.state == "pending"))]
         free = np.array([i for i, p in enumerate(people) if all(np.hypot(p[0] - q[0], p[1] - q[1]) > .15 for q in taken if q)])
@@ -722,9 +734,37 @@ def predict(cid: str):
 @app.post("/api/demo", status_code=201)
 def demo(seed: int | None = None):
     seed = secrets.randbelow(10**6) if seed is None else seed % 10**6
-    t0 = time.time() - 4 * 3600
-    c, owner = create("Simulated case", 40.40, -79.92, seed, t0 + 4 * 3600, t0, "rotten egg")
-    w, people = world(seed, t0); geo = Geo(c)
+    c, owner = create("Simulated case", 40.40, -79.92, seed, *hours(), "rotten egg")
+    return begin(c, owner)
+
+
+def hours():
+    """The clock and the start of a simulated case, which is already four hours old."""
+    now = time.time(); return now, now - 4 * 3600
+
+
+class Hiding(BaseModel):
+    lat: float = Field(ge=-85, le=85)
+    lon: float = Field(ge=-180, le=180)
+    towards: float | None = Field(None, ge=0, le=360)     # the way the wind blows, in degrees from north
+
+
+@app.post("/api/demo/hide", status_code=201)
+def hide(b: Hiding):
+    """A simulated case with the smell where the player put it. The search gets the same answers and wind readings as
+    in any other case and is never told the place. The case centre is moved off it at random, so that gives nothing away."""
+    seed = secrets.randbelow(10**6); r, a = 6 * math.sqrt(secrets.randbelow(10**6) / 10**6), secrets.randbelow(360_000) / 1000
+    here = Geo({"lat": b.lat, "lon": b.lon}); lat, lon = here.ll((r * math.cos(math.radians(a)), r * math.sin(math.radians(a))))
+    c, owner = create("Simulated case", max(-85, min(85, lat)), (lon + 540) % 360 - 180, seed, *hours(), "rotten egg")
+    x, y = Geo(c).xy(b.lat, c["lon"] + (b.lon - c["lon"] + 540) % 360 - 180)
+    with store.db.begin() as z:
+        z.execute(store.hidden.insert().values(case_id=c["id"], x=float(x), y=float(y), towards=b.towards))
+    return begin(c, owner)
+
+
+def begin(c, owner):
+    """The first eight answers: someone who smells it, and the people nearest to them."""
+    w, people = world_of(c); geo = Geo(c)
     first = next((p for p in people if w.smell(*p, c["clock"])), people[0])
     for i in np.argsort(np.hypot(*(people - first).T))[:8]:
         put_sim(c, geo, w, people[i], c["clock"])
@@ -746,7 +786,7 @@ def sim_case(cid):
 @app.post("/api/demo/{cid}/ask")
 def ask(cid: str):
     """Send the three most useful questions to simulated volunteers, then let 15 minutes pass."""
-    c = sim_case(cid); w, people = world(c["demo_seed"], c["created"])
+    c = sim_case(cid); w, people = world_of(c)
     if c["clock"] - c["created"] > 9 * 3600:
         raise HTTPException(409, "This simulation is over. Start a new one.")
     case, geo, _, cand, now, _ = solve(c)
@@ -862,7 +902,7 @@ def one_more(b: OneMore):
 
 @app.get("/api/demo/{cid}/reveal")
 def reveal(cid: str):
-    c = sim_case(cid); w, _ = world(c["demo_seed"], c["created"]); geo = Geo(c); case = solve(c)[0]
+    c = sim_case(cid); w, _ = world_of(c); geo = Geo(c); case = solve(c)[0]
     lat, lon = geo.ll(w.source)
     return {"lat": lat, "lon": lon, "error_km": round(float(np.hypot(*(case.best() - w.source))), 1)}
 

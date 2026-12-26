@@ -16,9 +16,9 @@ const span = s => Object.assign(document.createElement('span'), {textContent: s}
 const row = (a, b) => { const e = document.createElement('li'), s = document.createElement('strong'); e.append(span(a), s); s.textContent = b; return e; };
 const hide = (o, v = true) => { for (const s of [].concat(o)) $(s).hidden = v; };
 
-const barH = () => $('.mast').offsetHeight;
+const barH = () => $('.mast').offsetHeight, footH = () => innerWidth > 800 ? $('.fbar').offsetHeight : 0;
 const sheet = createSheet($('#stage'), {onClick: mapClick, metric: () => miles() ? [.621371, 'mi'] : [1, 'km']});
-sheet.setInset(() => innerWidth > 800 ? {[prefs.lang === 'ar' ? 'right' : 'left']: board.offsetWidth + 60 + legendKey.width(), [prefs.lang === 'ar' ? 'left' : 'right']: 60, top: barH() + 24, bottom: coach?.on ? $('#coach').offsetHeight + 44 : 50} : {top: barH() + 24, bottom: Math.min(innerHeight * .5, peek()) + 72, left: 24, right: 24});
+sheet.setInset(() => innerWidth > 800 ? {[prefs.lang === 'ar' ? 'right' : 'left']: board.offsetWidth + 60 + legendKey.width(), [prefs.lang === 'ar' ? 'left' : 'right']: 60, top: barH() + 24, bottom: footH() + (coach?.on ? $('#coach').offsetHeight + 44 : 50)} : {top: barH() + 24, bottom: Math.min(innerHeight * .5, peek()) + 72, left: 24, right: 24});
 
 // ---- Page changes: the headline, the area counter and the contours move from the old state to the new one ----
 // Only transform, opacity and clip-path are animated. The browser's default size animation is switched off in CSS.
@@ -54,29 +54,29 @@ let hops = 0, unwound = null, opening = '';
 const enter = id => { if (id === 'start' || id === 'begin') return; if (history.state?.at !== id) history.pushState({at: id, depth: hops + 1}, ''); hops = history.state.depth; };
 // Waits for the browser to get there. The timer is for a browser that has nowhere to go.
 const jump = n => new Promise(done => { const end = () => { if (unwound === end) unwound = null; done(); }; unwound = end; history.go(n); setTimeout(end, 700); });
-function show(id) { if (document.body.dataset.at === 'begin' && id !== 'begin') leftAt = Date.now(); trial.close(true); legendKey.clear(); legendKey.area(false); extras?.leave(); hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== (id === 'follow' ? 'start' : id); wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); coach?.moved(id); if (id !== 'case') { lounge?.leave(); clearTimeout(timer); cur = null; }
+function show(id) { if (document.body.dataset.at === 'begin' && id !== 'begin') leftAt = Date.now(); trial.close(true); lab?.leave(); legendKey.clear(); legendKey.area(false); extras?.leave(); hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'lab', 'real', 'privacy']) $('#' + s).hidden = s !== (id === 'follow' ? 'start' : id); wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); coach?.moved(id); if (id !== 'case') { lounge?.leave(); clearTimeout(timer); cur = null; }
   document.body.dataset.at = id; enter(id); status(); $('#scroll').scrollTop = 0; sheet.options(knobs()); dockSync(); }
 // The header says what is on screen. "Live" is only for an open real case that is still running: never for
 // simulations, past cases, the Pittsburgh reports, or the two possible futures of "What if?".
 // Small phones show the label as a dot, so the word also stands at the top of the drawer.
-const TITLES = {begin: 'start', game: 'm_play', real: 'm_proof', privacy: 'privacy', follow: 'f_h'};
-function status() { const at = document.body.dataset.at, c = at === 'case' ? cur : null, demo = at === 'start' || at === 'game' || (at === 'more' ? !live || live.c.demo : !!c?.demo), k = demo ? 'simtag' : c && !c.historical ? 'live' : '';
+const TITLES = {begin: 'start', game: 'm_play', lab: 'm_hide', real: 'm_proof', privacy: 'privacy', follow: 'f_h'};
+function status() { const at = document.body.dataset.at, c = at === 'case' ? cur : null, demo = at === 'start' || at === 'game' || at === 'lab' || (at === 'more' ? !live || live.c.demo : !!c?.demo), k = demo ? 'simtag' : c && !c.historical ? 'live' : '';
   const tag = $('#simtag'); tag.hidden = !k; if (k) { tag.dataset.t = k; tag.textContent = t(k); } tag.title = $('#grip').dataset.sim = k ? t(k) : ''; $('#grip').dataset.kind = k;
   const h = $('#mtitle'), title = c ? upper(smellName(c.target)) : at === 'more' ? t(live ? 'whatif' : 'm_more') : TITLES[at] ? t(TITLES[at]) : ''; h.textContent = h.title = title; h.hidden = !title; fitBar();
   // The bar over the panel names the screen. The report form writes its own step names there.
   if (at !== 'begin' && at !== 'start') { const r = $('#rtitle'); delete r.dataset.t; r.classList.remove('fwd', 'bwd'); r.textContent = at === 'case' && coach?.on ? t('gd') : title; } }
 // Words in the header give way to icons when they would not fit on one line.
-function fitBar() { const bar = $('.mast'), h = $('#mtitle'); bar.classList.remove('compact'); const used = ['#home', '#simtag', '#strip'].reduce((a, s) => a + $(s).offsetWidth, 0) + (h.hidden ? 0 : Math.min(110, h.scrollWidth)) + 68; bar.classList.toggle('compact', used > bar.clientWidth); }
+function fitBar() { const bar = $('.mast'), h = $('#mtitle'); bar.classList.remove('compact'); const used = ['#home', '#simtag', '#strip'].reduce((a, s) => a + $(s).offsetWidth, 0) + (h.hidden ? 0 : Math.min(110, h.scrollWidth)) + (innerWidth > 800 ? 230 : 68); bar.classList.toggle('compact', used > bar.clientWidth); }
 { const o = new ResizeObserver(fitBar); for (const s of ['.mast', '#home', '#simtag', '#strip']) o.observe($(s)); }
 // On a phone the map controls stay above the drawer. On wider screens they are part of the header.
-const narrow = matchMedia('(max-width:800px)'), dockTools = () => narrow.matches ? $('#stage').append($('#tools')) : $('#strip').prepend($('#tools'));
+const narrow = matchMedia('(max-width:800px)'), dockTools = () => { const n = narrow.matches; n ? $('#stage').append($('#tools')) : $('#strip').prepend($('#tools')); (n ? $('#tools') : $('#vane')).append($('#windtag')); n ? $('#start').append($('#foot')) : $('#board').after($('#foot')); };
 narrow.addEventListener('change', dockTools); dockTools();
 function windSync() { const b = $('#windtag'); b.classList.toggle('off', !prefs.wind); b.setAttribute('aria-label', `${t('wp_h')}: ${$('#windtag span').textContent}`); b.title = t('wp_h'); }
 // Where a reader tries another wind, the areas, the peak and the trails follow it until the panel is closed.
 const trial = windPanel({pill: $('#windtag'), sheet, caseNow: () => cur && !$('#case').hidden ? cur : null, show: r => {
   if (!cur || $('#case').hidden) return; if (r) $('#why').open = false; const c = r || cur; sheet.draw(sheet.main, c.cells); peak(c, !!r); if (r) sheet.back(0); else setBack(+$('#back').value);
   // An area that moved out of sight is brought back, unless the reader has placed the map themselves.
-  if (c.best && !sheet.touched) { const q = sheet.project(...c.best); if (q.x < (innerWidth > 800 ? board.offsetWidth + 40 : 20) || q.x > sheet.cam.w - 80 || q.y < barH() + 40 || q.y > sheet.cam.h - (innerWidth > 800 ? 60 : peek() + 60)) sheet.fit(frameOf(c.cells)); } }});
+  if (c.best && !sheet.touched) { const q = sheet.project(...c.best); if (q.x < (innerWidth > 800 ? board.offsetWidth + 40 : 20) || q.x > sheet.cam.w - 80 || q.y < barH() + 40 || q.y > sheet.cam.h - (innerWidth > 800 ? footH() + 60 : peek() + 60)) sheet.fit(frameOf(c.cells)); } }});
 const legendKey = mapKey(() => { if (cur && !$('#case').hidden && !sheet.touched && cur.best) sheet.fit(frameOf([...cur.cells, ...cur.reports.filter(r => r.smell && r.used).map(r => [r.lat, r.lon])])); });
 function setWind(w) { sheet.wind(w); sheet.rate(1); trial.set(w); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.setProperty('--to', +w.towards + 'deg'); $('#windtag span').textContent = speed(w.speed); windSync(); } }
 function cap(s, ms, waits) { const c = $('#caption'); $('span', c).textContent = s; c.hidden = !s; cap.waits = waits; document.body.classList.toggle('aim', !!s && !!waits); if (!s && document.body.dataset.at === 'begin') readout(); clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, ms); }
@@ -173,11 +173,8 @@ const upper = s => s.charAt(0).toLocaleUpperCase(prefs.lang) + s.slice(1);
 const choice = (title, note, fn) => { const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('b'); s.textContent = title; b.append(s, span(note)); b.onclick = () => fn(b); li.append(b); return li; };
 function yours() { const l = [...mine().filter(m => !m.demo), ...mine().filter(m => m.demo)].slice(0, 3); $('#yours').hidden = !l.length;
   $('#yours ul').replaceChildren(...l.map(m => choice(upper(smellName(m.kind)), [new Date(m.t * 1000).toLocaleString(locale(), {dateStyle: 'medium', timeStyle: 'short'}), m.demo && t('simtag')].filter(Boolean).join(' · '), () => { location.hash = m.id; }))); }
-// Follow my area: live cases near one place, looked up when the home page opens and once a minute while it stays open.
-let watch = 0; async function followed(note) { clearTimeout(watch); const p = mem.get('follow'), on = !$('#start').hidden; $('#follow').textContent = t(p ? 'f_stop' : 'f_b'); $('#followed').hidden = !p; if (!p || !on) return;
-  if (!document.hidden || note) try { const l = (await api('/api/near', {...p, kind: 'other'})).cases, seen = mem.get('seen', []); if ($('#start').hidden || !mem.get('follow')) return; $('#fnone').hidden = !!l.length;
-    $('#followed ul').replaceChildren(...l.map(c => { const li = choice(upper(smellName(c.target)), t('nearrow', {d: dist(c.km), n: c.answers, t: clock(c.last)}), () => { mem.set('seen', [c.id, ...seen.filter(i => i !== c.id)].slice(0, 40)); location.hash = c.id; }); if (!seen.includes(c.id)) li.querySelector('b').append(Object.assign(document.createElement('em'), {textContent: t('f_new')})); return li; })); } catch (e) { console.warn(e); }
-  watch = setTimeout(followed, 60000); }
+// Follow my area (follow.js).
+let watcher = null; async function followed(note) { const p = mem.get('follow'); $('#follow').textContent = t(p ? 'f_stop' : 'f_b'); $('#followed').hidden = !p; if (p) await (await (watcher ||= import('./follow.js').then(m => m.createFollow({choice, upper}), e => { watcher = null; throw e; })))(note); }
 const showFollow = async () => { await morph(() => { live = null; show('follow'); sheet.fit(TOWN); }); drawer(true); await followed(true); };
 act('#follow', async b => { if (mem.get('follow')) { mem.set('follow', null); await followed(); if (document.body.dataset.at === 'follow') back(); return; } const p = await locate(b), r = v => +(Math.round(v / .005) * .005).toFixed(3); mem.set('follow', {lat: r(p.lat), lon: r(p.lon)}); await showFollow(); });
 let kind = null, started = null, spot = null;
@@ -273,6 +270,7 @@ addEventListener('popstate', async e => { const s = e.state; hops = s?.depth ?? 
   if (to === 'follow') return showFollow();
   if (to === 'privacy') return showPrivacy();
   if (to === 'game') return play(game?.seed);
+  if (to === 'lab') return hideAt();
   if (to === 'real') return real();
   if (to === 'more') return live ? history.back() : loadMore(more.seed); });
 async function setPlace(p, from) { place = p; placedBy = from; air = null; $('#rpin').setAttribute('aria-pressed', from === 'pin'); $('#rgps').setAttribute('aria-pressed', from === 'gps');
@@ -321,14 +319,15 @@ async function joinCase(c, b) { if (busy || !spot) return; busy = true; try { co
   catch (e) { if (e.status !== 429 || e.raw?.code) tell(b, e.message); else { const d = await api('/api/cases/' + c.id); remember(d); digest = account(d.id); await arrive(d); say(e.message); } } finally { busy = false; } }
 async function startCase(btn) {
   // If the case was made but the first answer failed, pressing again sends only the answer.
-  if (started?.kind !== kind) { const p = spot; tell(btn, t('starting')); const c = await api('/api/cases', {title: 'Smell of ' + KINDS[kind], kind, ...p}); owners[c.id] = c.owner; mem.set('owners', owners); started = {id: c.id, kind, p}; }
+  if (started?.kind !== kind) { const p = spot; tell(btn, t('starting')); const c = await api('/api/cases', {title: 'Smell of ' + KINDS[kind], kind, ...p}); own(c); started = {id: c.id, kind, p}; }
   const s = started; tell(btn, t('starting')); let d; try { d = await api(`/api/cases/${s.id}/reports`, {...s.p, smell: true, kind: s.kind, note: noteText(), device}); }
   catch (x) { if (x.status !== 429) throw Error(t('noreport') + ' ' + x.message); d = await api('/api/cases/' + s.id); }
   started = null; tell(btn, ''); await confirmSent(btn, d, () => t('casestarted'), () => { press(true); $('#vol').open = true; pane('ask'); say(t('casestarted')); }); }
 act('#ryes', b => report(true, undefined, b)); act('#rno', b => report(false, undefined, b));
 act('#rdiff', async () => { chips('#rkinds', async k => { tell('#rkinds', ''); try { await report(true, k, '#rkinds'); $('#rkinds').hidden = true; } catch (e) { tell('#rkinds', e.cancel ? '' : e.message); } }, cur.target); $('#rkinds').hidden = !$('#rkinds').hidden; });
 const seedOf = () => { const s = new URLSearchParams(location.search).get('seed'); return s && /^\d{1,6}$/.test(s) ? +s : null; };
-async function openDemo(s) { const d = await api('/api/demo' + (s === null ? '' : '?seed=' + s), {}); owners[d.id] = d.owner; mem.set('owners', owners); await paint(d); }
+const own = d => { owners[d.id] = d.owner; mem.set('owners', owners); return d; };
+async function openDemo(s) { await paint(own(await api('/api/demo' + (s === null ? '' : '?seed=' + s), {}))); }
 act('#demo', () => openDemo(seedOf()));
 async function askBest() { busy = true; try { const n = cur.reports.length, id = cur.id, d = await api(`/api/demo/${id}/ask`, {}); if (cur?.id !== id) return; for (const r of d.reports.slice(n)) { press(r.smell); if (!still()) await wait(260); if (cur?.id !== id) return; } await paint(d); } finally { busy = false; } }
 act('#ask', askBest); act('#rbest', askBest);
@@ -394,7 +393,7 @@ async function street(p, quiet) { try { const d = await api(`/api/cases/${cur.id
   $('#hours').replaceChildren(...h.map(x => { const e = document.createElement('div'), i = document.createElement('i'); i.style.height = Math.max(3, x.chance * 74) + 'px'; e.append(pct(x.chance), i, x.t === h[0].t ? t('now') : clock(x.t).replace(/\s?[ap]\.?m\.?/i, '')); return e; }));
   $('#strtext').textContent = m.chance < .1 ? t('st_no') : t(m.chance < .4 ? 'st_maybe' : 'st_likely') + ' ' + t(m.t === h[0].t ? 'st_now' : 'st_at', {p: pct(m.chance), t: clock(m.t)}); } catch (e) { if (!quiet) throw e; } }
 act('#pick', async () => { dropTap(); picking = true; drawer(false); cap(t('tapstreet'), 0, 'pick'); }); act('#here', async b => { const p = await locate(b); if (!cur.demo) mem.set('place', p); await street(p); });
-async function mapClick(at) { sheet.point(null); if (gauge.on && !tap && !picking) { const q = sheet.project(at.lat, at.lon); return probeTool?.at(q.x, q.y); } const p = {lat: +at.lat.toFixed(3), lon: +(((at.lon + 540) % 360) - 180).toFixed(3)};
+async function mapClick(at) { sheet.point(null); if (lab?.on) return lab.put(at); if (gauge.on && !tap && !picking) { const q = sheet.project(at.lat, at.lon); return probeTool?.at(q.x, q.y); } const p = {lat: +at.lat.toFixed(3), lon: +(((at.lon + 540) % 360) - 180).toFixed(3)};
   if (tap) { if (sheet.cam.z < 11) { sheet.look(at.lat, at.lon, Math.min(13, sheet.cam.z + 5)); cap(t('zoomin'), 0, 'tap'); return; } const w = tap; tap = null; return w.ok(p); }
   if (!picking && canWhy(p)) return askWhy(p).catch(x => cap(x.message, 5000));
   if (!picking || !cur) return; picking = false; cap(''); say(); if (!cur.demo) mem.set('place', p); try { await street(p); drawer(true); } catch (x) { tell('#pick', x.message); } }
@@ -487,6 +486,19 @@ let proof = null;
 async function real() { proof ||= (await import('./proof.js')).createProof({sheet, morph, show, setWind, named, hide}); await proof(realTab, () => realTab); }
 act('#proof', () => { realTab = 'test'; return real(); });
 
+// ---- Hide a smell: the player hides it, the app hunts for it (lab.js) ----
+let lab = null, labWait = null;
+const theLab = () => labWait ||= import('./lab.js').then(m => lab = m.createLab({sheet, wait, still, show, morph, hide, drawer, setWind, around, own}), e => { labWait = null; throw e; });
+const hideAt = async p => (await theLab()).open(p);
+act('#hide', () => hideAt()); act('#lgo', () => lab.hunt()); act('#lagain', () => hideAt()); act('#lopen', () => paint(lab.data));
+// What the map wheel (wheel.js) offers at a place.
+async function reportAt(p) { if (!form || sentAs || Date.now() - leftAt > 600000) { reset(); form = Date.now(); } place = p; placedBy = 'pin'; await openForm(); push(0); showStep(0); }
+const wheel = {
+  // What can be done now, or nothing while another task has the map.
+  now: () => ['begin', 'lab'].includes(document.body.dataset.at) || tap || picking || lounge?.on || coach?.on ? null : {case: !!cur?.best && !$('#case').hidden, live: !cur?.historical},
+  cap, report: reportAt, why: askWhy, hide: hideAt, zoom: p => { sheet.touched = true; sheet.look(p.lat, p.lon, Math.min(15, sheet.cam.z + 2)); },
+  reach: async p => { pane('explore'); await street(p); drawer(true); $('#str').scrollIntoView({block: 'start'}); }};
+
 // ---- The dock: zoom, fit the area with north up, and the probe ----
 $('#zin').onclick = () => sheet.zoom(1); $('#zout').onclick = () => sheet.zoom(-1);
 $('#fitme').onclick = () => { const l = fork ? [...sheet.yes.data.cells, ...sheet.no.data.cells] : sheet.main.data?.cells || [], pts = l.length ? l : sheet.pins.map(p => [p.lat, p.lon]); sheet.touched = false; sheet.north(); sheet.fit(pts.length ? frameOf(pts) : TOWN); };
@@ -520,12 +532,14 @@ $('#home').onpointerdown = () => { held = false; clearTimeout(holding); holding 
 $('#home').onpointerup = $('#home').onpointerleave = $('#home').onpointercancel = () => clearTimeout(holding);
 $('#home').oncontextmenu = e => e.preventDefault();
 $('#home').onclick = () => { if (held) { held = false; return; } document.body.dataset.at === 'begin' ? leaveForm() : welcome(); };
-const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'follow') followed(true); else if (id === 'begin') { kindChips(); showStep(step); } else if (id === 'real') real(); else if (id === 'game') play(); sheet.sync(); };
+const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'follow') followed(true); else if (id === 'begin') { kindChips(); showStep(step); } else if (id === 'real') real(); else if (id === 'game') play(); else if (id === 'lab') lab.words(); sheet.sync(); };
 const panelAgain = () => { const {c, n} = live; live = null; cur = c; liveFuture(c, n); };
 // One button in the header steps through the three looks. It names the one on screen.
 const LOOKS = ['light', 'dark', 'print'];
 function themeSync() { const b = $('#themes'), name = t(`th_${prefs.look}`); $('span', b).textContent = name; b.title = t('theme'); b.setAttribute('aria-label', `${t('theme')}: ${name}`); }
-$('#themes').onclick = () => { prefs.look = LOOKS[(LOOKS.indexOf(prefs.look) + 1) % LOOKS.length]; tick(); changed('look'); };
+$('#themes').onclick = () => { prefs.look = LOOKS[(LOOKS.indexOf(prefs.look) + 1) % LOOKS.length]; tick(); recolour($('#themes')); };
+// The new look spreads from the button that was pressed.
+const recolour = from => shell ? shell.sweep(from, () => changed('look')) : changed('look');
 function legend() { themeSync(); for (const s of ['#slang', '#mlang']) $(s).replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $('#langpick b').textContent = prefs.lang.toUpperCase(); $$('[data-pref]>button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const glass = $('#sglass'), level = Math.max(0, Object.keys(GLASS).indexOf(prefs.glass)); glass.value = level; glass.disabled = prefs.look === 'print'; hide('#sglassnote', prefs.look !== 'print'); glass.setAttribute('aria-valuetext', t(['st_subtle', 'st_bal', 'st_solid'][level])); anchor(); const p = mem.get('place') || mem.get('follow'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
 // Settings hangs from its own button, wherever the header has put it.
 function anchor() { const b = $('#gear').getBoundingClientRect(), l = $('#legend'); if (!b.width) return; const rtl = document.documentElement.dir === 'rtl';
@@ -539,18 +553,15 @@ function tilt() { const b = $('#tilt'), on = deep(); b.hidden = !sheet.engine; f
 $('#tilt').onclick = e => { const want = e.target.closest('button')?.dataset.view; if (!want) return; if (still() || prefs.quality === 'low') return cap(t('flatonly'), 5000); if ((want === '3d') === deep()) return; tourView = null; sheet.point(null); prefs.relief = want === '3d'; mem.set('prefs', prefs); tick(); drawer(false); tilt(); cap(deep() ? t('higher') : '', 4000); };
 $('#caption button').onclick = closeHint;
 async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); secrets(); tourLabel(); windSync(); status(); legend(); trial.words(); legendKey.words(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) { redraw(); coach?.words(); } if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
-$$('[data-pref]>button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; prefs[k] = b.value; tick(); changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
+$$('[data-pref]>button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; if (prefs[k] === b.value) return; prefs[k] = b.value; tick(); k === 'look' ? recolour(b) : changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
 $('#sglass').oninput = e => { prefs.glass = Object.keys(GLASS)[e.target.value]; tick(); applyPrefs(); legend(); };
 // The screens are only drawn again if the language or the units actually change.
 $('#sreset').onclick = async () => { const was = [prefs.lang, prefs.units]; resetPrefs(); tick(); await changed(prefs.lang !== was[0] ? 'lang' : prefs.units !== was[1] ? 'units' : 'reset'); sheet.retheme(); sheet.sync(); $('#sdone').textContent = t('st_resetd'); };
 $('#slang').onchange = $('#mlang').onchange = e => { prefs.lang = e.target.value; changed('lang'); };
 let offer = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; hide('#install', false); }); addEventListener('appinstalled', () => { offer = null; hide('#install'); });
 $('#install').onclick = async () => { const o = offer; offer = null; hide('#install'); await o?.prompt(); };
-// A pulse that grows from the point that was clicked. None while motion is reduced.
-addEventListener('pointerdown', e => { const b = e.target.closest?.('.b,.chips button,.fold button,#mkbtn,button.stamp,.seg:not(#tilt) button'); if (!b || b.disabled || e.button || still() || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height), s = Object.assign(document.createElement('span'), {className: 'ripple'}), gone = () => s.remove();
-  s.setAttribute('aria-hidden', 'true'); s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - b.clientLeft - d / 2}px;top:${e.clientY - r.top - b.clientTop - d / 2}px`;
-  s.addEventListener('animationend', gone); setTimeout(gone, 700); b.append(s); }, {passive: true});
+// The wind tape, the footer and the way buttons move. Downloaded right after the first screen is up.
+let shell = null; import('./shell.js').then(s => shell = s.createShell({trial, sheet, still, tick, wheel, keys: () => theExtras().then(x => x.key('?'))})).catch(e => console.warn(e));
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
 $('#sforget').onclick = () => { mem.set('place', null); mem.set('follow', null); followed(); myPlace = null; if (home1) sheet.unpin([home1]); home1 = null; legend(); };
 $('#legend').addEventListener('beforetoggle', e => { if (e.newState === 'open') { $('#sdone').textContent = ''; legend(); paper(); } });
@@ -559,7 +570,7 @@ if (!('popover' in HTMLElement.prototype)) { const l = $('#legend'); l.hidden = 
 // Escape closes Settings or an open popup first. Then it gives up a wait for a tap, and then goes back a step.
 addEventListener('keydown', e => { if (e.key !== 'Escape' || e.repeat || e.isComposing || e.target.closest?.('select')) return; const at = document.body.dataset.at, waits = !$('#caption').hidden && cap.waits;
   if ($('#legend').matches(':popover-open')) { e.preventDefault(); $('#legend').hidePopover(); $('#gear').focus({preventScroll: true}); }
-  else if (extras?.escape()) e.preventDefault();
+  else if (shell?.escape() || extras?.escape()) e.preventDefault();
   else if (trial.open) trial.close(); else if (legendKey.shut()) return;
   else if (at === 'begin') back(); else if (waits) closeHint();
   // In a box being typed in, Escape only leaves the box.

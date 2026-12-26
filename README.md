@@ -22,7 +22,7 @@ For residents: a three-hour forecast for their own street, how much their answer
 
 **For the authority:** the person who started a case can pass on an inspector link. It opens a page with the likely area, up to three places to look first with directions, and four fixed ways to report back: received, inspected, source found, nothing found. The case then shows its progress from first report to result. Updates are marked as unchecked, because anyone with the link can send them.
 
-**To see it quickly:** "Show me how it works" on the home page plays one simulated case in six short steps. **The live room** puts a simulated case on a big screen: people scan the code, each phone plays a different neighbour, and the map changes as they answer. It exists only for simulated cases, because in a real case nobody may see the map before they answer.
+**To see it quickly:** "Show me how it works" on the home page plays one simulated case in six short steps. **"Hide a smell from the app"** turns it round: you choose the spot and the wind, in any town, and watch the app hunt. The search gets only the simulated answers and slightly wrong wind readings, never the spot. Hold a finger on the map, or right-click it, for what can be done at that place. **The live room** puts a simulated case on a big screen: people scan the code, each phone plays a different neighbour, and the map changes as they answer. It exists only for simulated cases, because in a real case nobody may see the map before they answer.
 
 **Why here?** On any case with an area, one tap shows which answers point to that spot and which point away, with lines on the map. Any other place can be tapped to compare. Each answer is left out in turn and the map is worked out again without it (`app/why.py`).
 
@@ -112,7 +112,7 @@ Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 300`
 
 **Can the street forecast be trusted?** In simulation, places given under 10% smelled it about 5% of the time, and places given over 60% about 63%. Its error is about 20% lower than always giving the average. The simulated wind forecast is kinder than a real one, so expect worse in practice.
 
-**Tests.** 51 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
+**Tests.** 55 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
 
 ## Limits
 - Volunteers may see the case page through someone else, so "blind" is best effort.
