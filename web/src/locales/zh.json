@@ -264,7 +264,7 @@
  "privacy": "隐私",
  "dare": "挑战朋友",
  "dared": "链接已复制。你的朋友会遇到同样的人和同样的风。",
- "nearh": "附近的邻居已经在查了",
+ "r_first": "可选一项或多项。第一项将作为本次搜索的名称。", "r_strength": "气味强度", "r_faint": "轻微", "r_clear": "明显", "r_strong": "强烈", "r_where": "你的位置", "r_pin": "在地图上标记", "r_note": "简短备注（选填）", "r_send": "提交报告", "r_sent": "报告已添加", "r_noplace": "尚未定位", "r_back": "返回", "r_check": "核对后提交", "r_smell": "气味", "r_needplace": "请先选择你的位置。", "rf_sulfur": "硫磺 / 臭鸡蛋", "rf_smoke": "烟味", "rf_chem": "化学品", "rf_trash": "垃圾", "rf_sewage": "污水", "rf_other": "其他", "rf_when": "什么时候开始的？", "rf_started": "开始时间", "rf_now": "刚刚", "rf_15": "15分钟前", "rf_30": "30分钟前", "rf_60": "1小时前", "rf_whenh": "随报告一起保存，不会改变地图。", "rf_travel": "{m} 分钟内风大约把空气带出 {d}。", "rf_peak": "距附近一项搜索的最可能地点 {d}", "rf_nopeak": "附近还没有可能的区域", "rf_join": "如果加入附近的搜索", "rf_new": "如果由此开始新的搜索", "rf_radius": "大致搜索半径：{a} → {b}", "rf_rough": "根据风和这一条回答的估计，并非结论。", "rf_copy": "复制报告摘要", "rf_copied": "摘要已复制。", "st_glass": "面板玻璃", "st_subtle": "通透", "st_bal": "适中", "st_solid": "不透明", "st_flat": "Survey Print 主题始终不透明。", "st_wind": "风场图层", "st_dens": "线条密度", "st_sparse": "稀疏", "st_dense": "密集", "st_map": "地图图层", "st_grid": "坐标网格", "st_names": "街区名称", "st_reset": "恢复默认设置", "st_resetd": "设置已恢复，你的案例仍然保留。", "nearh": "附近的邻居已经在查了",
  "neart": "把你的回答加入正在进行的案例，比另开一个更好。",
  "nearrow": "距离约 {d}。回答：{n} 个，最近一次 {t}。",
  "fresh": "仍然新建案例",
@@ -302,7 +302,7 @@
  "pv4h": "在你的设备上",
  "pv4": "你的语言、设置、保存的位置和案例列表都留在此浏览器中。",
  "pv5h": "其他服务",
- "pv5": "Open-Meteo（风）和 OpenStreetMap（附近场所）会收到精确到约 1 公里的案例区域，绝不会收到你的回答。在匹兹堡以外，地图来自 OpenFreeMap，它能看到你的网络地址和你查看的区域。",
+ "pv5": "Open-Meteo（风）和 OpenStreetMap（附近场所）会收到精确到约 1 公里的案例区域，绝不会收到你的回答。在匹兹堡以外，地图来自 OpenFreeMap，它能看到你的网络地址和你查看的区域。报告表单会在你选定位置时，向 Open-Meteo 查询该位置（约 1 公里精度）的风况。",
  "pv6h": "删除",
  "pv6": "打开案例并选择“你在此案例中的数据”。只要还没有其他人回答，你就可以删除自己发起的整个案例。否则案例会保留。",
  "poster": "制作海报",
@@ -415,5 +415,6 @@
   "sewage": "污水",
   "garbage": "垃圾",
   "other": "不寻常的东西"
- }
+ },
+"r_location": "位置", "r_smelld": "气味详情", "r_timing": "时间与备注", "r_nearby": "附近的搜索", "r_submitted": "已提交", "r_sentview": "你发送的内容", "r_saved": "你的报告已保存。", "r_see": "在地图上查看", "r_another": "再报告一条", "rf_expo": "室内还是室外", "rf_outdoors": "室外", "rf_inopen": "室内，开着窗", "rf_inshut": "室内，关着窗", "rf_pattern": "出现方式", "rf_constant": "持续不断", "rf_waves": "一阵一阵", "rf_brief": "一闪而过", "rf_fuel": "燃油 / 尾气", "rf_120": "2 小时前或更早", "rf_travel2": "2 小时或更久，风至少能把空气带出 {d}。", "rf_cond": "环境状况", "rf_calm": "无风 / 空气滞留", "rf_breeze": "微风", "rf_rain": "雨后", "rf_fog": "雾 / 霾", "rf_feel": "对你的影响", "rf_none": "无", "rf_eyes": "眼睛或喉咙不适", "rf_head": "头痛", "rf_nausea": "恶心", "rf_optional": "选填", "rf_landmark": "地标或备注", "rf_private": "随报告一起保存。应用不会向任何人展示。", "rf_bearing": "方位 {b}°", "rf_windline": "风吹向 {t}° · 上风线 {u}°", "rf_nowind": "设定位置后即可看到当地的风。", "rf_angle": "附近最可能的地点与你的上风线相差 {a}°，距离 {d}。", "rf_upline": "你的上风线指向 {u}°。", "rf_card": "发送之前"
 }

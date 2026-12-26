@@ -1,5 +1,5 @@
 import {createSheet, $} from './sheet.js';
-import {KINDS, LANGS, mem, prefs, loadWords, t, smellName, num, pct, clock, dist, area, areaOf, areaUnit, speed, miles, applyPrefs, locale, grain, api, apiUrl, where, teller, twice} from './i18n.js';
+import {KINDS, LANGS, mem, prefs, loadWords, t, smellName, num, pct, clock, dist, area, areaOf, areaUnit, speed, miles, applyPrefs, resetPrefs, GLASS, locale, grain, api, apiUrl, where, teller, twice} from './i18n.js';
 import {stamp, paper, tick, buzz} from './sound.js';
 import {steps} from './progress.js';
 import {windPanel, mapKey} from './mapui.js';
@@ -36,7 +36,7 @@ function act(b, fn) { $(b).addEventListener('click', async () => { const e = $(b
 let tap = null; const cancelled = () => Object.assign(Error('cancelled'), {cancel: true});
 function dropTap() { if (tap) { const w = tap; tap = null; cap(''); w.no(cancelled()); } }
 // Closing a hint that waits for a tap on the map also gives up that step.
-function closeHint() { const waits = cap.waits; cap(''); if (waits === 'tap') dropTap(); else if (waits === 'pick') picking = false; }
+function closeHint() { const waits = cap.waits; cap(''); if (waits === 'tap') { dropTap(); if (document.body.dataset.at === 'begin') drawer(true); } else if (waits === 'pick') picking = false; }
 async function locate(btn) { dropTap(); const screen = hero, note = m => tell(btn, m);
   try { const p = await where(note); if (screen !== hero) throw cancelled(); note(''); return p; } catch (x) { if (screen !== hero) throw cancelled(); if (!x.location) throw x;
     note(x.message + ' ' + t('tapmap')); if (!cur) sheet.look(20, 0, 1.4); cap(t('tapmap'), 0, 'tap'); drawer(false); picking = false; return new Promise((ok, no) => tap = {no, ok: p => { cap(''); note(''); ok(p); }}); } }
@@ -44,7 +44,7 @@ function gates() { if (!cur) return; $('#predict').disabled = !cur.best || cur.h
   $('#whatif').disabled = !cur.best || !cur.next.length; $('#back').disabled = $('#trace').disabled = !cur.reports.some(r => r.smell && r.used) || !Object.keys(cur.paths).length; }
 
 function wipe() { sheet.clearPins(); sheet.clearMarks(); sheet.draw(sheet.main, []); sheet.setTrails([], {}); sheet.back(0); home1 = null; split(null); cap(''); }
-function show(id) { trial.close(true); legendKey.clear(); hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== id; wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); coach?.moved(id); if (id !== 'case') { lounge?.leave(); clearTimeout(timer); cur = null; }
+function show(id) { if (document.body.dataset.at === 'begin' && id !== 'begin') leftAt = Date.now(); trial.close(true); legendKey.clear(); hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== id; wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); coach?.moved(id); if (id !== 'case') { lounge?.leave(); clearTimeout(timer); cur = null; }
   document.body.dataset.at = id; status(); $('#scroll').scrollTop = 0; sheet.options(knobs()); dockSync(); }
 // The header says what is on screen. "Live" is only for an open real case that is still running: never for
 // simulations, past cases, the Pittsburgh reports, or the two possible futures of "What if?".
@@ -67,7 +67,7 @@ const trial = windPanel({pill: $('#windtag'), sheet, caseNow: () => cur && !$('#
   if (c.best && !sheet.touched) { const q = sheet.project(...c.best); if (q.x < (innerWidth > 800 ? board.offsetWidth + 40 : 20) || q.x > sheet.cam.w - 80 || q.y < barH() + 40 || q.y > sheet.cam.h - (innerWidth > 800 ? 60 : peek() + 60)) sheet.fit(frameOf(c.cells)); } }});
 const legendKey = mapKey();
 function setWind(w) { sheet.wind(w); sheet.rate(1); trial.set(w); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.setProperty('--to', +w.towards + 'deg'); $('#windtag span').textContent = speed(w.speed); windSync(); } }
-function cap(s, ms, waits) { const c = $('#caption'); $('span', c).textContent = s; c.hidden = !s; cap.waits = waits; clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, ms); }
+function cap(s, ms, waits) { const c = $('#caption'); $('span', c).textContent = s; c.hidden = !s; cap.waits = waits; document.body.classList.toggle('aim', !!s && !!waits); if (!s && document.body.dataset.at === 'begin') readout(); clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, ms); }
 
 const answer = (p, yes, o = {}) => sheet.pin(p[0], p[1], yes ? 'yes' : 'no', o), person = (p, o = {}) => sheet.pin(p[0], p[1], 'person', o);
 const probe = (p, text, o) => sheet.pin(p[0], p[1], 'probe', {text, ...o}), named = (p, label, cls) => sheet.pin(p[0], p[1], cls, {label, name: label});
@@ -98,7 +98,7 @@ let zoomed = 0; setInterval(() => { if (!document.hidden && cur && !$('#case').h
 const HEAD = {not_enough_evidence: 'nolead', narrowing: 'narrow', located: 'lead', waiting_for_wind: 'wind'}, SAY = {not_enough_evidence: 'd_none', narrowing: 'd_narrow', located: 'd_lead', waiting_for_wind: 'd_wind'};
 const paint = async c => !cur || cur.id !== c.id || cur.status !== c.status || $('#case').hidden ? morph(() => draw(c)) : draw(c);
 function draw(c) {
-  trial.close(true); if ($('#case').hidden) show('case'); const first = cur?.id !== c.id, was = first ? 0 : cur.reports.length; cur = c; document.body.dataset.at = 'case'; status(); split(null);
+  trial.close(true); if ($('#case').hidden) show('case'); $('#crow').hidden = fromReport !== c.id; const first = cur?.id !== c.id, was = first ? 0 : cur.reports.length; cur = c; document.body.dataset.at = 'case'; status(); split(null);
   hide(['#live', '#liveq'], c.demo || c.historical); hide(['#sim', '#reveal'], !c.demo); $('#stamps').classList.toggle('watch', c.demo || c.historical); for (const s of ['#ryes', '#rno']) $(s).disabled = c.demo || c.historical;
   $('#head').textContent = t(c.historical ? 'past' : HEAD[c.status]); counter(c.best ? c.area_km2 : null);
   const out = [c.older && t('old_n', {n: c.older}), c.other_smell && t('diff_n', {n: c.other_smell})].filter(Boolean);
@@ -163,22 +163,141 @@ let watch = 0; async function followed(note) { clearTimeout(watch); const p = me
     $('#followed ul').replaceChildren(...l.map(c => { const li = choice(upper(smellName(c.target)), t('nearrow', {d: dist(c.km), n: c.answers, t: clock(c.last)}), () => { mem.set('seen', [c.id, ...seen.filter(i => i !== c.id)].slice(0, 40)); location.hash = c.id; }); if (!seen.includes(c.id)) li.querySelector('b').append(Object.assign(document.createElement('em'), {textContent: t('f_new')})); return li; })); } catch (e) { console.warn(e); }
   watch = setTimeout(followed, 60000); }
 act('#follow', async b => { if (mem.get('follow')) { mem.set('follow', null); return followed(); } const p = await locate(b), r = v => +(Math.round(v / .005) * .005).toFixed(3); mem.set('follow', {lat: r(p.lat), lon: r(p.lon)}); drawer(true); await followed(true); $('#followed').scrollIntoView({block: 'nearest'}); });
-let kind = null, started = null, spot = null; act('#new', async () => { await morph(() => show('begin')); kind = started = spot = null; hide('#near'); hide('#go', false); chips('#kinds', (k, b) => { kind = k; spot = null; hide('#near'); hide('#go', false); tick(); tell('#go', ''); $$('#kinds button').forEach(x => x.setAttribute('aria-pressed', x === b)); }); });
-act('#go', async btn => { if (!kind) throw Error(t('picksmell'));
-  if (started?.kind !== kind) { const p = await locate(btn), k = kind; tell(btn, t('starting'));
+let kind = null, started = null, spot = null;
+// ---- The report form ----
+// Five steps: where, the smell, when and what else, a check, and any neighbours already searching; then a confirmation.
+// Each step forward is an entry in the browser's history, so the browser's Back button and the one on screen do the same.
+// The first smell picked names the search. Everything else travels in the report's note and never moves the map.
+let smells = [], strength = '', since = 0, expo = '', pattern = '', conds = [], feels = [], est = null, estFor = '', digest = '', place = null, placedBy = '', mark = null, air = null, step = 0, form = 0, leftAt = 0, unwound = null, fromReport = null, sentAs = null;
+const STRENGTH = {faint: 'Faint', clear: 'Clear', strong: 'Strong'}, STEP_TITLES = ['r_location', 'r_smelld', 'r_timing', 'r_check', 'r_nearby', 'r_submitted'];
+// Chips are worded by what people actually notice. The names of cases stay as they were: fuel is searched as "other".
+const ODOR = {'rotten egg': 'rf_sulfur', burning: 'rf_smoke', chemical: 'rf_chem', garbage: 'rf_trash', sewage: 'rf_sewage', fuel: 'rf_fuel', other: 'rf_other'}, odor = k => t(ODOR[k]);
+// The choices that only go in the note: the label on screen, and the words saved.
+const EXPO = {out: ['rf_outdoors', 'Outdoors'], open: ['rf_inopen', 'Indoors, windows open'], shut: ['rf_inshut', 'Indoors, windows closed']},
+  PATTERN = {constant: ['rf_constant', 'constant'], waves: ['rf_waves', 'coming in waves'], brief: ['rf_brief', 'brief whiff']},
+  COND = {calm: ['rf_calm', 'calm, trapped air'], breeze: ['rf_breeze', 'light breeze'], rain: ['rf_rain', 'after rain'], fog: ['rf_fog', 'fog or haze']},
+  FEEL = {none: ['rf_none', 'none'], eyes: ['rf_eyes', 'eye or throat irritation'], head: ['rf_head', 'headache'], nausea: ['rf_nausea', 'nausea']};
+// How far air moves in the time since the smell began. It is wind speed times time, and says nothing about the source.
+const travel = () => since && air ? t(since >= 120 ? 'rf_travel2' : 'rf_travel', {m: since, d: dist(air.speed * since * .06)}) : '';
+const sentence = s => /[.!?。！？]$/.test(s) ? s : s + '.';
+const noteText = () => { const typed = $('#rnote').value.trim(), said = (table, list) => list.map(k => table[k][1]).join(', ');
+  return [typed && sentence(typed), smells[0] === 'fuel' && 'Fuel or exhaust.', strength && `Strength: ${STRENGTH[strength]}.`, since >= 120 ? 'Began 2 hours or more before this report.' : since && `Began about ${since} min before this report.`,
+    expo && `${EXPO[expo][1]}.`, pattern && `Pattern: ${PATTERN[pattern][1]}.`, conds.length && `Conditions: ${said(COND, conds)}.`, feels.length && `Effects: ${said(FEEL, feels)}.`,
+    smells.length > 1 && `Also: ${smells.slice(1).map(k => KINDS[k] || 'fuel or exhaust').join(', ')}.`].filter(Boolean).join(' ').slice(0, 600); };
+// What was chosen, as label and value. The review and the copied summary both read it.
+function rows() { const list = (table, a) => a.map(k => t(table[k][0])).join(', ');
+  return [['r_smell', smells.length ? upper(smells.map(odor).join(', ')) : ''], ['r_strength', strength && t(`r_${strength}`)], ['rf_pattern', pattern && t(PATTERN[pattern][0])], ['rf_started', t(`rf_${since || 'now'}`)],
+    ['rf_expo', expo && t(EXPO[expo][0])], ['rf_cond', list(COND, conds)], ['rf_feel', list(FEEL, feels)], ['rf_landmark', $('#rnote').value.trim()]].filter(r => r[1]); }
+// From a point to the likeliest spot of a search nearby, when its map already shows one.
+function toPeak(p) { const k = est?.peak; if (!p || !k) return null; const n = (k[0] - p.lat) * 110.57, e = (k[1] - p.lon) * 111.32 * Math.cos(p.lat * Math.PI / 180); return {km: Math.hypot(n, e), deg: Math.round(Math.atan2(e, n) * 180 / Math.PI + 360) % 360}; }
+const upwind = () => (air.towards + 180) % 360, apart = (a, b) => Math.min((a - b + 360) % 360, (b - a + 360) % 360);
+// The strip under the title: an arrow the way the air is moving, a dashed line back upwind and a dot towards that spot.
+function strip() { const p = toPeak(place), turn = (s, deg) => { const e = $(s); e.style.display = deg == null ? 'none' : ''; if (deg != null) e.setAttribute('transform', `rotate(${deg} 24 24)`); };
+  turn('#rarrow', air?.towards); turn('#rline', air ? upwind() : null); turn('#rpeak', p && p.km >= .1 ? p.deg : null);
+  $('#rwind').textContent = air ? speed(air.speed) : ''; $('#rupl').textContent = air ? t('rf_windline', {t: air.towards, u: upwind()}) : t('rf_nowind'); }
+// What is about to be sent, one line each.
+function summary() { const line = (k, v) => { const d = document.createElement('div'); if (k) d.append(Object.assign(document.createElement('dt'), {textContent: t(k)})); d.append(Object.assign(document.createElement('dd'), {textContent: v})); return d; }, far = travel();
+  $('#rsum').replaceChildren(...[line('r_where', place ? `${place.lat.toFixed(3)}, ${place.lon.toFixed(3)}` : t('r_noplace')), ...rows().map(r => line(...r)), air && line('', t('tipwind', {s: speed(air.speed), d: air.towards})), far && line('', far)].filter(Boolean));
+  $('#rtravel').textContent = far; hide('#rtravel', !far); forecast(); impactLine(); readout(); strip(); }
+// How wide the search would be with this answer in it. Asked again only when the smell or the place changes. Before a
+// smell is chosen it is asked as "other", which finds any search nearby.
+function forecast() { const k = kind || 'other', key = place ? `${k} ${place.lat} ${place.lon}` : ''; if (key === estFor) return; estFor = key; est = null; if (!key) return;
+  api('/api/preview', {lat: place.lat, lon: place.lon, kind: k}).then(r => { if (estFor === key) { est = r; impactLine(); readout(); strip(); } }, () => { if (estFor === key) estFor = ''; }); }
+// The evidence card: the search radius, and how the likeliest spot lies against the reader's own upwind line.
+function impactLine() { const box = $('#rimpact'), p = toPeak(place); box.hidden = !est && !air; if (box.hidden) return; $('b', box).textContent = t(est ? est.joining ? 'rf_join' : 'rf_new' : 'rf_card');
+  $('#rradius').textContent = est ? t('rf_radius', {a: dist(est.before_km), b: dist(est.after_km)}) : '';
+  $('#rcorr').textContent = !air ? '' : p && p.km >= .1 ? t('rf_angle', {a: apart(p.deg, upwind()), d: dist(p.km)}) : t('rf_upline', {u: upwind()}); }
+// Coordinates, and where the likeliest spot nearby is from them. While a pin is being placed, they follow the pointer.
+function readout(at) { const p = at || place, box = $('#rplace'); if (!p) return hide('#rplace'); const k = toPeak(p);
+  $('b', box).textContent = `${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`;
+  $('span', box).textContent = k ? t('rf_peak', {d: dist(k.km)}) + (k.km >= .1 ? ' · ' + t('rf_bearing', {b: k.deg}) : '') : est ? t('rf_nopeak') : ''; hide('#rplace', false); }
+$('#stage').addEventListener('pointermove', e => { if (!tap || document.body.dataset.at !== 'begin' || e.pointerType === 'touch') return; const r = $('#stage').getBoundingClientRect(); readout(sheet.unproject(e.clientX - r.left, e.clientY - r.top)); }, {passive: true});
+// A short account to paste elsewhere. The place is rounded to about 500 m, as others see it on the map.
+const rough = v => (Math.round(v / .005) * .005).toFixed(3);
+const account = id => ['WhiffTrace', ...rows().map(([k, v]) => `${t(k)}: ${v}`), place && `${t('r_where')}: ≈ ${rough(place.lat)}, ${rough(place.lon)}`, air && t('tipwind', {s: speed(air.speed), d: air.towards}), new Date().toLocaleString(locale()), `${location.origin}/#${id}`].filter(Boolean).join('\n');
+// Anything changed after a search for neighbours means searching again.
+function stale() { spot = null; summary(); }
+function chosen() { for (const [id, v] of [['strength', [strength]], ['pattern', [pattern]], ['expo', [expo]], ['since', [String(since)]], ['cond', conds], ['feel', feels]]) $$(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', v.includes(b.value))); }
+function picked() { kind = smells.length ? smells[0] === 'fuel' ? 'other' : smells[0] : null; $$('#kinds button').forEach(b => { b.setAttribute('aria-pressed', smells.includes(b.dataset.kind)); b.toggleAttribute('data-main', smells.length > 1 && b.dataset.kind === smells[0]); }); stale(); }
+const kindChips = () => { $('#kinds').replaceChildren(...Object.keys(ODOR).map(k => { const b = Object.assign(document.createElement('button'), {type: 'button', textContent: odor(k)}); b.dataset.kind = k;
+  b.onclick = () => { smells = smells.includes(k) ? smells.filter(x => x !== k) : [...smells, k]; tick(); tell('#rnext2', ''); picked(); }; return b; })); picked(); };
+// The step slides in from the side it lies on: from the right going on, from the left going back.
+function showStep(n, way = 0) { step = n; $$('#begin .note').forEach(e => e.remove());
+  const title = $('#rtitle'), key = n === 3 && sentAs ? 'r_sentview' : STEP_TITLES[n]; title.dataset.t = key; title.textContent = t(key);
+  $('#rcount').textContent = n < 4 ? `${n + 1}/4` : ''; $$('#rprog i').forEach((e, i) => e.classList.toggle('on', i <= n));
+  for (const s of $$('#begin .step')) s.hidden = +s.dataset.step !== n;
+  // A report already sent can be looked at, never sent again.
+  hide(['#go', '#nopen'], !!sentAs); hide('#rmore', !sentAs); $('#rmsg').textContent = sentAs?.msg() || '';
+  const moved = [title, $(`#begin .step[data-step="${n}"]`)]; $$('#rtitle, #begin .step').forEach(e => e.classList.remove('fwd', 'bwd'));
+  if (way) { void title.offsetWidth; moved.forEach(e => e.classList.add(way > 0 ? 'fwd' : 'bwd')); }
+  summary(); $('#scroll').scrollTop = 0; }
+// "depth" counts the form's entries in the history, so that Close can leave all of them at once.
+const push = (n, how = 'pushState') => history[how]({report: form, step: n, depth: how === 'pushState' && history.state?.report === form ? history.state.depth + 1 : 1}, '');
+// Never more than one step at a time, so the step shown and the number of history entries stay the same.
+function onward(n) { if (step !== n - 1) return; push(n); showStep(n, 1); }
+// A wait for a tap on the map is its own small step: Back gives it up first.
+function cancelPick() { if (!tap) return false; dropTap(); drawer(true); return true; }
+function back() { if (cancelPick()) return; if (history.state?.report === form) history.back(); else if (step) showStep(step - 1, -1); else welcome(); }
+function leaveForm() { dropTap(); if (history.state?.report === form) history.go(-history.state.depth); else welcome(); }
+// Once a report is sent, its steps leave the history, so Back goes home and never to a form already used.
+function unwind() { const s = history.state; form = 0; if (!s?.report || s.depth < 2) return Promise.resolve(); return new Promise(done => { unwound = done; history.go(1 - s.depth); }); }
+addEventListener('popstate', async e => { if (unwound) { const done = unwound; unwound = null; return done(); }
+  const s = e.state, at = document.body.dataset.at;
+  if (s?.report) { if (s.report !== form) return history.back();
+    // The browser's Forward button may bring back a form that was left.
+    const here = at === 'begin'; if (!here) await openForm(); else { dropTap(); cap(''); } showStep(s.step, here ? Math.sign(s.step - step) : 0); }
+  else if (at === 'begin' || at === 'case' && fromReport && !location.hash) await welcome(); });
+async function setPlace(p, from) { place = p; placedBy = from; air = null; $('#rpin').setAttribute('aria-pressed', from === 'pin'); $('#rgps').setAttribute('aria-pressed', from === 'gps');
+  if (mark) sheet.unpin([mark]); mark = sheet.pin(p.lat, p.lon, 'report', {tip: t('yourplace')}); tell('#rnext1', ''); stale();
+  // The wind at that place. Without it the report still goes through.
+  const w = await api('/api/wind', {lat: p.lat, lon: p.lon}).catch(() => null); if (place !== p || !w || $('#begin').hidden) return; air = w; summary(); }
+async function openForm() { await morph(() => show('begin')); mark = null; estFor = ''; est = null; kindChips(); chosen(); $('#rtime').textContent = clock(Date.now() / 1000);
+  for (const [s, k] of [['#go', 'r_send'], ['#fresh', 'fresh']]) { $(s).classList.remove('sent'); $(s).textContent = t(k); }
+  if (place) setPlace(place, placedBy); else { $$('#rpin, #rgps').forEach(b => b.setAttribute('aria-pressed', 'false')); summary(); }
+  drawer(true); }
+const reset = () => { kind = started = spot = place = air = sentAs = null; smells = []; strength = expo = pattern = ''; conds = []; feels = []; since = 0; $('#rnote').value = ''; };
+// A form that was left keeps what was in it for ten minutes.
+act('#new', async () => { if (!form || sentAs || Date.now() - leftAt > 600000) { reset(); form = Date.now(); } await openForm(); push(0); showStep(0); });
+// The next reading starts from the same place.
+async function another() { const p = place, by = placedBy; await unwind(); reset(); place = p; placedBy = by; form = Date.now(); push(0, 'replaceState'); await openForm(); showStep(0); }
+$('#ragain').onclick = another; $('#rmore').onclick = another;
+$('#rback').onclick = back;
+$('#rclose').onclick = leaveForm;
+$('#cback').onclick = () => welcome();
+$('#rnext1').onclick = () => { if (!place) return tell('#rnext1', t('r_needplace')); cancelPick(); tick(); onward(1); };
+$('#rnext2').onclick = () => { if (!kind) return tell('#rnext2', t('picksmell')); tick(); onward(2); };
+$('#rnext3').onclick = () => { tick(); onward(3); };
+$('#begin').addEventListener('click', e => { const b = e.target.closest('button[value]'); if (!b) return; const v = b.value, id = b.parentElement.id, one = x => x === v ? '' : v, many = a => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
+  if (id === 'strength') strength = one(strength); else if (id === 'pattern') pattern = one(pattern); else if (id === 'expo') expo = one(expo); else if (id === 'since') since = +v; else if (id === 'cond') conds = many(conds);
+  // "None" stands alone.
+  else if (id === 'feel') feels = many(feels).filter(x => (x === 'none') === (v === 'none')); else return;
+  chosen(); tick(); stale(); });
+const copySent = async () => { try { await navigator.clipboard.writeText(digest); say(t('rf_copied')); } catch { say(digest); } };
+$('#ccopy').onclick = copySent; $('#rcopy').onclick = copySent;
+$('#rnote').oninput = stale;
+$('#rpin').onclick = () => { dropTap(); picking = false; tick(); cap(t('tapmap'), 0, 'tap'); drawer(false); tap = {no() {}, ok: p => { cap(''); setPlace(p, 'pin'); drawer(true); }}; };
+act('#rgps', async b => { const p = await locate(b); await setPlace(p, 'gps'); drawer(true); });
+// A tick on what was pressed, and then the confirmation.
+async function sent(b) { b.classList.add('sent'); if (b.matches('.b')) b.textContent = t('r_sent'); buzz(18); if (!still()) await wait(550); }
+// Sent: the steps before it leave the history. What stays is a read-only look at what went, and the confirmation.
+async function confirmSent(b, d, msg, after) { await sent(b); if ($('#begin').hidden) { form = 0; return; } digest = account(d.id); await unwind(); form = Date.now(); sentAs = {d, msg, after}; push(3, 'replaceState'); push(5); showStep(5, 1); }
+async function arrive(d) { fromReport = d.id; await unwind(); sentAs = null; await paint(d); }
+act('#rsee', async () => { const s = sentAs; if (!s) return; await arrive(s.d); s.after(); });
+act('#go', async btn => { if (sentAs) return; if (!kind) throw Error(t('picksmell')); if (!place) throw Error(t('r_needplace'));
+  if (started?.kind !== kind) { const p = place, k = kind, f = form; tell(btn, t('starting'));
     // If the search fails, starting a case still works.
-    const l = await api('/api/near', {...p, kind: k}).then(d => d.cases, () => []); if (kind !== k || $('#begin').hidden) throw cancelled(); spot = p;
-    if (l.length) { tell(btn, ''); $('#near ul').replaceChildren(...l.map(c => choice(upper(smellName(c.target)), t('nearrow', {d: dist(c.km), n: c.answers, t: clock(c.last)}), b => joinCase(c, b)))); hide('#go'); hide('#near', false); $('#near').scrollIntoView({block: 'nearest'}); return; } }
+    const l = await api('/api/near', {...p, kind: k}).then(d => d.cases, () => []); if (kind !== k || form !== f || step !== 3 || $('#begin').hidden) throw cancelled(); spot = p;
+    if (l.length) { tell(btn, ''); $('#near ul').replaceChildren(...l.map(c => choice(upper(smellName(c.target)), t('nearrow', {d: dist(c.km), n: c.answers, t: clock(c.last)}), b => joinCase(c, b)))); onward(4); return; } }
   await startCase(btn); });
 act('#fresh', startCase);
-async function joinCase(c, b) { if (busy || !spot) return; busy = true; try { const d = await api(`/api/cases/${c.id}/reports`, {...spot, smell: true, kind, device}); remember(d); await paint(d); press(true); say(impact(d.impact)); }
-  catch (e) { if (e.status !== 429 || e.raw?.code) tell(b, e.message); else { const d = await api('/api/cases/' + c.id); remember(d); await paint(d); say(e.message); } } finally { busy = false; } }
+async function joinCase(c, b) { if (busy || !spot) return; busy = true; try { const d = await api(`/api/cases/${c.id}/reports`, {...spot, smell: true, kind, note: noteText(), device}); remember(d); await confirmSent(b, d, () => impact(d.impact), () => { press(true); say(impact(d.impact)); }); }
+  catch (e) { if (e.status !== 429 || e.raw?.code) tell(b, e.message); else { const d = await api('/api/cases/' + c.id); remember(d); digest = account(d.id); await arrive(d); say(e.message); } } finally { busy = false; } }
 async function startCase(btn) {
   // If the case was made but the first answer failed, pressing again sends only the answer.
   if (started?.kind !== kind) { const p = spot; tell(btn, t('starting')); const c = await api('/api/cases', {title: 'Smell of ' + KINDS[kind], kind, ...p}); owners[c.id] = c.owner; mem.set('owners', owners); started = {id: c.id, kind, p}; }
-  const s = started; tell(btn, t('starting')); let d; try { d = await api(`/api/cases/${s.id}/reports`, {...s.p, smell: true, kind: s.kind, device}); }
+  const s = started; tell(btn, t('starting')); let d; try { d = await api(`/api/cases/${s.id}/reports`, {...s.p, smell: true, kind: s.kind, note: noteText(), device}); }
   catch (x) { if (x.status !== 429) throw Error(t('noreport') + ' ' + x.message); d = await api('/api/cases/' + s.id); }
-  started = null; tell(btn, ''); await paint(d); press(true); $('#vol').open = true; pane('ask'); say(t('casestarted')); }
+  started = null; tell(btn, ''); await confirmSent(btn, d, () => t('casestarted'), () => { press(true); $('#vol').open = true; pane('ask'); say(t('casestarted')); }); }
 act('#ryes', b => report(true, undefined, b)); act('#rno', b => report(false, undefined, b));
 act('#rdiff', async () => { chips('#rkinds', async k => { tell('#rkinds', ''); try { await report(true, k, '#rkinds'); $('#rkinds').hidden = true; } catch (e) { tell('#rkinds', e.cancel ? '' : e.message); } }, cur.target); $('#rkinds').hidden = !$('#rkinds').hidden; });
 const seedOf = () => { const s = new URLSearchParams(location.search).get('seed'); return s && /^\d{1,6}$/.test(s) ? +s : null; };
@@ -399,18 +518,22 @@ $('#tour').onclick = playTour;
 
 // ---- Home, settings, start-up ----
 let first = null;
-async function welcome(note) { tourView = null; tilt(); await morph(() => { live = null; show('start'); yours(); followed(); sheet.fit(TOWN); }); history.replaceState(null, '', location.pathname.replace(/privacy$/, '') + (dared() === null ? location.search : '')); if (typeof note === 'string') say(note); const me = hero;
+async function welcome(note) { fromReport = null; tourView = null; tilt(); await morph(() => { live = null; show('start'); yours(); followed(); sheet.fit(TOWN); }); history.replaceState(null, '', location.pathname.replace(/privacy$/, '') + (dared() === null ? location.search : '')); if (typeof note === 'string') say(note); const me = hero;
   try { const d = first ||= await api('/api/one-more', {seed: 36}); if (hero !== me) return; sheet.origin(40.4, -79.92); setWind(d.wind); d.people.forEach((p, i) => { const k = d.known.find(q => q.i === i); k ? answer(p, k.smell) : person(p); });
     await wait(600); if (hero !== me) return; sheet.draw(sheet.main, d.start.before.cells); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => hero === me && sheet.back(k), t('simexample')); } catch {} }
-$('#home').onclick = welcome;
-const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'real') real(); else if (id === 'game') play(); sheet.sync(); };
+$('#home').onclick = () => document.body.dataset.at === 'begin' ? leaveForm() : welcome();
+const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'begin') { kindChips(); showStep(step); } else if (id === 'real') real(); else if (id === 'game') play(); sheet.sync(); };
 const panelAgain = () => { const {c, n} = live; live = null; cur = c; liveFuture(c, n); };
 // One button in the header steps through the three looks. It names the one on screen.
 const LOOKS = ['light', 'dark', 'print'];
 function themeSync() { const b = $('#themes'), name = t(`th_${prefs.look}`); $('span', b).textContent = name; b.title = t('theme'); b.setAttribute('aria-label', `${t('theme')}: ${name}`); }
 $('#themes').onclick = () => { prefs.look = LOOKS[(LOOKS.indexOf(prefs.look) + 1) % LOOKS.length]; tick(); changed('look'); };
-function legend() { themeSync(); for (const s of ['#slang', '#mlang']) $(s).replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $('#langpick b').textContent = prefs.lang.toUpperCase(); $$('[data-pref]>button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const p = mem.get('place') || mem.get('follow'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
-const knobs = () => ({quality: prefs.quality, still: prefs.still, wind: prefs.wind, theme: prefs.look, calm: ['case', 'more', 'game'].includes(document.body.dataset.at)});
+function legend() { themeSync(); for (const s of ['#slang', '#mlang']) $(s).replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); $('#langpick b').textContent = prefs.lang.toUpperCase(); $$('[data-pref]>button').forEach(b => b.setAttribute('aria-pressed', prefs[b.parentNode.dataset.pref] === b.value)); $$('input[data-pref]').forEach(i => i.checked = prefs[i.dataset.pref]); const glass = $('#sglass'), level = Math.max(0, Object.keys(GLASS).indexOf(prefs.glass)); glass.value = level; glass.disabled = prefs.look === 'print'; hide('#sglassnote', prefs.look !== 'print'); glass.setAttribute('aria-valuetext', t(['st_subtle', 'st_bal', 'st_solid'][level])); anchor(); const p = mem.get('place') || mem.get('follow'); $('#splace').textContent = t(p ? 'saved' : 'notsaved'); $('#sforget').hidden = !p; }
+// Settings hangs from its own button, wherever the header has put it.
+function anchor() { const b = $('#gear').getBoundingClientRect(), l = $('#legend'); if (!b.width) return; const rtl = document.documentElement.dir === 'rtl';
+  Object.assign(l.style, {top: Math.max(b.bottom, $('.mast').getBoundingClientRect().bottom) + 6 + 'px', bottom: 'auto', left: rtl ? Math.max(8, b.left) + 'px' : 'auto', right: rtl ? 'auto' : Math.max(8, innerWidth - b.right) + 'px'}); }
+addEventListener('resize', anchor);
+const knobs = () => ({density: prefs.density, names: prefs.names, quality: prefs.quality, still: prefs.still, wind: prefs.wind, theme: prefs.look, calm: ['case', 'more', 'game'].includes(document.body.dataset.at)});
 // ---- 3D map ----
 // The tour may tip the map without touching the saved choice.
 let tourView = null; const deep = () => (tourView ?? prefs.relief) && !still() && prefs.quality !== 'low';
@@ -419,15 +542,24 @@ $('#tilt').onclick = e => { const want = e.target.closest('button')?.dataset.vie
 $('#caption button').onclick = closeHint;
 async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); tourLabel(); windSync(); status(); legend(); trial.words(); legendKey.words(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) { redraw(); coach?.words(); } if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
 $$('[data-pref]>button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; prefs[k] = b.value; tick(); changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
+$('#sglass').oninput = e => { prefs.glass = Object.keys(GLASS)[e.target.value]; tick(); applyPrefs(); legend(); };
+// The screens are only drawn again if the language or the units actually change.
+$('#sreset').onclick = async () => { const was = [prefs.lang, prefs.units]; resetPrefs(); tick(); await changed(prefs.lang !== was[0] ? 'lang' : prefs.units !== was[1] ? 'units' : 'reset'); sheet.retheme(); sheet.sync(); $('#sdone').textContent = t('st_resetd'); };
 $('#slang').onchange = $('#mlang').onchange = e => { prefs.lang = e.target.value; changed('lang'); };
 let offer = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; hide('#install', false); }); addEventListener('appinstalled', () => { offer = null; hide('#install'); });
 $('#install').onclick = async () => { const o = offer; offer = null; hide('#install'); await o?.prompt(); };
+// A pulse that grows from the point that was clicked. None while motion is reduced.
+addEventListener('pointerdown', e => { const b = e.target.closest?.('.b,.chips button,.fold button,#mkbtn,button.stamp,.seg:not(#tilt) button'); if (!b || b.disabled || e.button || still() || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height), s = Object.assign(document.createElement('span'), {className: 'ripple'}), gone = () => s.remove();
+  s.setAttribute('aria-hidden', 'true'); s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - b.clientLeft - d / 2}px;top:${e.clientY - r.top - b.clientTop - d / 2}px`;
+  s.addEventListener('animationend', gone); setTimeout(gone, 700); b.append(s); }, {passive: true});
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
 $('#sforget').onclick = () => { mem.set('place', null); mem.set('follow', null); followed(); myPlace = null; if (home1) sheet.unpin([home1]); home1 = null; legend(); };
-$('#legend').addEventListener('beforetoggle', e => { if (e.newState === 'open') { legend(); paper(); } });
+$('#legend').addEventListener('beforetoggle', e => { if (e.newState === 'open') { $('#sdone').textContent = ''; legend(); paper(); } });
+$('#legend').addEventListener('toggle', e => { if (e.newState === 'closed' && (document.activeElement === document.body || $('#legend').contains(document.activeElement))) $('#gear').focus({preventScroll: true}); });
 if (!('popover' in HTMLElement.prototype)) { const l = $('#legend'); l.hidden = true; $('#gear').onclick = () => { legend(); l.hidden = !l.hidden; }; $('#sclose').onclick = () => l.hidden = true; }
-// Escape closes Settings first, and only then the hint.
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('#legend').matches(':popover-open')) $('#legend').hidePopover(); else if (trial.open) trial.close(); else if (!$('#caption').hidden) closeHint(); });
+// Escape closes Settings first, then the wind panel. In the report form it goes back a step.
+addEventListener('keydown', e => { if (e.key !== 'Escape' || e.repeat || e.isComposing || e.target.closest?.('select')) return; if ($('#legend').matches(':popover-open')) { e.preventDefault(); $('#legend').hidePopover(); $('#gear').focus({preventScroll: true}); } else if (trial.open) trial.close(); else if (document.body.dataset.at === 'begin') back(); else if (!$('#caption').hidden) closeHint(); });
 
 // ---- The clipboard is a drawer on phones. It only ever moves by transform. ----
 const board = $('#board'); let up = false; function peek() { return innerHeight * .47; }

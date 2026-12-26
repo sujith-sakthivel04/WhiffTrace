@@ -264,7 +264,7 @@
  "privacy": "Privacidade",
  "dare": "Desafiar um amigo",
  "dared": "Link copiado. O seu amigo terá as mesmas pessoas e o mesmo vento.",
- "nearh": "Os vizinhos já estão a tratar disto",
+ "r_first": "Escolha um ou mais. O primeiro dá nome à busca.", "r_strength": "Intensidade", "r_faint": "Fraco", "r_clear": "Nítido", "r_strong": "Forte", "r_where": "Onde você está", "r_pin": "Marcar no mapa", "r_note": "Nota curta (opcional)", "r_send": "Enviar relato", "r_sent": "Relato adicionado", "r_noplace": "sem local ainda", "r_back": "Voltar", "r_check": "Confira e envie", "r_smell": "Cheiro", "r_needplace": "Primeiro escolha o seu local.", "rf_sulfur": "Enxofre / ovo podre", "rf_smoke": "Fumaça", "rf_chem": "Químico", "rf_trash": "Lixo", "rf_sewage": "Esgoto", "rf_other": "Outro", "rf_when": "Quando começou?", "rf_started": "Começou", "rf_now": "Agora", "rf_15": "Há 15 min", "rf_30": "Há 30 min", "rf_60": "Há 1 h", "rf_whenh": "Fica salvo com o seu relato. Não move o mapa.", "rf_travel": "Em {m} min o vento leva o ar cerca de {d}.", "rf_peak": "A {d} do ponto mais provável de uma busca próxima", "rf_nopeak": "Ainda não há área provável por perto", "rf_join": "Se você entrar na busca próxima", "rf_new": "Se isto iniciar uma nova busca", "rf_radius": "Raio de busca aproximado: {a} → {b}", "rf_rough": "Uma estimativa a partir do vento e desta resposta. Não é um resultado.", "rf_copy": "Copiar resumo do relato", "rf_copied": "Resumo copiado.", "st_glass": "Vidro dos painéis", "st_subtle": "Suave", "st_bal": "Equilibrado", "st_solid": "Sólido", "st_flat": "Survey Print é sempre sólido.", "st_wind": "Camada de vento", "st_dens": "Densidade dos traços", "st_sparse": "Esparsa", "st_dense": "Densa", "st_map": "Camadas do mapa", "st_grid": "Grade de coordenadas", "st_names": "Nomes dos bairros", "st_reset": "Redefinir preferências", "st_resetd": "Preferências redefinidas. Os seus casos foram mantidos.", "nearh": "Os vizinhos já estão a tratar disto",
  "neart": "É melhor juntar a sua resposta a um caso em curso do que começar outro.",
  "nearrow": "A cerca de {d}. Respostas: {n}, a última às {t}.",
  "fresh": "Começar um caso novo mesmo assim",
@@ -302,7 +302,7 @@
  "pv4h": "No seu dispositivo",
  "pv4": "O idioma, as definições, o local guardado e a lista de casos ficam neste navegador.",
  "pv5h": "Outros serviços",
- "pv5": "O Open-Meteo (vento) e o OpenStreetMap (locais próximos) recebem a zona do caso arredondada a cerca de 1 km, nunca a sua resposta. Fora de Pittsburgh, o mapa vem do OpenFreeMap, que pode ver o seu endereço de internet e a zona que está a ver.",
+ "pv5": "O Open-Meteo (vento) e o OpenStreetMap (locais próximos) recebem a zona do caso arredondada a cerca de 1 km, nunca a sua resposta. Fora de Pittsburgh, o mapa vem do OpenFreeMap, que pode ver o seu endereço de internet e a zona que está a ver. O formulário pede ao Open-Meteo o vento no seu local, arredondado a cerca de 1 km, quando você o escolhe.",
  "pv6h": "Apagar",
  "pv6": "Abra um caso e escolha “Os seus dados neste caso”. Pode eliminar um caso inteiro que iniciou enquanto mais ninguém tiver respondido. Caso contrário, os casos são mantidos.",
  "poster": "Criar um cartaz",
@@ -415,5 +415,6 @@
   "sewage": "esgoto",
   "garbage": "lixo",
   "other": "algo incomum"
- }
+ },
+"r_location": "Local", "r_smelld": "Detalhes do cheiro", "r_timing": "Horário e notas", "r_nearby": "Buscas por perto", "r_submitted": "Enviado", "r_sentview": "O que você enviou", "r_saved": "Seu relato foi salvo.", "r_see": "Ver no mapa", "r_another": "Adicionar outro relato", "rf_expo": "Dentro ou fora", "rf_outdoors": "Ao ar livre", "rf_inopen": "Dentro, janelas abertas", "rf_inshut": "Dentro, janelas fechadas", "rf_pattern": "Como ele vem", "rf_constant": "Constante", "rf_waves": "Vem em ondas", "rf_brief": "Só por um instante", "rf_fuel": "Combustível / escapamento", "rf_120": "há 2 h ou mais", "rf_travel2": "Em 2 horas ou mais o vento leva o ar por pelo menos {d}.", "rf_cond": "Condições", "rf_calm": "Calmaria / ar parado", "rf_breeze": "Brisa leve", "rf_rain": "Depois da chuva", "rf_fog": "Neblina / névoa", "rf_feel": "Efeitos em você", "rf_none": "Nenhum", "rf_eyes": "Irritação nos olhos ou na garganta", "rf_head": "Dor de cabeça", "rf_nausea": "Enjoo", "rf_optional": "opcional", "rf_landmark": "Ponto de referência ou nota", "rf_private": "Salvo com o seu relato. O app nunca o mostra a ninguém.", "rf_bearing": "rumo {b}°", "rf_windline": "vento para {t}° · linha contra o vento {u}°", "rf_nowind": "Defina seu local para ver o vento ali.", "rf_angle": "O ponto mais provável por perto está a {a}° da sua linha contra o vento, a {d}.", "rf_upline": "Sua linha contra o vento aponta para {u}°.", "rf_card": "Antes de enviar"
 }

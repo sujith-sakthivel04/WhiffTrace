@@ -45,6 +45,11 @@
 <div id="strip"><div id="tools"><div id="tilt" class="seg" role="group" hidden><button data-view="2d"><b aria-hidden="true">2D</b><span data-t="to2d"></span></button><button data-view="3d"><b aria-hidden="true">3D</b><span data-t="to3d"></span></button></div><button id="tour" hidden></button><button id="windtag" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="windpop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V4M7 10l5-7 5 7"/></svg><span></span></button></div><button id="themes" type="button"><svg class="i-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><svg class="i-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><svg class="i-print" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg><span></span></button><label id="langpick"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.6 4 5.6 4 9s-1 6.4-4 9c-3-2.6-4-5.6-4-9s1-6.4 4-9z"/></svg><b aria-hidden="true">EN</b><select id="mlang" data-l="lang" aria-label="Language"></select></label><button id="gear" popovertarget="legend" data-l="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span data-t="settings">Settings</span></button></div></header>
 
 <aside id="board"><button id="grip" data-l="drawer"><i></i></button><div class="clip" aria-hidden="true"></div>
+<header class="rhead" id="rhead">
+  <div class="rbar"><button class="b back" id="rback" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span data-t="r_back"></span></button><h2 id="rtitle" data-t="r_location"></h2><button class="b" id="rclose" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span data-t="done"></span></button></div>
+  <div class="rprog"><div id="rprog" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span id="rcount" dir="ltr"></span></div>
+  <div class="upwind" id="rup"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="rim" cx="24" cy="24" r="21"/><path class="north" d="M24 3v4"/><path class="upl" id="rline" d="M24 24V5"/><path class="arr" id="rarrow" d="M24 36V14M18 20l6-7 6 7"/><circle class="pk" id="rpeak" cx="24" cy="4.5" r="3.2"/></svg>
+    <div><p><b id="rwind" dir="ltr"></b><small id="rtime" dir="ltr"></small></p><span id="rupl"></span></div></div></header>
 <div id="scroll"><div id="msg" role="status" aria-live="polite"></div>
 
 <section id="start">
@@ -62,11 +67,33 @@
   <div class="foot"><button class="quiet" id="follow"></button><button class="quiet" id="priv" data-t="privacy"></button></div>
 </section>
 
-<section id="begin" hidden><h2 class="headline" data-t="what"></h2><div class="chips" id="kinds"></div><p class="soft" data-t="place"></p><button class="b main" id="go" data-t="go"></button>
-  <div id="near" hidden><h3 data-t="nearh"></h3><p class="soft" data-t="neart"></p><ul class="links"></ul><button class="b" id="fresh" data-t="fresh"></button></div>
-  <p class="soft" data-t="n_open"></p><p class="soft" data-t="unwell"></p></section>
+<section id="begin" hidden>
+  <div class="step" data-step="0">
+    <div class="group"><h3><span data-t="r_where"></span></h3><div class="pair"><button class="b" type="button" id="rpin" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg><span data-t="r_pin"></span></button><button class="b" type="button" id="rgps" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 11l7 2 2 7z"/></svg><span data-t="useloc"></span></button></div><div id="rplace" class="reveal" hidden><b dir="ltr"></b><span></span></div><p class="soft" data-t="place"></p></div>
+    <div class="group"><h3><span data-t="rf_expo"></span> <em data-t="rf_optional"></em></h3><div class="seg" id="expo" role="group"><button type="button" value="out" data-t="rf_outdoors"></button><button type="button" value="open" data-t="rf_inopen"></button><button type="button" value="shut" data-t="rf_inshut"></button></div></div>
+    <button class="b main" id="rnext1" type="button" data-t="gd_next"></button><p class="soft" data-t="unwell"></p></div>
+  <div class="step" data-step="1" hidden>
+    <div class="group"><h3><span data-t="r_smell"></span></h3><div class="chips" id="kinds"></div><p class="soft" data-t="r_first"></p></div>
+    <div class="group"><h3><span data-t="r_strength"></span> <em data-t="rf_optional"></em></h3><div class="seg" id="strength" role="group"><button type="button" value="faint" data-t="r_faint"></button><button type="button" value="clear" data-t="r_clear"></button><button type="button" value="strong" data-t="r_strong"></button></div></div>
+    <div class="group"><h3><span data-t="rf_pattern"></span> <em data-t="rf_optional"></em></h3><div class="seg" id="pattern" role="group"><button type="button" value="constant" data-t="rf_constant"></button><button type="button" value="waves" data-t="rf_waves"></button><button type="button" value="brief" data-t="rf_brief"></button></div><p class="soft" data-t="rf_whenh"></p></div>
+    <button class="b main" id="rnext2" type="button" data-t="gd_next"></button></div>
+  <div class="step" data-step="2" hidden>
+    <div class="group"><h3><span data-t="rf_when"></span></h3><div class="seg" id="since" role="group"><button type="button" value="0" data-t="rf_now"></button><button type="button" value="15" data-t="rf_15"></button><button type="button" value="30" data-t="rf_30"></button><button type="button" value="60" data-t="rf_60"></button><button type="button" value="120" data-t="rf_120"></button></div><p id="rtravel" class="travel" role="status" hidden></p></div>
+    <div class="group"><h3><span data-t="rf_cond"></span> <em data-t="rf_optional"></em></h3><div class="chips" id="cond" role="group"><button type="button" value="calm" data-t="rf_calm"></button><button type="button" value="breeze" data-t="rf_breeze"></button><button type="button" value="rain" data-t="rf_rain"></button><button type="button" value="fog" data-t="rf_fog"></button></div></div>
+    <div class="group"><h3><span data-t="rf_feel"></span> <em data-t="rf_optional"></em></h3><div class="chips" id="feel" role="group"><button type="button" value="none" data-t="rf_none"></button><button type="button" value="eyes" data-t="rf_eyes"></button><button type="button" value="head" data-t="rf_head"></button><button type="button" value="nausea" data-t="rf_nausea"></button></div></div>
+    <div class="group"><h3><label for="rnote" data-t="rf_landmark"></label></h3><textarea id="rnote" maxlength="200" rows="3" dir="auto"></textarea><p class="soft" data-t="rf_private"></p></div>
+    <button class="b main" id="rnext3" type="button" data-t="gd_next"></button></div>
+  <div class="step" data-step="3" hidden>
+    <dl class="review" id="rsum"></dl><div class="impact" id="rimpact" role="status" hidden><b></b><span id="rradius"></span><span id="rcorr"></span><small data-t="rf_rough"></small></div><button class="b main" id="go" type="button" data-t="r_send"></button><button class="b main" id="rmore" type="button" data-t="r_another" hidden></button><p class="soft" id="nopen" data-t="n_open"></p><p class="soft" data-t="unwell"></p></div>
+  <div class="step" data-step="4" id="near" hidden><h3 data-t="nearh"></h3><p class="soft" data-t="neart"></p><ul class="links"></ul><button class="b" id="fresh" type="button" data-t="fresh"></button></div>
+  <div class="step sentview" data-step="5" hidden>
+    <svg class="okmark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M14 25l7 7 13-15"/></svg>
+    <p class="big" data-t="r_saved"></p><p class="soft" id="rmsg" role="status"></p>
+    <button class="b main" id="rsee" type="button" data-t="r_see"></button>
+    <div class="pair"><button class="b" id="rcopy" type="button" data-t="rf_copy"></button><button class="b" id="ragain" type="button" data-t="r_another"></button></div></div></section>
 
 <section id="case" hidden>
+  <div class="crow" id="crow" hidden><button class="b back" id="cback" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span data-t="r_back"></span></button><button class="b" id="ccopy" type="button" data-t="rf_copy"></button></div>
   <h2 class="headline" id="head"></h2>
   <p class="km" id="km" hidden><b id="kmn"></b><span id="kmu"></span><button id="whyb" data-t="w_h"></button></p><p id="detail"></p>
   <h3 id="liveq" data-t="q"></h3>
@@ -129,17 +156,22 @@
 <section id="privacy" hidden><h2 class="headline" data-t="privacy"></h2><h3 data-t="pv1h"></h3><p data-t="pv1"></p><h3 data-t="pv2h"></h3><p data-t="pv2"></p><h3 data-t="pv3h"></h3><p data-t="pv3"></p><h3 data-t="pv4h"></h3><p data-t="pv4"></p><h3 data-t="pv5h"></h3><p data-t="pv5"></p><h3 data-t="pv6h"></h3><p data-t="pv6"></p></section>
 </div></aside>
 
-<div id="legend" popover="manual" role="region" data-l="settings">
-  <div class="fold"><h2 data-t="settings"></h2><button id="sclose" popovertarget="legend" popovertargetaction="hide" data-t="done"></button></div>
+<div id="legend" popover="auto" role="region" data-l="settings">
+<div class="fold"><h2 data-t="settings"></h2><button id="sclose" popovertarget="legend" popovertargetaction="hide" data-t="done"></button></div>
+<div class="face">
   <h3 data-t="legendh"></h3><ul class="key"><li><i class="pin yes"></i><span data-t="s_yes"></span></li><li><i class="pin no"></i><span data-t="s_no"></span></li><li><i class="band"></i><span data-t="k_area"></span></li><li><i class="pin probe">1</i><span data-t="k_ask"></span></li></ul>
   <label class="field"><span data-t="lang"></span><select id="slang"></select></label>
   <fieldset><legend data-t="theme"></legend><div class="seg" data-pref="look"><button value="light" data-t="th_light"></button><button value="dark" data-t="th_dark"></button><button value="print" data-t="th_print"></button></div></fieldset>
+  <fieldset><legend id="sglassname" data-t="st_glass"></legend><input type="range" id="sglass" min="0" max="2" step="1" aria-labelledby="sglassname"><p class="steps" aria-hidden="true"><span data-t="st_subtle"></span><span data-t="st_bal"></span><span data-t="st_solid"></span></p><p class="soft" id="sglassnote" data-t="st_flat" hidden></p></fieldset>
   <fieldset><legend data-t="palette"></legend><div class="seg" data-pref="ink"><button value="stamp" data-t="p_stamp"></button><button value="safe" data-t="p_safe"></button></div></fieldset>
+  <fieldset><legend data-t="st_wind"></legend><label class="tick"><input type="checkbox" data-pref="wind"><span data-t="showwind"></span></label><p class="sub" data-t="st_dens"></p><div class="seg" data-pref="density"><button value="sparse" data-t="st_sparse"></button><button value="balanced" data-t="st_bal"></button><button value="dense" data-t="st_dense"></button></div></fieldset>
+  <fieldset><legend data-t="st_map"></legend><label class="tick"><input type="checkbox" data-pref="grid"><span data-t="st_grid"></span></label><label class="tick"><input type="checkbox" data-pref="names"><span data-t="st_names"></span></label></fieldset>
   <fieldset><legend data-t="units"></legend><div class="seg" data-pref="units"><button value="km">km</button><button value="mi">mi</button></div></fieldset>
   <fieldset><legend data-t="quality"></legend><div class="seg" data-pref="quality"><button value="auto" data-t="q_auto"></button><button value="high" data-t="q_high"></button><button value="low" data-t="q_low"></button></div></fieldset>
   <label class="tick"><input type="checkbox" data-pref="sound"><span data-t="sound"></span></label><label class="tick"><input type="checkbox" data-pref="vibrate"><span data-t="vibrate"></span></label>
-  <label class="tick"><input type="checkbox" data-pref="still"><span data-t="still"></span></label><label class="tick"><input type="checkbox" data-pref="large"><span data-t="large"></span></label><label class="tick"><input type="checkbox" data-pref="wind"><span data-t="showwind"></span></label>
+  <label class="tick"><input type="checkbox" data-pref="still"><span data-t="still"></span></label><label class="tick"><input type="checkbox" data-pref="large"><span data-t="large"></span></label>
   <button class="b" id="install" data-t="install" hidden></button>
   <p class="soft" id="splace"></p><button class="b" id="sforget" data-t="forget"></button>
-</div>
+  <button class="b" id="sreset" type="button" data-t="st_reset"></button><p class="soft" id="sdone" role="status"></p>
+</div></div>
 <script type="module" src="./src/main.js"></script></body></html>

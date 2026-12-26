@@ -264,7 +264,7 @@
  "privacy": "Privacy",
  "dare": "Challenge a friend",
  "dared": "Link copied. Your friend gets the same people and the same wind.",
- "nearh": "Neighbours are already on this",
+ "r_first": "Pick one or more. The first one names the search.", "r_strength": "How strong", "r_faint": "Faint", "r_clear": "Clear", "r_strong": "Strong", "r_where": "Where you are", "r_pin": "Use map pin", "r_note": "Short note (optional)", "r_send": "Submit report", "r_sent": "Report added", "r_noplace": "no place yet", "r_back": "Back", "r_check": "Check and send", "r_smell": "Smell", "r_needplace": "Choose your place first.", "rf_sulfur": "Sulfur / rotten eggs", "rf_smoke": "Smoke", "rf_chem": "Chemical", "rf_trash": "Trash", "rf_sewage": "Sewage", "rf_other": "Other", "rf_when": "When did it start?", "rf_started": "Started", "rf_now": "Right now", "rf_15": "15 min ago", "rf_30": "30 min ago", "rf_60": "1 hr ago", "rf_whenh": "Saved with your report. It does not move the map.", "rf_travel": "In {m} min the wind carries air about {d}.", "rf_peak": "{d} from the likeliest spot of a search nearby", "rf_nopeak": "No likely area nearby yet", "rf_join": "If you join the search nearby", "rf_new": "If this starts a new search", "rf_radius": "Rough search radius: {a} → {b}", "rf_rough": "An estimate from the wind and this answer. It is not a result.", "rf_copy": "Copy report summary", "rf_copied": "Summary copied.", "st_glass": "Panel glass", "st_subtle": "Subtle", "st_bal": "Balanced", "st_solid": "Solid", "st_flat": "Survey Print is always solid.", "st_wind": "Wind layer", "st_dens": "Streak density", "st_sparse": "Sparse", "st_dense": "Dense", "st_map": "Map layers", "st_grid": "Coordinate grid", "st_names": "Neighbourhood names", "st_reset": "Reset preferences", "st_resetd": "Preferences reset. Your cases are kept.", "nearh": "Neighbours are already on this",
  "neart": "Adding your answer to a case that is running is better than starting another one.",
  "nearrow": "About {d} away. Answers: {n}, latest {t}.",
  "fresh": "Start a new case anyway",
@@ -302,7 +302,7 @@
  "pv4h": "On your device",
  "pv4": "Your language, settings, saved place and list of cases stay in this browser.",
  "pv5h": "Other services",
- "pv5": "Open-Meteo (wind) and OpenStreetMap (nearby sites) receive the area of a case rounded to about 1 km, never your answer. Outside Pittsburgh, the map comes from OpenFreeMap, which can see your internet address and the area you look at.",
+ "pv5": "Open-Meteo (wind) and OpenStreetMap (nearby sites) receive the area of a case rounded to about 1 km, never your answer. Outside Pittsburgh, the map comes from OpenFreeMap, which can see your internet address and the area you look at. The report form asks Open-Meteo for the wind at your place, rounded to about 1 km, when you pick it.",
  "pv6h": "Deleting",
  "pv6": "Open a case and choose “Your data in this case”. You can delete a whole case you started as long as nobody else has answered. Otherwise cases are kept.",
  "poster": "Make a poster",
@@ -415,5 +415,6 @@
   "sewage": "sewage",
   "garbage": "garbage",
   "other": "an unusual smell"
- }
+ },
+"r_location": "Location", "r_smelld": "Smell details", "r_timing": "Timing & notes", "r_nearby": "Nearby searches", "r_submitted": "Submitted", "r_sentview": "What you sent", "r_saved": "Your reading is saved.", "r_see": "See it on the map", "r_another": "Add another reading", "rf_expo": "Indoors or out", "rf_outdoors": "Outdoors", "rf_inopen": "Indoors, windows open", "rf_inshut": "Indoors, windows closed", "rf_pattern": "How it comes", "rf_constant": "Constant", "rf_waves": "Coming in waves", "rf_brief": "Brief whiff", "rf_fuel": "Fuel / exhaust", "rf_120": "2+ hrs ago", "rf_travel2": "In 2 hours or more the wind carries air at least {d}.", "rf_cond": "Conditions", "rf_calm": "Calm / trapped air", "rf_breeze": "Light breeze", "rf_rain": "After rain", "rf_fog": "Fog / haze", "rf_feel": "Effects on you", "rf_none": "None", "rf_eyes": "Eye/throat irritation", "rf_head": "Headache", "rf_nausea": "Nausea", "rf_optional": "optional", "rf_landmark": "Landmark or note", "rf_private": "Saved with your report. The app never shows it to anyone.", "rf_bearing": "bearing {b}°", "rf_windline": "wind toward {t}° · upwind line {u}°", "rf_nowind": "Set your place to see the wind there.", "rf_angle": "The likeliest spot nearby is {a}° from your upwind line, {d} away.", "rf_upline": "Your upwind line points to {u}°.", "rf_card": "Before you send"
 }

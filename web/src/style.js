@@ -5,7 +5,7 @@ const inks = {street: INK, tertiary: INK, secondary: INK, primary: INK, case: IN
 const THEMES = {
   print: {...inks, small: ['IBM Plex Mono'], big: ['Instrument Serif'], wind: [23, 25, 26, .58]},
   light: {flat: true, street: '#E6E8EC', tertiary: '#DCDFE4', secondary: '#CFD3DA', primary: '#BEC3CC', case: '#A3AAB5', rail: '#CFD3DA', shore: '#C5D0DB', border: '#8A919C', label: '#111317', soft: '#5B626E', paper: '#F2F3EF', water: '#D5E5F0', green: '#E2EDDA', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [17, 19, 23, .36]},
-  dark: {flat: true, street: '#1C2128', tertiary: '#242A33', secondary: '#2E3540', primary: '#3D4653', case: '#566170', rail: '#2E3540', shore: '#2A3847', border: '#6B7480', label: '#D5D9DF', soft: '#949CA8', paper: '#0B0D10', water: '#132333', green: '#111D15', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [243, 245, 247, .38]}
+  dark: {flat: true, street: '#1C2128', tertiary: '#242A33', secondary: '#2E3540', primary: '#3D4653', case: '#566170', rail: '#2E3540', shore: '#2A3847', border: '#6B7480', label: '#D5D9DF', soft: '#949CA8', paper: '#0B0D10', water: '#132333', green: '#111D15', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [243, 245, 247, .6]}
 };
 export const windInk = theme => THEMES[theme].wind;
 const width = (...s) => ['interpolate', ['exponential', 1.5], ['zoom'], ...s];

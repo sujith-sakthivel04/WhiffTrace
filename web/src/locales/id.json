@@ -264,7 +264,7 @@
  "privacy": "Privasi",
  "dare": "Tantang teman",
  "dared": "Tautan disalin. Teman Anda mendapat orang dan angin yang sama.",
- "nearh": "Tetangga sudah mencarinya",
+ "r_first": "Pilih satu atau lebih. Pilihan pertama menjadi nama pencarian.", "r_strength": "Seberapa kuat", "r_faint": "Samar", "r_clear": "Jelas", "r_strong": "Kuat", "r_where": "Lokasi Anda", "r_pin": "Tandai di peta", "r_note": "Catatan singkat (opsional)", "r_send": "Kirim laporan", "r_sent": "Laporan ditambahkan", "r_noplace": "lokasi belum ada", "r_back": "Kembali", "r_check": "Periksa lalu kirim", "r_smell": "Bau", "r_needplace": "Pilih lokasi Anda terlebih dahulu.", "rf_sulfur": "Belerang / telur busuk", "rf_smoke": "Asap", "rf_chem": "Bahan kimia", "rf_trash": "Sampah", "rf_sewage": "Limbah got", "rf_other": "Lainnya", "rf_when": "Kapan mulainya?", "rf_started": "Mulai", "rf_now": "Baru saja", "rf_15": "15 mnt lalu", "rf_30": "30 mnt lalu", "rf_60": "1 jam lalu", "rf_whenh": "Disimpan bersama laporan Anda. Tidak menggeser peta.", "rf_travel": "Dalam {m} menit angin membawa udara sekitar {d}.", "rf_peak": "{d} dari titik paling mungkin pada pencarian terdekat", "rf_nopeak": "Belum ada area yang mungkin di dekat sini", "rf_join": "Jika Anda ikut pencarian terdekat", "rf_new": "Jika ini memulai pencarian baru", "rf_radius": "Perkiraan radius pencarian: {a} → {b}", "rf_rough": "Perkiraan dari angin dan jawaban ini. Bukan hasil.", "rf_copy": "Salin ringkasan laporan", "rf_copied": "Ringkasan disalin.", "st_glass": "Kaca panel", "st_subtle": "Tipis", "st_bal": "Seimbang", "st_solid": "Pekat", "st_flat": "Survey Print selalu pekat.", "st_wind": "Lapisan angin", "st_dens": "Kepadatan garis", "st_sparse": "Jarang", "st_dense": "Rapat", "st_map": "Lapisan peta", "st_grid": "Kisi koordinat", "st_names": "Nama lingkungan", "st_reset": "Atur ulang preferensi", "st_resetd": "Preferensi diatur ulang. Kasus Anda tetap tersimpan.", "nearh": "Tetangga sudah mencarinya",
  "neart": "Menambahkan jawaban ke kasus yang sedang berjalan lebih baik daripada memulai yang baru.",
  "nearrow": "Sekitar {d} dari sini. Jawaban: {n}, terakhir pukul {t}.",
  "fresh": "Tetap mulai kasus baru",
@@ -302,7 +302,7 @@
  "pv4h": "Di perangkat Anda",
  "pv4": "Bahasa, pengaturan, tempat tersimpan, dan daftar kasus Anda tetap di browser ini.",
  "pv5h": "Layanan lain",
- "pv5": "Open-Meteo (angin) dan OpenStreetMap (lokasi sekitar) menerima area kasus yang dibulatkan ke sekitar 1 km, bukan jawaban Anda. Di luar Pittsburgh, peta berasal dari OpenFreeMap, yang dapat melihat alamat internet Anda dan area yang Anda lihat.",
+ "pv5": "Open-Meteo (angin) dan OpenStreetMap (lokasi sekitar) menerima area kasus yang dibulatkan ke sekitar 1 km, bukan jawaban Anda. Di luar Pittsburgh, peta berasal dari OpenFreeMap, yang dapat melihat alamat internet Anda dan area yang Anda lihat. Formulir laporan meminta data angin di lokasi Anda (dibulatkan sekitar 1 km) ke Open-Meteo saat Anda memilihnya.",
  "pv6h": "Menghapus",
  "pv6": "Buka kasus dan pilih “Data Anda di kasus ini”. Anda dapat menghapus seluruh kasus yang Anda mulai selama belum ada orang lain yang menjawab. Selain itu, kasus tetap disimpan.",
  "poster": "Buat poster",
@@ -415,5 +415,6 @@
   "sewage": "limbah",
   "garbage": "sampah",
   "other": "bau yang tidak biasa"
- }
+ },
+"r_location": "Lokasi", "r_smelld": "Rincian bau", "r_timing": "Waktu & catatan", "r_nearby": "Pencarian terdekat", "r_submitted": "Terkirim", "r_sentview": "Yang Anda kirim", "r_saved": "Laporan Anda tersimpan.", "r_see": "Lihat di peta", "r_another": "Tambah laporan lain", "rf_expo": "Di dalam atau di luar", "rf_outdoors": "Di luar ruangan", "rf_inopen": "Di dalam, jendela terbuka", "rf_inshut": "Di dalam, jendela tertutup", "rf_pattern": "Bagaimana datangnya", "rf_constant": "Terus-menerus", "rf_waves": "Datang bergelombang", "rf_brief": "Sekilas saja", "rf_fuel": "Bahan bakar / asap knalpot", "rf_120": "2 jam lalu atau lebih", "rf_travel2": "Dalam 2 jam atau lebih angin membawa udara setidaknya {d}.", "rf_cond": "Kondisi", "rf_calm": "Tenang / udara terperangkap", "rf_breeze": "Angin sepoi-sepoi", "rf_rain": "Setelah hujan", "rf_fog": "Kabut / asap tipis", "rf_feel": "Dampak pada Anda", "rf_none": "Tidak ada", "rf_eyes": "Iritasi mata/tenggorokan", "rf_head": "Sakit kepala", "rf_nausea": "Mual", "rf_optional": "opsional", "rf_landmark": "Patokan atau catatan", "rf_private": "Disimpan bersama laporan Anda. Aplikasi tidak pernah menampilkannya kepada siapa pun.", "rf_bearing": "arah {b}°", "rf_windline": "angin menuju {t}° · garis lawan angin {u}°", "rf_nowind": "Tentukan lokasi Anda untuk melihat angin di sana.", "rf_angle": "Titik paling mungkin di dekat sini berjarak {a}° dari garis lawan angin Anda, sejauh {d}.", "rf_upline": "Garis lawan angin Anda mengarah ke {u}°.", "rf_card": "Sebelum mengirim"
 }

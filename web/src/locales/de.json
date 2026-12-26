@@ -264,7 +264,7 @@
  "privacy": "Datenschutz",
  "dare": "Freunde herausfordern",
  "dared": "Link kopiert. Wer ihn öffnet, bekommt dieselben Leute und denselben Wind.",
- "nearh": "Nachbarn sind schon dran",
+ "r_first": "Wähle eines oder mehrere. Das erste benennt die Suche.", "r_strength": "Stärke", "r_faint": "Schwach", "r_clear": "Deutlich", "r_strong": "Stark", "r_where": "Wo du bist", "r_pin": "Auf Karte markieren", "r_note": "Kurze Notiz (optional)", "r_send": "Meldung senden", "r_sent": "Meldung gespeichert", "r_noplace": "noch kein Ort", "r_back": "Zurück", "r_check": "Prüfen und senden", "r_smell": "Geruch", "r_needplace": "Wähle zuerst deinen Ort.", "rf_sulfur": "Schwefel / faule Eier", "rf_smoke": "Rauch", "rf_chem": "Chemisch", "rf_trash": "Müll", "rf_sewage": "Abwasser", "rf_other": "Anderes", "rf_when": "Wann hat es begonnen?", "rf_started": "Beginn", "rf_now": "Gerade eben", "rf_15": "Vor 15 Min.", "rf_30": "Vor 30 Min.", "rf_60": "Vor 1 Std.", "rf_whenh": "Wird mit deiner Meldung gespeichert. Die Karte ändert sich dadurch nicht.", "rf_travel": "In {m} Min. trägt der Wind die Luft etwa {d} weit.", "rf_peak": "{d} vom wahrscheinlichsten Punkt einer Suche in der Nähe", "rf_nopeak": "Noch kein wahrscheinliches Gebiet in der Nähe", "rf_join": "Wenn du der Suche in der Nähe beitrittst", "rf_new": "Wenn dies eine neue Suche startet", "rf_radius": "Grober Suchradius: {a} → {b}", "rf_rough": "Eine Schätzung aus dem Wind und dieser Antwort. Kein Ergebnis.", "rf_copy": "Zusammenfassung kopieren", "rf_copied": "Zusammenfassung kopiert.", "st_glass": "Glas der Fenster", "st_subtle": "Dezent", "st_bal": "Ausgewogen", "st_solid": "Deckend", "st_flat": "Survey Print ist immer deckend.", "st_wind": "Windebene", "st_dens": "Dichte der Linien", "st_sparse": "Wenig", "st_dense": "Dicht", "st_map": "Kartenebenen", "st_grid": "Koordinatengitter", "st_names": "Namen der Ortsteile", "st_reset": "Einstellungen zurücksetzen", "st_resetd": "Zurückgesetzt. Deine Fälle bleiben erhalten.", "nearh": "Nachbarn sind schon dran",
  "neart": "Es ist besser, deine Antwort zu einem laufenden Fall hinzuzufügen, als einen neuen zu starten.",
  "nearrow": "Etwa {d} entfernt. Antworten: {n}, zuletzt um {t}.",
  "fresh": "Trotzdem einen neuen Fall starten",
@@ -302,7 +302,7 @@
  "pv4h": "Auf deinem Gerät",
  "pv4": "Sprache, Einstellungen, gespeicherter Ort und deine Fallliste bleiben in diesem Browser.",
  "pv5h": "Andere Dienste",
- "pv5": "Open-Meteo (Wind) und OpenStreetMap (Orte in der Nähe) erhalten das Gebiet eines Falls auf etwa 1 km gerundet, nie deine Antwort. Außerhalb von Pittsburgh kommt die Karte von OpenFreeMap; der Dienst kann deine Internetadresse und den betrachteten Ausschnitt sehen.",
+ "pv5": "Open-Meteo (Wind) und OpenStreetMap (Orte in der Nähe) erhalten das Gebiet eines Falls auf etwa 1 km gerundet, nie deine Antwort. Außerhalb von Pittsburgh kommt die Karte von OpenFreeMap; der Dienst kann deine Internetadresse und den betrachteten Ausschnitt sehen. Das Meldeformular fragt bei Open-Meteo den Wind an deinem Ort ab, auf etwa 1 km gerundet, sobald du ihn wählst.",
  "pv6h": "Löschen",
  "pv6": "Öffne einen Fall und wähle „Deine Daten in diesem Fall“. Einen ganzen Fall, den du gestartet hast, kannst du löschen, solange niemand sonst geantwortet hat. Ansonsten bleiben Fälle gespeichert.",
  "poster": "Plakat erstellen",
@@ -415,5 +415,6 @@
   "sewage": "Abwasser",
   "garbage": "Müll",
   "other": "ein ungewöhnlicher Geruch"
- }
+ },
+"r_location": "Standort", "r_smelld": "Geruch im Detail", "r_timing": "Zeit & Notizen", "r_nearby": "Suchen in der Nähe", "r_submitted": "Gesendet", "r_sentview": "Das hast du gesendet", "r_saved": "Deine Meldung ist gespeichert.", "r_see": "Auf der Karte ansehen", "r_another": "Weitere Meldung hinzufügen", "rf_expo": "Drinnen oder draußen", "rf_outdoors": "Draußen", "rf_inopen": "Drinnen, Fenster offen", "rf_inshut": "Drinnen, Fenster zu", "rf_pattern": "Wie er auftritt", "rf_constant": "Dauerhaft", "rf_waves": "In Wellen", "rf_brief": "Nur kurz", "rf_fuel": "Treibstoff / Abgase", "rf_120": "vor 2 Std. oder länger", "rf_travel2": "In 2 Stunden oder mehr trägt der Wind die Luft mindestens {d} weit.", "rf_cond": "Bedingungen", "rf_calm": "Windstille / stehende Luft", "rf_breeze": "Leichte Brise", "rf_rain": "Nach Regen", "rf_fog": "Nebel / Dunst", "rf_feel": "Wirkung auf dich", "rf_none": "Keine", "rf_eyes": "Reizung in Augen/Hals", "rf_head": "Kopfschmerzen", "rf_nausea": "Übelkeit", "rf_optional": "freiwillig", "rf_landmark": "Orientierungspunkt oder Notiz", "rf_private": "Wird mit deiner Meldung gespeichert. Die App zeigt es niemandem.", "rf_bearing": "Richtung {b}°", "rf_windline": "Wind nach {t}° · Linie gegen den Wind {u}°", "rf_nowind": "Lege deinen Ort fest, um den Wind dort zu sehen.", "rf_angle": "Die wahrscheinlichste Stelle in der Nähe liegt {a}° neben deiner Linie gegen den Wind, {d} entfernt.", "rf_upline": "Deine Linie gegen den Wind zeigt nach {u}°.", "rf_card": "Vor dem Senden"
 }

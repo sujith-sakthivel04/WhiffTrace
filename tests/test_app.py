@@ -359,7 +359,8 @@ def test_the_built_pages_match_the_budget():
     engine = "".join(f.read_text("utf-8") for f in (main.STATIC / "assets").glob("engine-*.js"))
     assert "PolygonLayer" in engine and not any("PolygonLayer" in x for x in code.values())
     assert not any(x in engine for x in ("ScatterplotLayer", "TextLayer", "ColumnLayer", "GeoJsonLayer")) and len(engine) < 1_650_000
-    assert "backdrop-filter" not in css and "#F4EFE4".lower() in css.lower()
+    # The outer shells are glass. Survey Print sets the blur to none, and nothing else in the sheets blurs again.
+    assert "backdrop-filter:var(--blur)" in css and "--blur:none" in css and css.count("backdrop-filter:blur") == 0 and "#F4EFE4".lower() in css.lower()
     # All three looks are in the page, and Light is what a new visitor gets.
     page = (main.STATIC / "index.html").read_text("utf-8")
     assert 'data-theme="light"' in page and all(f'value="{x}"' in page for x in ("light", "dark", "print"))
@@ -605,3 +606,22 @@ def test_wind_trial_moves_the_map_and_changes_nothing():
     assert same["best"] and other["cells"] != same["cells"]
     assert cl.get(f"/api/cases/{d['id']}").json()["cells"] == d["cells"]
     assert cl.get(url, params={"towards": 400, "speed": 3}).status_code == 422
+
+
+def test_the_report_form_gets_this_hours_wind(monkeypatch):
+    monkeypatch.setattr(services, "wind", lambda *a: EAST(time.time()))
+    w = cl.post("/api/wind", json={"lat": 14, "lon": 80}).json()
+    assert w["towards"] == 90 and w["speed"] > 0
+    assert cl.post("/api/wind", json={"lat": 95, "lon": 80}).status_code == 422
+
+
+def test_the_report_form_previews_without_saving(monkeypatch):
+    monkeypatch.setattr(services, "wind", lambda *a: EAST(time.time()))
+    ask = lambda **k: cl.post("/api/preview", json={"lat": 33, "lon": 45, "kind": "burning", **k})
+    p = ask().json()
+    assert set(p) == {"joining", "before_km", "after_km", "peak"} and not p["joining"] and p["peak"] is None and p["after_km"] < p["before_km"]
+    cid, _ = open_case(monkeypatch, lat=33, lon=45); reply(cid, "ann", lat=33, lon=45)
+    before = store.answers(cid)
+    p = ask().json()
+    assert p["joining"] and p["peak"] is None and store.answers(cid) == before   # one answer is not a lead, and nothing is saved
+    assert ask(kind="none").status_code == 422

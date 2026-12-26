@@ -67,7 +67,7 @@ class NewReport(BaseModel):
     lon: float = Field(ge=-180, le=180)
     smell: bool
     kind: str = "other"
-    note: str = Field("", max_length=300)
+    note: str = Field("", max_length=600)
     device: str = Field(min_length=8, max_length=80)
 
 
@@ -272,6 +272,53 @@ def near(b: Near):
         if km <= 5 and matches(b.kind, target):
             out.append({"id": c["id"], "target": target, "km": round(km * 2) / 2, "last": c["last"], "answers": c["answers"]})
     return {"cases": sorted(out, key=lambda c: (-c["answers"], c["km"]))[:3]}
+
+
+class Spot(BaseModel):
+    lat: float = Field(ge=-85, le=85)
+    lon: float = Field(ge=-180, le=180)
+
+
+@app.post("/api/wind")
+def wind_now(b: Spot):
+    """This hour's wind at one place, for the report form. The place is rounded to about 1 km and not saved."""
+    now = time.time()
+    try:
+        w = services.wind(b.lat, b.lon, now)
+    except services.Upstream as e:
+        raise HTTPException(503, str(e))
+    u, v = float(np.interp(now, w.t, w.u)), float(np.interp(now, w.t, w.v))
+    return {"towards": round(math.degrees(math.atan2(u, v))) % 360, "speed": round(math.hypot(u, v), 1)}
+
+
+class Preview(Spot):
+    kind: str = "other"
+
+
+@app.post("/api/preview")
+def preview(b: Preview):
+    """For the report form: about how wide the search is, and how wide it would be with this "yes" added. It is for
+    the neighbouring search if there is one, else for a new one. Nothing is saved. Only two sizes come back, and the
+    likeliest spot of a neighbouring search when its map already shows one."""
+    if b.kind not in KINDS - {"none"}:
+        raise HTTPException(422, "Unknown smell type")
+    found = near(Near(lat=b.lat, lon=b.lon, kind=b.kind))["cases"]
+    try:
+        if found:
+            case, geo, wind, _, now, _ = solve(need(found[0]["id"]))
+        else:
+            geo, now = Geo({"lat": store.rough(b.lat), "lon": store.rough(b.lon)}), time.time()
+            wind = services.wind(geo.lat, geo.lon, now)
+            case = Case([], wind, make_grid(0, 0))
+    except services.Upstream as e:
+        raise HTTPException(503, str(e))
+    after = Case(case.reports + [Report(*geo.xy(round(b.lat, 3), round(b.lon, 3)), now, True)], wind, case.grid)
+    # The radius of a circle as large as the area that holds 80% of the probability.
+    cell = abs(case.grid[1, 0] - case.grid[0, 0]) ** 2
+    radius = lambda k: round(math.sqrt(len(k.region()) * cell / math.pi), 1)
+    lead = found and case.status()[0] != "not_enough_evidence"
+    return {"joining": bool(found), "before_km": radius(case), "after_km": radius(after),
+            "peak": [round(v, 3) for v in geo.ll(case.best())] if lead else None}
 
 
 @app.get("/api/cases/{cid}")

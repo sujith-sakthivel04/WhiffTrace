@@ -264,7 +264,7 @@
  "privacy": "Confidentialité",
  "dare": "Défier un ami",
  "dared": "Lien copié. Votre ami aura les mêmes personnes et le même vent.",
- "nearh": "Vos voisins sont déjà dessus",
+ "r_first": "Choisissez-en un ou plusieurs. Le premier donne son nom à la recherche.", "r_strength": "Intensité", "r_faint": "Faible", "r_clear": "Net", "r_strong": "Fort", "r_where": "Où vous êtes", "r_pin": "Placer sur la carte", "r_note": "Courte note (facultatif)", "r_send": "Envoyer le signalement", "r_sent": "Signalement ajouté", "r_noplace": "pas encore de lieu", "r_back": "Retour", "r_check": "Vérifiez et envoyez", "r_smell": "Odeur", "r_needplace": "Choisissez d’abord votre emplacement.", "rf_sulfur": "Soufre / œuf pourri", "rf_smoke": "Fumée", "rf_chem": "Chimique", "rf_trash": "Ordures", "rf_sewage": "Égouts", "rf_other": "Autre", "rf_when": "Depuis quand ?", "rf_started": "Début", "rf_now": "À l’instant", "rf_15": "Il y a 15 min", "rf_30": "Il y a 30 min", "rf_60": "Il y a 1 h", "rf_whenh": "Enregistré avec votre signalement. Cela ne déplace pas la carte.", "rf_travel": "En {m} min, le vent transporte l’air d’environ {d}.", "rf_peak": "À {d} du point le plus probable d’une recherche voisine", "rf_nopeak": "Pas encore de zone probable à proximité", "rf_join": "Si vous rejoignez la recherche voisine", "rf_new": "Si ceci lance une nouvelle recherche", "rf_radius": "Rayon de recherche approximatif : {a} → {b}", "rf_rough": "Une estimation d’après le vent et cette réponse. Ce n’est pas un résultat.", "rf_copy": "Copier le résumé du signalement", "rf_copied": "Résumé copié.", "st_glass": "Verre des panneaux", "st_subtle": "Léger", "st_bal": "Équilibré", "st_solid": "Opaque", "st_flat": "Survey Print est toujours opaque.", "st_wind": "Couche du vent", "st_dens": "Densité des traits", "st_sparse": "Faible", "st_dense": "Forte", "st_map": "Couches de la carte", "st_grid": "Grille de coordonnées", "st_names": "Noms des quartiers", "st_reset": "Réinitialiser les préférences", "st_resetd": "Préférences réinitialisées. Vos dossiers sont conservés.", "nearh": "Vos voisins sont déjà dessus",
  "neart": "Mieux vaut ajouter votre réponse à un cas en cours que d’en ouvrir un autre.",
  "nearrow": "À environ {d}. Réponses : {n}, la dernière à {t}.",
  "fresh": "Ouvrir quand même un nouveau cas",
@@ -302,7 +302,7 @@
  "pv4h": "Sur votre appareil",
  "pv4": "Votre langue, vos réglages, votre lieu enregistré et votre liste de cas restent dans ce navigateur.",
  "pv5h": "Autres services",
- "pv5": "Open-Meteo (vent) et OpenStreetMap (sites proches) reçoivent la zone du cas arrondie à environ 1 km, jamais votre réponse. Hors de Pittsburgh, la carte vient d’OpenFreeMap, qui peut voir votre adresse internet et la zone que vous regardez.",
+ "pv5": "Open-Meteo (vent) et OpenStreetMap (sites proches) reçoivent la zone du cas arrondie à environ 1 km, jamais votre réponse. Hors de Pittsburgh, la carte vient d’OpenFreeMap, qui peut voir votre adresse internet et la zone que vous regardez. Le formulaire demande à Open-Meteo le vent à votre emplacement, arrondi à environ 1 km, dès que vous le choisissez.",
  "pv6h": "Effacer",
  "pv6": "Ouvrez un cas et choisissez « Vos données dans ce cas ». Vous pouvez supprimer un cas entier que vous avez ouvert tant que personne d’autre n’a répondu. Sinon, les cas sont conservés.",
  "poster": "Créer une affiche",
@@ -415,5 +415,6 @@
   "sewage": "égouts",
   "garbage": "ordures",
   "other": "une odeur inhabituelle"
- }
+ },
+"r_location": "Lieu", "r_smelld": "Détails de l’odeur", "r_timing": "Moment et notes", "r_nearby": "Recherches à proximité", "r_submitted": "Envoyé", "r_sentview": "Ce que vous avez envoyé", "r_saved": "Votre signalement est enregistré.", "r_see": "Voir sur la carte", "r_another": "Ajouter un autre signalement", "rf_expo": "Dedans ou dehors", "rf_outdoors": "Dehors", "rf_inopen": "Dedans, fenêtres ouvertes", "rf_inshut": "Dedans, fenêtres fermées", "rf_pattern": "Comment elle arrive", "rf_constant": "En continu", "rf_waves": "Par vagues", "rf_brief": "Brève bouffée", "rf_fuel": "Carburant / gaz d’échappement", "rf_120": "il y a 2 h ou plus", "rf_travel2": "En 2 heures ou plus, le vent porte l’air sur au moins {d}.", "rf_cond": "Conditions", "rf_calm": "Calme / air stagnant", "rf_breeze": "Brise légère", "rf_rain": "Après la pluie", "rf_fog": "Brouillard / brume", "rf_feel": "Effets sur vous", "rf_none": "Aucun", "rf_eyes": "Irritation des yeux ou de la gorge", "rf_head": "Mal de tête", "rf_nausea": "Nausée", "rf_optional": "facultatif", "rf_landmark": "Repère ou remarque", "rf_private": "Enregistré avec votre signalement. L’application ne le montre à personne.", "rf_bearing": "cap {b}°", "rf_windline": "vent vers {t}° · ligne face au vent {u}°", "rf_nowind": "Indiquez votre lieu pour voir le vent sur place.", "rf_angle": "Le point le plus probable à proximité est à {a}° de votre ligne face au vent, à {d}.", "rf_upline": "Votre ligne face au vent pointe vers {u}°.", "rf_card": "Avant d’envoyer"
 }
