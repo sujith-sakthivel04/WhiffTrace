@@ -314,7 +314,8 @@ def test_new_deploys_are_not_hidden_by_caches():
             linked += [posixpath.normpath(posixpath.join(here, u)) for u in re.findall(r"url\(([^)]+)\)", text) if not u.strip("'\"").startswith("data:")]
     for x in linked + [main.ASSETS + "/pittsburgh.json"]:
         got = cl.get(x)
-        assert got.status_code == 200 and got.headers["cache-control"] == "no-cache", x
+        assert got.status_code == 200 and "immutable" in got.headers["cache-control"], x
+    assert cl.get("/static/pittsburgh.json").headers["cache-control"] == "no-cache" and "immutable" not in cl.get(main.ASSETS + "/none.js").headers["cache-control"]
     assert cl.get("/").headers["cache-control"] == "no-cache"
 
 

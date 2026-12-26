@@ -63,11 +63,11 @@ export function createShell({trial, sheet, still, tick, wheel: actions, drawer, 
   addEventListener('pointermove', e => { mx = e.clientX; hot = e.clientY > innerHeight - 110; }, {passive: true}); let hot = false;
 
   // ---- One loop for both, at 30 pictures a second. With motion off, or on Low quality, it draws only when something changed. ----
-  let last = 0, running = 0, seen = true;
+  let last = 0, beat = 0, running = 0, seen = true;
   const idle = () => quiet() || prefs.quality === 'low';
   function frame(t) {
     running = 0; if (document.hidden) return; const dt = Math.min(.06, (t - last) / 1000);
-    if (dt < .028) { running = requestAnimationFrame(frame); return; } last = t;
+    if (beat === (beat = Math.floor(t / 33.4))) { running = requestAnimationFrame(frame); return; } last = t;
     if (quiet()) { shown = aim; speed = 0; near = 0; }
     else { speed += ((aim - shown) * 60 - speed * 9) * dt; shown += speed * dt; near += ((hot && !narrow.matches ? 1 : 0) - near) * Math.min(1, dt * 5); }
     // A real vane never stands quite still.

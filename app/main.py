@@ -18,6 +18,10 @@ from .simulate import World
 
 def tidy():
     """Once an hour, forget where volunteers were once their time is long over."""
+    try:
+        one_more_case(36)      # the example on the home page is slow the first time, so nobody has to wait for it
+    except Exception as e:
+        guard.log.warning("Home example not ready early: %s", type(e).__name__)
     while True:
         try:
             witness.forget_old()
@@ -152,7 +156,9 @@ def solve(c, rs=None):
     key = (c["id"], tuple(r["id"] for r in used), id(wind))
     case = _solved.get(key)
     if case is None:
-        case = Case([Report(*geo.xy(r["lat"], r["lon"]), r["t"], r["smell"]) for r in used], wind, make_grid(0, 0))
+        # The newest solved state of this case whose answers all come first here: only the new ones are then worked out.
+        before = next((v for k, v in reversed(list(_solved.items())) if k[0] == key[0] and k[2] == key[2] and 0 < len(k[1]) < len(key[1]) and key[1][:len(k[1])] == k[1]), None)
+        case = Case([Report(*geo.xy(r["lat"], r["lon"]), r["t"], r["smell"]) for r in used], wind, make_grid(0, 0), before)
         _solved[key] = case
         while len(_solved) > 40: _solved.popitem(last=False)
     return case, geo, wind, cand, now, rs
@@ -994,10 +1000,11 @@ if os.getenv("WEB_ORIGINS"):
 
 @app.middleware("http")
 async def revalidate_static(request, call_next):
-    """Caches may keep a static file but must ask whether it changed before using it."""
+    """An address with the version in it always holds the same file, so it can be kept for good. For any other static
+    address, caches must ask whether the file changed before using it."""
     r = await call_next(request)
     if request.url.path.startswith("/static/"):
-        r.headers["Cache-Control"] = "no-cache"
+        r.headers["Cache-Control"] = "public, max-age=31536000, immutable" if request.url.path.startswith(ASSETS + "/") and r.status_code in (200, 206) else "no-cache"
     return r
 
 

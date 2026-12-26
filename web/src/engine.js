@@ -73,12 +73,14 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   map.on('move', moved); map.on('click', e => onClick({lat: e.lngLat.lat, lon: e.lngLat.lng}));
 
   // ---- Ink wind ----
-  let gustAt = 0, gale = 0, shown = 0, wind = null, leaving = null, fade = 1, rate = 1, aim = 1, time = 40, raf = 0, last = 0, held = false, seen = true, pointer = [-999, -999], bend = 0, near = 0, slow = 0, frames = 0, drop = false;
+  let gustAt = 0, gale = 0, shown = 0, wind = null, leaving = null, fade = 1, rate = 1, aim = 1, time = 40, raf = 0, last = 0, held = false, seen = true, pointer = [-999, -999], bend = 0, near = 0, slow = 0, frames = 0, drop = false, tick = 0, beat = 0, weak = 0;
   // The strokes drift by adding up small steps, so a new wind turns them without making them jump.
   let target = [-999, -999], stirred = 0, air = null, travel = null, drift = [0, 0], home = null;
   const still = matchMedia('(prefers-reduced-motion:reduce)');
   const heading = w => [Math.sin(w.towards * Math.PI / 180), -Math.cos(w.towards * Math.PI / 180)], pace = w => 14 + Math.min(9, w.speed) * 11;
   const overlay = new MapboxOverlay({interleaved: false, layers: [], effects: [light()], useDevicePixels: ratio(o.quality), pickingRadius: 0, _typedArrayManagerProps: {overAlloc: 1}}); map.addControl(overlay);
+  // The light setting also has solid panels: seeing the moving map through frosted glass is the most work of all.
+  const lite = () => document.documentElement.toggleAttribute('data-lite', drop || o.quality === 'low'); lite();
   const calm = () => o.still || still.matches, relief = new Relief(); relief.changed = () => { if (!raf) draw(); };
   // The ground that can be seen when tilted, in flat pixels. It depends only on the window size, so strokes never jump while the map moves.
   let field = null; const ground = () => { const {w, h} = sheet.cam; if (field?.w === w && field.h === h) return field; const v = view(0, 0, 10, TILT, turn), px = 512 * 2 ** 10 / 360, c = [[0, 0], [w, 0], [0, h], [w, h]].map(p => v.unproject(p)), x = c.map(p => p[0] * px + w / 2), y = c.map(p => h / 2 - p[1] * px), org = [Math.min(...x) - 80, Math.min(...y) - 80]; return field = {w, h, org, tile: [Math.max(...x) + 80 - org[0], Math.max(...y) + 80 - org[1]]}; };
@@ -101,9 +103,13 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
   }
   const active = () => (wind || leaving) && o.wind && !calm() && !document.hidden && seen && !dead;
   function loop(t) {
-    raf = 0; if (!active()) return; const dt = Math.min(.05, (t - last) / 1000); if (last && t - last < 400) { frames++; slow += t - last; } last = t;
-    // On Auto, a phone that cannot keep up gets the light setting without being asked.
-    if (frames === 90) { if (o.quality === 'auto' && slow / 90 > 30) { drop = true; map.setPixelRatio(1); overlay.setProps({useDevicePixels: 1}); } }
+    raf = 0; if (!active()) return; if (last && t - tick < 400) { frames++; slow += t - tick; } tick = t;
+    // On Auto, a device that cannot keep up for three stretches of 30 pictures in a row gets the light setting without being asked.
+    if (frames === 30) { weak = slow / 30 > 30 ? weak + 1 : 0; frames = slow = 0; if (o.quality === 'auto' && !drop && weak > 2) { drop = true; lite(); map.setPixelRatio(1); overlay.setProps({useDevicePixels: 1}); } }
+    // The strokes drift slowly, so 30 pictures a second look the same and cost half. The header and footer (shell.js)
+    // keep the same beat, so that the screen is not put together again in between.
+    if (o.quality !== 'high' && last && beat === (beat = Math.floor(t / 33.4)) && !near && bend < .02 && !gustAt && !map.isMoving()) { raf = requestAnimationFrame(loop); return; }
+    const dt = Math.min(.05, (t - last) / 1000); last = t;
     rate += (aim - rate) * Math.min(1, dt * 7); time += dt * rate;
     // A changed wind swings round over about a third of a second.
     const ease = tau => 1 - Math.exp(-dt / tau);
@@ -138,6 +144,6 @@ export async function createEngine(el, sheet, {onClick, onLost, opts}) {
     gust() { gustAt = performance.now(); go(); },
     resize() { map.resize(); if (!raf) draw(); avoid(); }, avoid,
     wind(w) { if (w) { if (!wind) { fade = calm() ? 1 : 0; air = null; } leaving = null; } else if (wind) { leaving = calm() ? null : wind; fade = leaving ? fade : 1; } wind = w; go(); }, rate(r) { aim = r; }, hold(v) { held = v; },
-    options(n) { const q = n.quality !== o.quality, c = !!n.calm !== !!o.calm; o = {...o, ...n}; const done = retheme(); named(); if (c && drawn === o.theme && map.style?._loaded) hush(map, o.theme, o.calm); if (q) { drop = false; frames = slow = 0; map.setPixelRatio(ratio(o.quality)); overlay.setProps({useDevicePixels: ratio(o.quality)}); } go(); return done;},
+    options(n) { const q = n.quality !== o.quality, c = !!n.calm !== !!o.calm; o = {...o, ...n}; const done = retheme(); named(); if (c && drawn === o.theme && map.style?._loaded) hush(map, o.theme, o.calm); if (q) { drop = false; frames = slow = weak = 0; lite(); map.setPixelRatio(ratio(o.quality)); overlay.setProps({useDevicePixels: ratio(o.quality)}); } go(); return done;},
     stats: () => ({strokes: wind && o.wind ? calm() ? 'arrows' : QUALITY[drop ? 'low' : o.quality][1] : 0, count: wind && o.wind ? shown : 0, running: !!raf, wake: bend, sheet: which, theme: drawn, time, rate, drop, ratio: map.getPixelRatio(), pitch: map.getPitch(), terraces: relief.sets.filter(s => !s.gone).flatMap(s => s.data).reduce((m, d) => Math.max(m, d.n + 1), 0)})};
 }
