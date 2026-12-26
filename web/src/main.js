@@ -79,7 +79,7 @@ const trial = windPanel({pill: $('#windtag'), sheet, caseNow: () => cur && !$('#
   if (c.best && !sheet.touched) { const q = sheet.project(...c.best); if (q.x < (innerWidth > 800 ? board.offsetWidth + 40 : 20) || q.x > sheet.cam.w - 80 || q.y < barH() + 40 || q.y > sheet.cam.h - (innerWidth > 800 ? footH() + 60 : peek() + 60)) sheet.fit(frameOf(c.cells)); } }});
 const legendKey = mapKey(() => { if (cur && !$('#case').hidden && !sheet.touched && cur.best) sheet.fit(frameOf([...cur.cells, ...cur.reports.filter(r => r.smell && r.used).map(r => [r.lat, r.lon])])); });
 function setWind(w) { sheet.wind(w); sheet.rate(1); trial.set(w); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.setProperty('--to', +w.towards + 'deg'); $('#windtag span').textContent = speed(w.speed); windSync(); } }
-function cap(s, ms, waits) { const c = $('#caption'); $('span', c).textContent = s; c.hidden = !s; cap.waits = waits; document.body.classList.toggle('aim', !!s && !!waits); if (!s && document.body.dataset.at === 'begin') readout(); clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, ms); }
+function cap(s, ms, waits) { const c = $('#caption'); $('span', c).textContent = s; c.hidden = !s; cap.waits = waits; document.body.classList.toggle('aim', !!s && !!waits); if (!s && document.body.dataset.at === 'begin') readout(); clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, Math.max(ms, 5000 + 80 * s.length)); }
 
 const answer = (p, yes, o = {}) => sheet.pin(p[0], p[1], yes ? 'yes' : 'no', o), person = (p, o = {}) => sheet.pin(p[0], p[1], 'person', o);
 const probe = (p, text, o) => sheet.pin(p[0], p[1], 'probe', {text, ...o}), named = (p, label, cls) => sheet.pin(p[0], p[1], cls, {label, name: label});
