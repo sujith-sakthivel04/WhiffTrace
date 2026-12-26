@@ -1,5 +1,5 @@
 """Is it worth asking only people who can answer? Six invitations per simulated case.
-Adapted from a ChatGPT-written experiment, with new seeds and two harder conditions:
+Adapted from an earlier experiment, with new seeds and two harder conditions:
 people who smell it reply more often, and 30% of "I'm available" ticks are wrong.
 Reply chances (15/50/90%) are invented, not measured.
 Run: python -m scripts.availability --cases 200 --workers 2"""

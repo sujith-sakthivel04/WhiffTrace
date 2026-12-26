@@ -1,5 +1,5 @@
 // Text, preferences and small shared helpers. Only the chosen language is downloaded.
-// All languages except English were drafted with AI. Ask fluent speakers to check them.
+// All languages except English still need a check by fluent speakers.
 export const LANGS = {en: 'English', es: 'Español', fr: 'Français', pt: 'Português', de: 'Deutsch', tr: 'Türkçe', ru: 'Русский', id: 'Bahasa Indonesia', ar: 'العربية', zh: '简体中文', ja: '日本語', ko: '한국어'};
 const files = import.meta.glob('./locales/*.json', {import: 'default'});
 export const KINDS = {'rotten egg': 'rotten eggs', burning: 'burning', chemical: 'chemicals', sewage: 'sewage', garbage: 'garbage', other: 'an unusual smell'};
