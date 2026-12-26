@@ -7,8 +7,9 @@
 import collections, hashlib, ipaddress, logging, os, re, secrets, threading, time
 import httpx
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DataError, OperationalError
 
 log = logging.getLogger("whifftrace")
 BIGGEST = 20_000           # bytes. The largest honest request is under 1 kB
@@ -17,7 +18,7 @@ C = r"/api/cases/[^/]+/"
 # What, how many, in how many seconds. Generous on purpose: a whole school or office can share one address.
 LIMITS = [("POST", re.compile(p + "$"), n, s) for p, n, s in (
     (r"/api/cases", 20, 3600), (C + "reports", 60, 600), (C + "volunteers", 60, 600), (C + "ask", 60, 600), (C + "predict", 30, 600),
-    (C + "street", 120, 600), (C + "(withdraw|delete|outcome)", 30, 600), (C + "inspector", 60, 600), (r"/api/inspect/[^/]+", 60, 600), (r"/api/near", 60, 600), (r"/api/preview", 120, 600), (r"/api/me/.+", 200, 600),
+    (C + "street", 120, 600), (C + "(withdraw|delete|outcome)", 30, 600), (C + "inspector", 60, 600), (r"/api/inspect/[^/]+", 60, 600), (r"/api/near", 60, 600), (r"/api/(preview|wind)", 120, 600), (r"/api/me/.+", 200, 600),
     (r"/api/demo(/hide)?", 60, 600), (r"/api/demo/[^/]+/ask", 200, 600), (r"/api/(challenge|one-more)", 400, 600))]
 LIMITS += [("GET", re.compile(p + "$"), n, s) for p, n, s in ((C + "(futures|why)", 600, 600), (C + "windtry", 600, 600), (C + "replay", 200, 600), (r"/case/[^/]+/.+", 120, 600), (r"/api/inspect/[^/]+", 400, 600))]
 _seen, _lock = collections.OrderedDict(), threading.Lock()
@@ -77,12 +78,49 @@ def tell(text):
     threading.Thread(target=go, daemon=True).start()
 
 
+def plain(v):
+    """Text without control characters and broken half characters, which a database refuses."""
+    return "".join(ch for ch in v if ch in "\n\t" or ch >= " " and not "\ud800" <= ch <= "\udfff") if isinstance(v, str) else v
+
+
+class TooLarge(Exception):
+    pass
+
+
+class SmallBodies:
+    """Counts what really arrives, for a request that does not say how large it is."""
+    def __init__(self, app): self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        got, started = 0, False
+
+        async def counted():
+            nonlocal got
+            m = await receive(); got += len(m.get("body", b""))
+            if got > BIGGEST:
+                raise TooLarge
+            return m
+
+        async def noted(m):
+            nonlocal started
+            started = True; await send(m)
+        try:
+            await self.app(scope, counted, noted)
+        except TooLarge:
+            if not started:
+                await JSONResponse({"detail": "That request is too large."}, 413, {**HEADERS, "Connection": "close"})(scope, receive, send)
+
+
 def install(app):
     @app.middleware("http")
     async def protect(request: Request, call_next):
         size = request.headers.get("content-length", "0")
         wait = 0
-        if not size.isdigit() or int(size) > BIGGEST:
+        if "\0" in request.url.path or "%00" in request.url.path:
+            r = JSONResponse({"detail": "Not found"}, 404)
+        elif not size.isdigit() or int(size) > BIGGEST:
             r = JSONResponse({"detail": "That request is too large."}, 413)
         elif (who := visitor(request)) and (wait := too_many(who, request.method, request.url.path)):
             r = JSONResponse({"detail": {"code": "too_many", "text": "Too many requests from your connection. Please wait a few minutes."}}, 429, {"Retry-After": str(wait)})
@@ -91,6 +129,18 @@ def install(app):
         for k, v in HEADERS.items():
             r.headers.setdefault(k, v)
         return r
+
+    app.add_middleware(SmallBodies)
+
+    @app.exception_handler(RequestValidationError)
+    async def not_valid(request, e):
+        # Says what is wrong without repeating what was sent, which may not even be valid JSON (NaN, for example).
+        return JSONResponse({"detail": [{"type": x["type"], "loc": list(x["loc"]), "msg": x["msg"]} for x in e.errors()]}, 422)
+
+    async def unreadable(request, e):
+        return JSONResponse({"detail": "That request could not be read."}, 422)
+    for kind in (DataError, UnicodeError, RecursionError):
+        app.add_exception_handler(kind, unreadable)
 
     @app.exception_handler(OperationalError)
     async def no_database(request, e):

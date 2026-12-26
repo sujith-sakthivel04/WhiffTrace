@@ -67,7 +67,7 @@ Run one instance: caches, visitor limits and the email worker live in one proces
 
 **Map data.** The Pittsburgh area ships with the site as one PMTiles file (`web/public/pittsburgh.pmtiles`, 4.6 MB). Elsewhere the page loads the vector style at `VITE_FALLBACK_STYLE` (default: OpenFreeMap) and reprints it in the same two inks. If that fails too, answers and areas are drawn on plain paper. The public OpenStreetMap tile server is never used.
 
-**Email (Agentboxd).** Volunteers email `JOIN <their code>` first, so the app only writes to people who contacted it. Sends carry an idempotency key; replies are claimed, saved, then acknowledged. Only a first line that is exactly YES, NO, UNSURE, PASS or STOP counts. Addresses are deleted a day after someone's availability ends. Tested against a fake server that follows Agentboxd's published SDK (0.4.0), and once by hand against the real service on the live site: join by email, question by email, answer by reply.
+**Email (Agentboxd).** Volunteers email `JOIN <their code>` first, so the app only writes to people who contacted it. Sends carry an idempotency key; replies are claimed, saved, then acknowledged. Only a first line that is exactly YES, NO, UNSURE, PASS or STOP counts, in English or as yes or no in any of the app's 12 languages. Addresses are deleted a day after someone's availability ends. Tested against a fake server that follows Agentboxd's published SDK (0.4.0), and once by hand against the real service on the live site: join by email, question by email, answer by reply.
 
 ## Results
 
@@ -114,7 +114,7 @@ Reproduce: `python -m scripts.benchmark 150`, `python -m scripts.first_call 300`
 
 **Can the street forecast be trusted?** In simulation, places given under 10% smelled it about 5% of the time, and places given over 60% about 63%. Its error is about 20% lower than always giving the average. The simulated wind forecast is kinder than a real one, so expect worse in practice.
 
-**Tests.** 56 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
+**Tests.** 60 tests pass on SQLite and on PostgreSQL 16 (set `TEST_DATABASE_URL` to an empty database). With PostgreSQL, a server killed while a question was open came back with the same question and counted one answer.
 
 ## Limits
 - Volunteers may see the case page through someone else, so "blind" is best effort.

@@ -239,7 +239,7 @@
  "e_place": "That place is too far from this case.",
  "e_nolead": "There is no current lead yet, so we cannot say. Check again after more answers.",
  "e_over": "This simulation is over. Start a new one.",
- "e_missing": "We could not find that case.",
+ "e_missing": "We could not find that case.", "e_closed": "This question has closed. Your answer was not counted.",
  "vtitle": "Be a nose for your neighbourhood",
  "vlede": "Keep this page open. When the person who started this case asks, you get one quick question.",
  "vtime": "I’m around for",

@@ -1,5 +1,6 @@
 import collections, csv, mimetypes, functools, hashlib, hmac, html, io, json, math, os, pathlib, secrets, threading, time
 from datetime import datetime, timezone
+from typing import Annotated
 import numpy as np
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Header, HTTPException, Query
@@ -7,16 +8,13 @@ from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 import sqlalchemy as sa
 from . import guard, mail, services, store, witness, why
-from .engine import Case, Report, make_grid
-
-
-from . import guard, mail, services, store, witness
 from .engine import Case, Report, Wind, make_grid
 from .questions import challenge as test_lead, futures
 from .simulate import World
+
 
 def tidy():
     """Once an hour, forget where volunteers were once their time is long over."""
@@ -35,7 +33,7 @@ async def lifespan(_):
     yield
 
 
-app = FastAPI(title="WhiffTrace", lifespan=lifespan)
+app = FastAPI(title="WhiffTrace", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 guard.install(app)
 STATIC = pathlib.Path(__file__).parent / "dist"   # built from web/ with `npm run build`
 # Changes whenever any static file changes. It is part of every file address, so a new deploy is never
@@ -55,8 +53,12 @@ MESSAGES = {"not_enough_evidence": "There is nothing solid to point at yet.",
             "located": "This lead survived the latest answers. Treat it as a place to start looking: the true source can be a few km outside it."}
 
 
+# Typed text without the invisible characters that a database cannot store.
+Typed = Annotated[str, BeforeValidator(guard.plain)]
+
+
 class NewCase(BaseModel):
-    title: str = Field("Unknown smell", min_length=1, max_length=80)
+    title: Typed = Field("Unknown smell", min_length=1, max_length=80)
     lat: float = Field(ge=-85, le=85)
     lon: float = Field(ge=-180, le=180)
     kind: str = "other"
@@ -67,8 +69,8 @@ class NewReport(BaseModel):
     lon: float = Field(ge=-180, le=180)
     smell: bool
     kind: str = "other"
-    note: str = Field("", max_length=600)
-    device: str = Field(min_length=8, max_length=80)
+    note: Typed = Field("", max_length=600)
+    device: Typed = Field(min_length=8, max_length=80)
 
 
 class Geo:
@@ -348,13 +350,19 @@ def new_report(cid: str, b: NewReport):
     if math.hypot(*Geo(c).xy(b.lat, b.lon)) > 12:
         raise HTTPException(422, "You are more than 12 km from this case. Start a new one instead.")
     dev = mark(b.device)
-    with store.db.connect() as x:
+
+    def rested(x):       # asked again inside the transaction that saves, so a double tap cannot count twice
         last = x.execute(sa.select(sa.func.max(store.reports.c.t)).where(store.reports.c.device == dev, store.reports.c.case_id == cid)).scalar()
-    if last and time.time() - last < 180:
-        raise HTTPException(429, "Thanks, you just reported. Try again in three minutes.")
+        return not last or time.time() - last >= 180
+    again = HTTPException(429, "Thanks, you just reported. Try again in three minutes.")
+    with store.db.connect() as x:
+        if not rested(x):
+            raise again
     before = area_now(c)
-    store.add_report({"case_id": cid, "t": time.time(), "lat": round(b.lat, 3), "lon": round(b.lon, 3), "smell": b.smell,
-                      "kind": b.kind if b.smell else "none", "note": b.note, "device": dev})
+    saved = store.add_report({"case_id": cid, "t": time.time(), "lat": round(b.lat, 3), "lon": round(b.lon, 3), "smell": b.smell,
+                      "kind": b.kind if b.smell else "none", "note": b.note, "device": dev}, first=rested)
+    if not saved:
+        raise again
     return {**analyse(c), "impact": {"before": before, "after": area_now(c)}}
 
 
@@ -362,7 +370,7 @@ def mark(device): return hashlib.sha256((SALT + device).encode()).hexdigest()[:2
 
 
 class Mine(BaseModel):
-    device: str = Field(min_length=8, max_length=80)
+    device: Typed = Field(min_length=8, max_length=80)
 
 
 def forget(cid):
@@ -864,7 +872,7 @@ def case_futures(cid: str, lat: float, lon: float):
     except services.Upstream as e:
         raise HTTPException(503, str(e))
     xy = geo.xy(lat, lon)
-    if not rs or math.hypot(*xy) > 14:
+    if not rs or not math.hypot(*xy) <= 14:       # also refuses a place that is not a number
         raise HTTPException(422, "That spot cannot be tested.")
     if c["demo_seed"] is None and case.status()[0] == "not_enough_evidence":
         raise HTTPException(409, "There is no lead to test yet. More answers are needed first.")

@@ -657,3 +657,43 @@ def test_the_fast_sums_match_the_plain_formula():
     for places, want in ((g, plain), (g[::7], plain[::7]), (g[g[:, 0] < -8], plain[g[:, 0] < -8])):   # a whole grid, scattered places, a strip
         assert np.allclose(exposure(places, 4, -2, 0, w)[0], want, atol=1e-13) and np.allclose(exposure(places, 4, -2, 0, w, exact=False)[0], want, atol=1e-6)
     assert np.allclose(p_smell(plain), .05 + .8 * (1 - np.exp(-np.array([1, 2, 4, 8, 16]) * plain[:, None])), atol=1e-13)
+
+
+def test_bad_requests_get_a_clear_no_and_never_an_error(monkeypatch):
+    monkeypatch.setattr(services, "wind", lambda *a: EAST(time.time()))
+    ok = {"lat": 40.4, "lon": -79.9}; post = lambda raw: cl.post("/api/cases", content=raw, headers={"content-type": "application/json"})
+    r = cl.post("/api/cases", json={**ok, "title": "a\x00b"}); assert r.status_code == 201 and cl.get("/api/cases/" + r.json()["id"]).json()["title"] == "ab"
+    assert post(b'{"lat": 40, "lon": -79, "title": "x\\ud800"}').status_code == 201
+    for lat in (b"NaN", b"Infinity", b"1e999"):
+        assert post(b'{"lat": ' + lat + b', "lon": 1}').status_code == 422
+    assert post(b"[" * 9000 + b"]" * 9000).status_code in (400, 422)
+    for path in ("/api/cases/%00", "/api/join/%00", "/case/%00/evidence"):
+        assert cl.get(path).status_code == 404
+    assert cl.post("/api/cases", content=iter([b"x" * 15000] * 9), headers={"content-type": "application/json"}).status_code in (400, 413)
+    cid = cl.post("/api/demo?seed=3", json={}).json()["id"]
+    assert cl.get(f"/api/cases/{cid}/futures?lat=nan&lon=1").status_code == 422
+
+
+def test_the_join_page_does_not_wait_for_a_mail_service_that_is_down(monkeypatch):
+    import httpx
+    calls = []
+    def down(req): calls.append(req); raise httpx.ConnectTimeout("down")
+    monkeypatch.setattr(mail, "client", mail.Agentboxd("mr_test", transport=httpx.MockTransport(down)))
+    assert mail.address() is None and mail.address() is None and len(calls) == 1
+    mail.client.rest = 0; assert mail.address() is None and len(calls) == 2
+
+
+def test_people_may_answer_an_email_in_their_own_language():
+    for text, want in {"Sí.": "yes", "Oui": "yes", "Não": "no", "Nein!": "no", "Hayır": "no", "Нет.": "no", "はい。": "yes", "아니요": "no", "نعم": "yes", "不是。": "no", "Tidak": "no"}.items():
+        assert mail.read_reply(text) == want
+
+
+def test_many_people_and_double_taps_at_the_same_moment(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    monkeypatch.setattr(services, "wind", lambda *a: EAST(time.time()))
+    cid = cl.post("/api/cases", json={"lat": 11, "lon": 77}).json()["id"]
+    say = lambda i: cl.post(f"/api/cases/{cid}/reports", json={"lat": 11, "lon": 77 + i / 500, "smell": True, "device": f"device-{i:04}"}).status_code
+    with ThreadPoolExecutor(12) as x:
+        assert set(x.map(say, range(12))) == {201}
+        assert sorted(x.map(lambda _: say(50), range(4))) == [201, 429, 429, 429]
+    d = cl.get(f"/api/cases/{cid}").json(); assert len(d["reports"]) == 13 and d["chain_ok"]

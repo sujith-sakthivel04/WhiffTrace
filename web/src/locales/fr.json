@@ -239,7 +239,7 @@
  "e_place": "Ce lieu est trop loin de ce cas.",
  "e_nolead": "Pas encore de piste, impossible de le dire. Revenez après d’autres réponses.",
  "e_over": "Cette simulation est terminée. Lancez-en une autre.",
- "e_missing": "Ce cas est introuvable.",
+ "e_missing": "Ce cas est introuvable.", "e_closed": "Cette question est close. Votre réponse n’a pas été comptée.",
  "vtitle": "Soyez le nez de votre quartier",
  "vlede": "Gardez cette page ouverte. Quand la personne qui a ouvert ce cas demandera, vous recevrez une courte question.",
  "vtime": "Je suis là pendant",

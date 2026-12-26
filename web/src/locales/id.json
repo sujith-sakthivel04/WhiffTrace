@@ -239,7 +239,7 @@
  "e_place": "Tempat itu terlalu jauh dari kasus ini.",
  "e_nolead": "Belum ada petunjuk terkini, jadi kami belum bisa memperkirakan. Periksa lagi setelah ada jawaban baru.",
  "e_over": "Simulasi ini sudah selesai. Mulai yang baru.",
- "e_missing": "Kami tidak dapat menemukan kasus itu.",
+ "e_missing": "Kami tidak dapat menemukan kasus itu.", "e_closed": "Pertanyaan ini sudah ditutup. Jawaban Anda tidak dihitung.",
  "vtitle": "Jadilah hidung lingkungan Anda",
  "vlede": "Biarkan halaman ini terbuka. Saat orang yang memulai kasus bertanya, Anda mendapat satu pertanyaan singkat.",
  "vtime": "Saya ada di sini selama",

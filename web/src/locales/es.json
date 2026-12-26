@@ -239,7 +239,7 @@
  "e_place": "Ese lugar está demasiado lejos de este caso.",
  "e_nolead": "Aún no hay pista, así que no podemos saberlo. Vuelve tras más respuestas.",
  "e_over": "Esta simulación terminó. Empieza otra.",
- "e_missing": "No encontramos ese caso.",
+ "e_missing": "No encontramos ese caso.", "e_closed": "Esta pregunta ya se cerró. Tu respuesta no se contó.",
  "vtitle": "Sé la nariz de tu barrio",
  "vlede": "Deja esta página abierta. Cuando quien abrió el caso pregunte, recibirás una pregunta rápida.",
  "vtime": "Estaré por aquí",

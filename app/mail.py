@@ -11,7 +11,8 @@ import sqlalchemy as sa
 from . import store, witness
 
 log = logging.getLogger("whifftrace.mail")
-WORDS = {"yes": "yes y ஆம் ஆமாம் हाँ हां हा", "no": "no n இல்லை नहीं नही", "unsure": "unsure maybe தெரியவில்லை पता", "away": "pass away", "stop": "stop unsubscribe நிறுத்து रोकें"}
+# The question is in English, but people often answer in their own language. A word stands here only if it is clear in all of them.
+WORDS = {"yes": "yes y sí si oui sim ja evet да ya iya نعم 是 はい 네 예 ஆம் ஆமாம் हाँ हां हा", "no": "no n non não nao nein hayır нет tidak لا 否 不是 いいえ 아니요 아니오 இல்லை नहीं नही", "unsure": "unsure maybe தெரியவில்லை पता", "away": "pass away", "stop": "stop unsubscribe நிறுத்து रोकें"}
 LOOKUP = {w: k for k, ws in WORDS.items() for w in ws.split()} | {"not sure": "unsure", "पता नहीं": "unsure"}
 
 
@@ -21,22 +22,22 @@ def read_reply(text):
     if line.startswith(">"):
         return None
     m = re.fullmatch(r"join\s+([0-9a-f]{8})[.!]?", line, re.I)
-    return ("join", m[1].upper()) if m else LOOKUP.get(re.sub(r"[\s.,!।]+$", "", line).lower())
+    return ("join", m[1].upper()) if m else LOOKUP.get(re.sub(r"[\s.,!।。！，、،]+$", "", line).lower())
 
 
 class Agentboxd:
     def __init__(self, key, base="https://api.agentboxd.com", transport=None):
         self.http = httpx.Client(base_url=base, headers={"Authorization": f"Bearer {key}"}, timeout=40, transport=transport)
-        self.box = None
+        self.box, self.rest = None, 0
 
-    def call(self, path, body, key=None):
-        r = self.http.post(path, json=body, headers={"Idempotency-Key": key} if key else {})
+    def call(self, path, body, key=None, patience=40):
+        r = self.http.post(path, json=body, headers={"Idempotency-Key": key} if key else {}, timeout=patience)
         r.raise_for_status()
         return r.json() if r.content else {}
 
-    def inbox(self):
+    def inbox(self, patience=40):
         if not self.box:
-            self.box = self.call("/v1/inboxes", {"display_name": "WhiffTrace", "client_id": os.getenv("AGENTBOXD_CLIENT_ID", "whifftrace")})
+            self.box = self.call("/v1/inboxes", {"display_name": "WhiffTrace", "client_id": os.getenv("AGENTBOXD_CLIENT_ID", "whifftrace")}, patience=patience)
         return self.box
 
     def send(self, to, subject, text, key):
@@ -53,9 +54,14 @@ client = None        # set by start(), or by a test
 
 
 def address():
+    """Where to write to join, or None. While Agentboxd is down this gives up quickly, and asks it at most twice a minute,
+    so the page that people join on never waits for it."""
+    if not client or not client.box and time.time() < client.rest:
+        return None
     try:
-        return client.inbox()["address"] if client else None
-    except (httpx.HTTPError, KeyError) as e:
+        return client.inbox(8)["address"]
+    except (httpx.HTTPError, KeyError, ValueError) as e:
+        client.box, client.rest = None, time.time() + 30
         log.warning("Agentboxd is unreachable: %s", type(e).__name__)
         return None
 

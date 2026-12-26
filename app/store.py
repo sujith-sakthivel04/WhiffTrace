@@ -106,9 +106,11 @@ FIELDS = ("case_id", "t", "lat", "lon", "smell", "kind", "note", "prev")
 def add_report(d, first=None):
     """Each report stores the hash of the one before it, so later edits are detectable.
     `first(conn)` runs in the same transaction; if it returns False nothing is saved."""
-    for attempt in range(5):
+    for attempt in range(8):
         try:
             with db.begin() as c:
+                # Answers to one case are written one after another. SQLite has no such lock, so there a clash is tried again.
+                c.execute(sa.select(cases.c.id).where(cases.c.id == d["case_id"]).with_for_update())
                 if first and not first(c):
                     return None
                 last = c.execute(sa.select(reports.c.hash).where(reports.c.case_id == d["case_id"]).order_by(reports.c.id.desc()).limit(1)).scalar()
@@ -117,8 +119,9 @@ def add_report(d, first=None):
                 c.execute(reports.insert().values(**row))
                 return row
         except (sa.exc.IntegrityError, sa.exc.OperationalError):
-            if attempt == 4:
+            if attempt == 7:
                 raise
+            time.sleep(secrets.randbelow(40) / 1000 * (attempt + 1))
 
 
 def chain_ok(rs, out=()):

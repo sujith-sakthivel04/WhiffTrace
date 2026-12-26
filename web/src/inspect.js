@@ -2,7 +2,7 @@
 // The key is in the part of the link after "#", which browsers never send with a page request.
 import {LANGS, prefs, loadWords, t, smellName, num, pct, area, areaOf, areaUnit, applyPrefs, grain, api, apiUrl, teller, miles} from './i18n.js';
 import {steps} from './progress.js'; import {createSheet} from './sheet.js'; import {stamp} from './sound.js';
-const $ = s => document.querySelector(s), cid = new URLSearchParams(location.search).get('c') || location.pathname.split('/')[2], key = {'X-Key': decodeURIComponent(location.hash.slice(1))}, PATH = '/api/inspect/' + encodeURIComponent(cid);
+const $ = s => document.querySelector(s), cid = new URLSearchParams(location.search).get('c') || location.pathname.split('/')[2], key = {'X-Key': location.hash.replace(/[^0-9a-f]/g, '')}, PATH = '/api/inspect/' + encodeURIComponent(cid);
 const say = m => { $('#msg').textContent = m || ''; }, tell = teller(say); let c = null, busy = false, seen = '';
 const sheet = createSheet($('#stage'), {onClick: () => sheet.point(null), metric: () => miles() ? [.621371, 'mi'] : [1, 'km']}); sheet.setInset(() => ({top: 48, bottom: 48, left: 40, right: 40}));
 function words() { applyPrefs(); $('#lang').replaceChildren(...Object.entries(LANGS).map(([k, n]) => new Option(n, k, false, k === prefs.lang))); if (!c) return;

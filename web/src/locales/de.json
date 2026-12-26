@@ -239,7 +239,7 @@
  "e_place": "Dieser Ort ist zu weit von diesem Fall entfernt.",
  "e_nolead": "Es gibt noch keine aktuelle Spur, deshalb können wir nichts sagen. Schau nach weiteren Antworten wieder vorbei.",
  "e_over": "Diese Simulation ist vorbei. Starte eine neue.",
- "e_missing": "Wir konnten diesen Fall nicht finden.",
+ "e_missing": "Wir konnten diesen Fall nicht finden.", "e_closed": "Diese Frage ist geschlossen. Deine Antwort wurde nicht gezählt.",
  "vtitle": "Sei die Nase deiner Nachbarschaft",
  "vlede": "Lass diese Seite offen. Wenn die Person fragt, die diesen Fall gestartet hat, bekommst du eine kurze Frage.",
  "vtime": "Ich bin in der Nähe für",

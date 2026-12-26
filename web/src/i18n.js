@@ -42,7 +42,8 @@ export function grain() { const c = document.createElement('canvas'); c.width = 
 
 const ROOT = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 export const apiUrl = p => ROOT + p;
-const SAID = {'Thanks, you just reported. Try again in three minutes.': 'e_recent', 'You are more than 12 km from this case. Start a new one instead.': 'e_far', 'That place is too far from this case.': 'e_place', 'There is no current lead yet, so we cannot say. Check again after more answers.': 'e_nolead', 'This simulation is over. Start a new one.': 'e_over', 'Case not found': 'e_missing'};
+const SAID = {'Thanks, you just reported. Try again in three minutes.': 'e_recent', 'You are more than 12 km from this case. Start a new one instead.': 'e_far', 'That place is too far from this case.': 'e_place', 'There is no current lead yet, so we cannot say. Check again after more answers.': 'e_nolead', 'This simulation is over. Start a new one.': 'e_over', 'Case not found': 'e_missing',
+  'This question has closed. Your answer was not counted.': 'e_closed', 'You are more than 12 km from this case.': 'e_place', 'There is no current lead to predict from.': 'needlead', 'There is no lead to test yet. More answers are needed first.': 'needlead', 'Wind data is unavailable right now. Reports are saved; try again shortly.': 'd_wind'};
 export async function api(path, body, headers = {}) {
   let r; const signal = AbortSignal.timeout?.(60000);
   try { r = await fetch(ROOT + path, body === undefined ? {headers, signal} : {method: 'POST', headers: {'Content-Type': 'application/json', ...headers}, body: JSON.stringify(body), signal}); } catch (x) { throw Error(t(x.name === 'TimeoutError' ? 'slow' : 'offline')); }

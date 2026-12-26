@@ -239,7 +239,7 @@
  "e_place": "O yer bu vakaya çok uzak.",
  "e_nolead": "Henüz güncel bir iz yok, bu yüzden bir şey söyleyemeyiz. Yeni yanıtlardan sonra tekrar bakın.",
  "e_over": "Bu simülasyon bitti. Yenisini başlatın.",
- "e_missing": "Bu vakayı bulamadık.",
+ "e_missing": "Bu vakayı bulamadık.", "e_closed": "Bu soru kapandı. Yanıtınız sayılmadı.",
  "vtitle": "Mahallenizin burnu olun",
  "vlede": "Bu sayfayı açık tutun. Vakayı başlatan kişi sorduğunda size kısa bir soru gelir.",
  "vtime": "Şu süre buradayım",
