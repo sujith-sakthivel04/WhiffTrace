@@ -387,7 +387,7 @@ html[dir=rtl] #start .links button:after{transform:rotate(-135deg)}
  #caption,html[dir=rtl] #caption{left:12px;transform:none;bottom:calc(47dvh + 112px);max-width:calc(100% - 82px);font-size:.88rem}html[dir=rtl] #caption{left:auto;right:12px}
  /* The raised drawer covers these, and its glass would show them as smudges. */
  #stage>:is(#tools,#dock,#scale){transition:opacity 180ms ease,visibility 180ms}body.raised #stage>:is(#tools,#dock,#scale){opacity:0;visibility:hidden}
- body.raised #caption{bottom:auto;top:calc(var(--bar-h) + 4px);max-width:calc(100% - 24px)}
+ body:is(.raised,.aim) #caption{bottom:auto;top:calc(var(--bar-h) + 4px);max-width:calc(100% - 24px)}
 }
 
 /* ---- Three surfaces that read apart: the map ground, the header and the clipboard. ---- */

@@ -16,9 +16,11 @@ const span = s => Object.assign(document.createElement('span'), {textContent: s}
 const row = (a, b) => { const e = document.createElement('li'), s = document.createElement('strong'); e.append(span(a), s); s.textContent = b; return e; };
 const hide = (o, v = true) => { for (const s of [].concat(o)) $(s).hidden = v; };
 
-const barH = () => $('.mast').offsetHeight, footH = () => innerWidth > 800 ? $('.fbar').offsetHeight : 0;
+const desk = () => innerWidth > 800; // Wide enough for the panel beside the map, instead of a drawer over it.
+const rtl = () => prefs.lang === 'ar';
+const barH = () => $('.mast').offsetHeight, footH = () => desk() ? $('.fbar').offsetHeight : 0;
 const sheet = createSheet($('#stage'), {onClick: mapClick, metric: () => miles() ? [.621371, 'mi'] : [1, 'km']});
-sheet.setInset(() => innerWidth > 800 ? {[prefs.lang === 'ar' ? 'right' : 'left']: board.offsetWidth + 60 + legendKey.width(), [prefs.lang === 'ar' ? 'left' : 'right']: 60, top: barH() + 24, bottom: footH() + (coach?.on ? $('#coach').offsetHeight + 44 : 50)} : {top: barH() + 24, bottom: Math.min(innerHeight * .5, peek()) + 72, left: 24, right: 24});
+sheet.setInset(() => desk() ? {[rtl() ? 'right' : 'left']: board.offsetWidth + 60 + legendKey.width(), [rtl() ? 'left' : 'right']: 60, top: barH() + 24, bottom: footH() + (coach?.on ? $('#coach').offsetHeight + 44 : 50)} : {top: barH() + 24, bottom: Math.min(innerHeight * .5, peek()) + 72, left: 24, right: 24});
 
 // ---- Page changes: the headline, the area counter and the contours move from the old state to the new one ----
 // Only transform, opacity and clip-path are animated. The browser's default size animation is switched off in CSS.
@@ -30,7 +32,7 @@ async function morph(change) {
   const v = moving = document.startViewTransition(change); v.ready.then(() => names.forEach((s, i) => { const a = before[i], b = at(s); if (!a || !b) return;
     document.documentElement.animate({transform: [`translate(${a.left - b.left}px,${a.top - b.top}px)`, 'translate(0,0)']}, {duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', composite: 'add', pseudoElement: `::view-transition-group(${s === '.km' ? 'km' : 'headline'})`}); })).catch(() => {});
   // A panel that changes width is uncovered or covered from its outer edge, without resizing anything on screen.
-  v.ready.then(() => { const now = board.offsetWidth, d = Math.abs(now - wide); if (d < 2 || innerWidth <= 800) return; const r = getComputedStyle(board).borderRadius, full = `inset(0 0 0 0 round ${r})`, cut = prefs.lang === 'ar' ? `inset(0 0 0 ${d}px round ${r})` : `inset(0 ${d}px 0 0 round ${r})`;
+  v.ready.then(() => { const now = board.offsetWidth, d = Math.abs(now - wide); if (d < 2 || !desk()) return; const r = getComputedStyle(board).borderRadius, full = `inset(0 0 0 0 round ${r})`, cut = rtl() ? `inset(0 0 0 ${d}px round ${r})` : `inset(0 ${d}px 0 0 round ${r})`;
     document.documentElement.animate({clipPath: now > wide ? [cut, full] : [full, cut]}, {duration: 360, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards', pseudoElement: `::view-transition-${now > wide ? 'new' : 'old'}(board)`}); }).catch(() => {});
   v.finished.catch(() => {}); await v.updateCallbackDone;
 }
@@ -41,9 +43,11 @@ let tap = null; const cancelled = () => Object.assign(Error('cancelled'), {cance
 function dropTap() { if (tap) { const w = tap; tap = null; cap(''); w.no(cancelled()); } }
 // Closing a hint that waits for a tap on the map also gives up that step.
 function closeHint() { const waits = cap.waits; cap(''); if (waits === 'tap') { dropTap(); if (document.body.dataset.at === 'begin') drawer(true); } else if (waits === 'pick') picking = false; }
+// The whole world, turned to the person's side of it by the clock on their device. On a phone the panel hides the southern half.
+const worldView = () => sheet.look(desk() ? 20 : -15, new Date().getTimezoneOffset() / -4, 1.4);
 async function locate(btn) { dropTap(); const screen = hero, note = m => tell(btn, m);
   try { const p = await where(note); if (screen !== hero) throw cancelled(); note(''); return p; } catch (x) { if (screen !== hero) throw cancelled(); if (!x.location) throw x;
-    note(x.message + ' ' + t('tapmap')); if (!cur) sheet.look(20, 0, 1.4); cap(t('tapmap'), 0, 'tap'); drawer(false); picking = false; return new Promise((ok, no) => tap = {no, ok: p => { cap(''); note(''); ok(p); }}); } }
+    note(x.message + ' ' + t('tapmap')); if (!cur) worldView(); cap(t('tapmap'), 0, 'tap'); drawer(false); picking = false; return new Promise((ok, no) => tap = {no, ok: p => { cap(''); note(''); ok(p); }}); } }
 function gates() { if (!cur) return; $('#predict').disabled = !cur.best || cur.historical; $('#predwhy').textContent = cur.best ? '' : t(cur.status === 'waiting_for_wind' ? 'needwind' : 'needlead'); $('#blind').disabled = !cur.witnesses.available;
   $('#whatif').disabled = !cur.best || !cur.next.length; $('#back').disabled = $('#trace').disabled = !cur.reports.some(r => r.smell && r.used) || !Object.keys(cur.paths).length; }
 
@@ -66,7 +70,7 @@ function status() { const at = document.body.dataset.at, c = at === 'case' ? cur
   // The bar over the panel names the screen. The report form writes its own step names there.
   if (at !== 'begin' && at !== 'start') { const r = $('#rtitle'); delete r.dataset.t; r.classList.remove('fwd', 'bwd'); r.textContent = at === 'case' && coach?.on ? t('gd') : title; } }
 // Words in the header give way to icons when they would not fit on one line.
-function fitBar() { const bar = $('.mast'), h = $('#mtitle'); bar.classList.remove('compact'); const used = ['#home', '#simtag', '#strip'].reduce((a, s) => a + $(s).offsetWidth, 0) + (h.hidden ? 0 : Math.min(110, h.scrollWidth)) + (innerWidth > 800 ? 230 : 68); bar.classList.toggle('compact', used > bar.clientWidth); }
+function fitBar() { const bar = $('.mast'), h = $('#mtitle'); bar.classList.remove('compact'); const used = ['#home', '#simtag', '#strip'].reduce((a, s) => a + $(s).offsetWidth, 0) + (h.hidden ? 0 : Math.min(110, h.scrollWidth)) + (desk() ? 230 : 68); bar.classList.toggle('compact', used > bar.clientWidth); }
 { const o = new ResizeObserver(fitBar); for (const s of ['.mast', '#home', '#simtag', '#strip']) o.observe($(s)); }
 // On a phone the map controls stay above the drawer. On wider screens they are part of the header.
 const narrow = matchMedia('(max-width:800px)'), dockTools = () => { const n = narrow.matches; n ? $('#stage').append($('#tools')) : $('#strip').prepend($('#tools')); (n ? $('#tools') : $('#vane')).append($('#windtag')); n ? $('#start').append($('#foot')) : $('#board').after($('#foot')); };
@@ -76,7 +80,7 @@ function windSync() { const b = $('#windtag'); b.classList.toggle('off', !prefs.
 const trial = windPanel({pill: $('#windtag'), sheet, caseNow: () => cur && !$('#case').hidden ? cur : null, show: r => {
   if (!cur || $('#case').hidden) return; if (r) $('#why').open = false; const c = r || cur; sheet.draw(sheet.main, c.cells); peak(c, !!r); if (r) sheet.back(0); else setBack(+$('#back').value);
   // An area that moved out of sight is brought back, unless the reader has placed the map themselves.
-  if (c.best && !sheet.touched) { const q = sheet.project(...c.best); if (q.x < (innerWidth > 800 ? board.offsetWidth + 40 : 20) || q.x > sheet.cam.w - 80 || q.y < barH() + 40 || q.y > sheet.cam.h - (innerWidth > 800 ? footH() + 60 : peek() + 60)) sheet.fit(frameOf(c.cells)); } }});
+  if (c.best && !sheet.touched) { if (!inView(...c.best)) sheet.fit(frameOf(c.cells)); } }});
 const legendKey = mapKey(() => { if (cur && !$('#case').hidden && !sheet.touched && cur.best) sheet.fit(frameOf([...cur.cells, ...cur.reports.filter(r => r.smell && r.used).map(r => [r.lat, r.lon])])); });
 function setWind(w) { sheet.wind(w); sheet.rate(1); trial.set(w); $('#windtag').hidden = !w; if (w) { $('#windtag svg').style.setProperty('--to', +w.towards + 'deg'); $('#windtag span').textContent = speed(w.speed); windSync(); } }
 function cap(s, ms, waits) { const c = $('#caption'); $('span', c).textContent = s; c.hidden = !s; cap.waits = waits; document.body.classList.toggle('aim', !!s && !!waits); if (!s && document.body.dataset.at === 'begin') readout(); clearTimeout(cap.t); if (ms) cap.t = setTimeout(() => c.hidden = true, Math.max(ms, 5000 + 80 * s.length)); }
@@ -136,13 +140,15 @@ function draw(c) {
   if (myPlace) house(myPlace); gates(); dockSync(); $('#whyb').hidden = $('#why').hidden = !c.best; if (first || !c.best) { spot8 = null; $('#why').open = false; } else if ($('#why').open) explain(spot8, true).catch(() => {}); }
 // The smallest frame that holds these areas and answers, at least a few km wide so there is context around them.
 function frameOf(points, km = 3.5) { const a = points.map(p => p[0]), o = points.map(p => p[1]), lat = (Math.min(...a) + Math.max(...a)) / 2, lon = (Math.min(...o) + Math.max(...o)) / 2, m = around(lat, lon, km); return [[Math.min(m[0][0], ...a), Math.min(m[0][1], ...o)], [Math.max(m[1][0], ...a), Math.max(m[1][1], ...o)]]; }
+// Whether a place can be seen on the part of the map that no panel covers.
+function inView(lat, lon) { const q = sheet.project(lat, lon), w = desk(); return q.x > (w ? board.offsetWidth + 40 : 20) && q.x < sheet.cam.w - 80 && q.y > barH() + 40 && q.y < sheet.cam.h - (w ? footH() : peek()) - 60; }
 const around = (lat, lon, km) => { const a = km / 110.57, o = km / (111.32 * Math.cos(lat * Math.PI / 180)); return [[lat - a, lon - o], [lat + a, lon + o]]; };
 // The strip under the stamps: every report in order, newest at the end.
 function tape(list, was) { const el = $('#ticker'), y = list.filter(r => r.smell).length; $('#ryes i').textContent = y || ''; $('#rno i').textContent = list.length - y || '';
   el.replaceChildren(...list.map((r, i) => { const li = document.createElement('li'); li.className = (r.smell ? 'y' : 'n') + (was && i >= was ? ' in' : ''); li.style.setProperty('--i', i - was); const b = document.createElement('button'); b.type = 'button';
     b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b> <em></em> <span dir="ltr">${clock(r.t)}<br>${r.lat.toFixed(3)}, ${r.lon.toFixed(3)}</span>`; b.querySelector('em').textContent = t(r.smell ? 's_yes' : 's_no');
     b.onclick = () => { const q = sheet.project(r.lat, r.lon), at = answered.find(p => { const z = sheet.project(p.lat, p.lon); return Math.hypot(z.x - q.x, z.y - q.y) < 14; }); if (at) sheet.point(at); }; b.onpointerenter = b.onfocus = () => light(r); b.onpointerleave = b.onblur = () => light(null); li.append(b); return li; }));
-  el.scrollTo({left: prefs.lang === 'ar' ? -el.scrollWidth : el.scrollWidth, behavior: still() || !was ? 'auto' : 'smooth'}); if (was && list.length > was) tick(); }
+  el.scrollTo({left: rtl() ? -el.scrollWidth : el.scrollWidth, behavior: still() || !was ? 'auto' : 'smooth'}); if (was && list.length > was) tick(); }
 function press(yes) { const b = $(yes ? '#ryes' : '#rno'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); stamp(); buzz(18); }
 
 let heard = {};
@@ -175,7 +181,7 @@ function yours() { const l = [...mine().filter(m => !m.demo), ...mine().filter(m
   $('#yours ul').replaceChildren(...l.map(m => choice(upper(smellName(m.kind)), [new Date(m.t * 1000).toLocaleString(locale(), {dateStyle: 'medium', timeStyle: 'short'}), m.demo && t('simtag')].filter(Boolean).join(' · '), () => { location.hash = m.id; }))); }
 // Follow my area (follow.js).
 let watcher = null; async function followed(note) { const p = mem.get('follow'); $('#follow').textContent = t(p ? 'f_stop' : 'f_b'); $('#followed').hidden = !p; if (p) await (await (watcher ||= import('./follow.js').then(m => m.createFollow({choice, upper}), e => { watcher = null; throw e; })))(note); }
-const showFollow = async () => { await morph(() => { live = null; show('follow'); sheet.fit(TOWN); }); drawer(true); await followed(true); };
+const showFollow = async () => { await morph(() => { live = null; show('follow'); const p = mem.get('follow'); sheet.fit(p ? around(p.lat, p.lon, 5.5) : TOWN); if (p) sheet.pin(p.lat, p.lon, 'report', {tip: t('yourplace')}); }); drawer(true); await followed(true); };
 act('#follow', async b => { if (mem.get('follow')) { mem.set('follow', null); await followed(); if (document.body.dataset.at === 'follow') back(); return; } const p = await locate(b), r = v => +(Math.round(v / .005) * .005).toFixed(3); mem.set('follow', {lat: r(p.lat), lon: r(p.lon)}); await showFollow(); });
 let kind = null, started = null, spot = null;
 // ---- The report form ----
@@ -273,7 +279,9 @@ addEventListener('popstate', async e => { const s = e.state; hops = s?.depth ?? 
   if (to === 'lab') return hideAt();
   if (to === 'real') return real();
   if (to === 'more') return live ? history.back() : loadMore(more.seed); });
-async function setPlace(p, from) { place = p; placedBy = from; air = null; $('#rpin').setAttribute('aria-pressed', from === 'pin'); $('#rgps').setAttribute('aria-pressed', from === 'gps');
+// The map goes to the chosen place, unless it was tapped on a map that is already close enough to check it.
+function goThere(p) { if (placedBy === 'pin' && sheet.cam.z >= 11 && inView(p.lat, p.lon)) return; sheet.touched = false; sheet.fit(around(p.lat, p.lon, 3)); }
+async function setPlace(p, from) { place = p; placedBy = from; air = null; goThere(p); $('#rpin').setAttribute('aria-pressed', from === 'pin'); $('#rgps').setAttribute('aria-pressed', from === 'gps');
   if (mark) sheet.unpin([mark]); mark = sheet.pin(p.lat, p.lon, 'report', {tip: t('yourplace')}); tell('#rnext1', ''); stale();
   // The wind at that place. Without it the report still goes through.
   const w = await api('/api/wind', {lat: p.lat, lon: p.lon}).catch(() => null); if (place !== p || !w || $('#begin').hidden) return; air = w; summary(); }
@@ -300,8 +308,8 @@ $('#begin').addEventListener('click', e => { const b = e.target.closest('button[
 const copySent = async () => { try { await navigator.clipboard.writeText(digest); say(t('rf_copied')); } catch { say(digest); } };
 $('#ccopy').onclick = copySent; $('#rcopy').onclick = copySent;
 $('#rnote').oninput = stale;
-$('#rpin').onclick = () => { dropTap(); picking = false; tick(); cap(t('tapmap'), 0, 'tap'); drawer(false); tap = {no() {}, ok: p => { cap(''); setPlace(p, 'pin'); drawer(true); }}; };
-act('#rgps', async b => { const p = await locate(b); await setPlace(p, 'gps'); drawer(true); });
+$('#rpin').onclick = () => { dropTap(); picking = false; tick(); if (!place && !sheet.touched) worldView(); cap(t('tapmap'), 0, 'tap'); drawer(false); tap = {no() {}, ok: p => { cap(''); setPlace(p, 'pin'); drawer(true); }}; };
+act('#rgps', async b => { const p = await locate(b); drawer(false); await setPlace(p, 'gps'); });
 // A tick on what was pressed, and then the confirmation.
 async function sent(b) { b.classList.add('sent'); if (b.matches('.b')) b.textContent = t('r_sent'); buzz(18); if (!still()) await wait(550); }
 // Sent: the steps before it leave the history. What stays is a read-only look at what went, and the confirmation.
@@ -410,15 +418,15 @@ let at = 50, mid = 50, fork = null, side = '';
 // Frames both possible areas and starts the edge. On a wide screen it starts over the middle of the current area,
 // 62% of the way across (38% in Arabic, where the clipboard is on the right).
 function lay(f, centre, extra = []) { const points = [...f.yes.cells, ...f.no.cells, ...extra];
-  if (innerWidth <= 800) { sheet.fit(frameOf(points), false, 56); return edge(centre); }
+  if (!desk()) { sheet.fit(frameOf(points), false, 56); return edge(centre); }
   const cells = f.before.cells, sum = cells.reduce((a, c) => a + c[2], 0), lon = cells.reduce((a, c) => a + c[1] * c[2], 0) / sum;
   // A narrow window has too little room on one side of that, so there the edge starts in the middle of the free map.
-  const want = prefs.lang === 'ar' ? 38 : 62, tight = (prefs.lang === 'ar' ? want : 100 - want) > 0 && Math.abs(want / 100 * sheet.cam.w - (prefs.lang === 'ar' ? sheet.cam.w : 0)) - board.offsetWidth - 60 < 260, x = tight ? middle() : want;
+  const want = rtl() ? 38 : 62, tight = (rtl() ? want : 100 - want) > 0 && Math.abs(want / 100 * sheet.cam.w - (rtl() ? sheet.cam.w : 0)) - board.offsetWidth - 60 < 260, x = tight ? middle() : want;
   const [[s, w], [n, e]] = frameOf(points), half = Math.max(lon - w, e - lon);
-  sheet.fit([[s, lon - half], [n, lon + half]], false, 56, () => { const side = board.offsetWidth + 60, mid = x / 100 * sheet.cam.w, room = Math.min(prefs.lang === 'ar' ? mid - 60 : mid - side, prefs.lang === 'ar' ? sheet.cam.w - side - mid : sheet.cam.w - 60 - mid); return {left: mid - room, right: sheet.cam.w - mid - room}; });
+  sheet.fit([[s, lon - half], [n, lon + half]], false, 56, () => { const side = board.offsetWidth + 60, mid = x / 100 * sheet.cam.w, room = Math.min(rtl() ? mid - 60 : mid - side, rtl() ? sheet.cam.w - side - mid : sheet.cam.w - 60 - mid); return {left: mid - room, right: sheet.cam.w - mid - room}; });
   mid = x; $('#split').style.setProperty('--mid', x + '%'); slide(x); }
 // Starts the edge right through the current best guess, so both possible areas show at once.
-function edge([lat, lon]) { const m = middle(), side = innerWidth > 800 ? 100 - Math.abs(2 * m - 100) : 100, lo = m - side * .32, hi = m + side * .32, x = Math.max(lo, Math.min(hi, sheet.project(lat, lon).x / sheet.cam.w * 100)); mid = x; $('#split').style.setProperty('--mid', x + '%'); slide(x); }
+function edge([lat, lon]) { const m = middle(), side = desk() ? 100 - Math.abs(2 * m - 100) : 100, lo = m - side * .32, hi = m + side * .32, x = Math.max(lo, Math.min(hi, sheet.project(lat, lon).x / sheet.cam.w * 100)); mid = x; $('#split').style.setProperty('--mid', x + '%'); slide(x); }
 // The map, the cards, the label and the area counter all follow the edge: whichever answer it uncovers more of is the one shown.
 function choose() { if (!fork) return; const k = Math.abs(at - mid) < 1 ? side || (fork.p_yes >= .5 ? 'yes' : 'no') : at > mid ? 'yes' : 'no'; if (k === side) return; side = k;
   $$('#fates button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === k)); roll('#fkm', fork[k].area_km2, 420); if (asked && !more.shown) sheet.tag(asked, says(k)); sheet.fork(k); }
@@ -427,7 +435,7 @@ const says = k => k === 'yes' ? t('ifyes') : t('ifno');
 let asked = null; // Once the reply is known, the label would only cover the source. The tabs and cards already say it.
 function ask(pin) { asked = pin; if (fork && side && !more.shown) sheet.tag(pin, says(side)); }
 // A label with no room on its side of the edge is hidden. The cards below say the same.
-function tabs() { const m = mid / 100 * sheet.cam.w, r = board.getBoundingClientRect(), wide = innerWidth > 800, ar = prefs.lang === 'ar', y = $('#side-yes .tab'), n = $('#side-no .tab'); y.classList.toggle('noroom', m - 26 - y.offsetWidth < (wide && !ar ? r.right : 4)); n.classList.toggle('noroom', m + 26 + n.offsetWidth > (wide && ar ? r.left : sheet.cam.w - 4)); }
+function tabs() { const m = mid / 100 * sheet.cam.w, r = board.getBoundingClientRect(), wide = desk(), ar = rtl(), y = $('#side-yes .tab'), n = $('#side-no .tab'); y.classList.toggle('noroom', m - 26 - y.offsetWidth < (wide && !ar ? r.right : 4)); n.classList.toggle('noroom', m + 26 + n.offsetWidth > (wide && ar ? r.left : sheet.cam.w - 4)); }
 function slide(p, ease) { at = Math.max(0, Math.min(100, p)); choose(); tabs(); const s = $('#split'), h = $('#handle'); s.classList.toggle('ease', !!ease); h.classList.toggle('ease', !!ease); $('#side-yes').style.clipPath = `inset(0 ${100 - at}% 0 0)`; $('#side-no').style.clipPath = `inset(0 0 0 ${at}%)`; h.style.transform = `translateX(${at / 100 * sheet.cam.w}px)`; h.setAttribute('aria-valuenow', Math.round(at)); h.setAttribute('aria-valuetext', `${t('ifyes')} ${Math.round(at)}%, ${t('ifno')} ${Math.round(100 - at)}%`); }
 function split(f, before, centre, tone) { $('#split').hidden = $('#handle').hidden = !f; $('#overlay').classList.toggle('off', !!f); document.body.classList.toggle('splitting', !!f); fork = null; side = ''; asked = null; sheet.tag(null); if (!f) { $('#fkm').at = 0; sheet.fork(null); sheet.draw(sheet.yes, []); sheet.draw(sheet.no, []); return; }
   for (const k of ['yes', 'no']) { const l = sheet[k]; l.under.replaceChildren(); sheet.draw(l, f[k].cells, {ghost: f.before.cells, circle: centre}); sheet.ring(l, centre[0], centre[1], 2, 'circle'); if (f[k].moved_km > .1) sheet.link(l, centre, f[k].best, 'gap'); $(k === 'yes' ? '#ky' : '#kn').textContent = area(f[k].area_km2); }
@@ -437,10 +445,10 @@ function split(f, before, centre, tone) { $('#split').hidden = $('#handle').hidd
   h.addEventListener('pointermove', e => { if (grab !== null) slide((e.clientX - grab) / sheet.cam.w * 100); }); for (const n of ['pointerup', 'pointercancel']) h.addEventListener(n, () => { if (grab !== null) { grab = null; sheet.hold(false); paper(); } });
   h.addEventListener('keydown', e => { const d = {ArrowLeft: -4, ArrowRight: 4, Home: -100, End: 100}[e.key]; if (d) { e.preventDefault(); slide(at + d); } }); addEventListener('resize', () => slide(at)); }
 // The middle of the free part of the map, so the edge starts beside the clipboard and not under it.
-const middle = () => innerWidth > 800 ? (board.getBoundingClientRect()[prefs.lang === 'ar' ? 'left' : 'right'] + (prefs.lang === 'ar' ? 0 : sheet.cam.w)) / 2 / sheet.cam.w * 100 : 50;
+const middle = () => desk() ? (board.getBoundingClientRect()[rtl() ? 'left' : 'right'] + (rtl() ? 0 : sheet.cam.w)) / 2 / sheet.cam.w * 100 : 50;
 
 // Moves the edge aside so the reply that came true fills the free part of the map, with the handle still in reach.
-const turn = yes => { const px = 30 / sheet.cam.w * 100, m = middle(), left = innerWidth > 800 && prefs.lang !== 'ar' ? 2 * m - 100 : 0, right = innerWidth > 800 && prefs.lang === 'ar' ? 2 * m : 100; slide(yes ? right - px : left + px, true); };
+const turn = yes => { const px = 30 / sheet.cam.w * 100, m = middle(), left = desk() && prefs.lang !== 'ar' ? 2 * m - 100 : 0, right = desk() && rtl() ? 2 * m : 100; slide(yes ? right - px : left + px, true); };
 
 // ---- One more person: two possible futures ----
 const H = p => p <= 0 || p >= 1 ? 0 : -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p)), info = f => H(f.before.support) - f.p_yes * H(f.yes.support) - (1 - f.p_yes) * H(f.no.support);
@@ -580,7 +588,7 @@ addEventListener('keydown', e => { if (e.key !== 'Escape' || e.repeat || e.isCom
 // ---- The clipboard is a drawer on phones. It only ever moves by transform. ----
 const board = $('#board'); let up = false; function peek() { return innerHeight * .47; }
 function drawer(open) { up = open; board.classList.toggle('up', open); document.body.classList.toggle('raised', open); $('#grip').setAttribute('aria-expanded', open); board.style.transform = ''; }
-{ const g = $('#grip'); let y0 = null, moved = 0; g.addEventListener('pointerdown', e => { if (innerWidth > 800) return; g.setPointerCapture(e.pointerId); y0 = e.clientY; moved = 0; board.classList.add('drag'); sheet.hold(true); });
+{ const g = $('#grip'); let y0 = null, moved = 0; g.addEventListener('pointerdown', e => { if (desk()) return; g.setPointerCapture(e.pointerId); y0 = e.clientY; moved = 0; board.classList.add('drag'); sheet.hold(true); });
   g.addEventListener('pointermove', e => { if (y0 === null) return; moved = e.clientY - y0; const h = board.offsetHeight, base = up ? 0 : h - peek(); board.style.transform = `translateY(${Math.max(0, Math.min(h - 60, base + moved))}px)`; });
   const drop = () => { if (y0 === null) return; y0 = null; board.classList.remove('drag'); sheet.hold(false); drawer(Math.abs(moved) < 6 ? !up : moved < 0); paper(); }; g.addEventListener('pointerup', drop); g.addEventListener('pointercancel', drop);
   g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drawer(!up); } }); }
