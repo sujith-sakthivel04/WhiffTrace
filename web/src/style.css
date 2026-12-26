@@ -609,3 +609,20 @@ span.ripple.ripple{position:absolute;display:block;margin:0;padding:0;border:0;b
 @keyframes ripple{from{opacity:.28;transform:scale(0)}to{opacity:0;transform:scale(2.4)}}
 @media(prefers-reduced-motion:reduce){:root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button),:root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):hover,:root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):active,:root[data-theme] .seg:before{transform-origin:center;scale:none!important;translate:none!important;transition:none!important}:root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):hover,:root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):active{transform:none!important}:root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):after{content:none}span.ripple.ripple{display:none}}
 :root[data-still="1"][data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button),:root[data-still="1"][data-theme] .seg:before{scale:none!important;translate:none!important}:root[data-still="1"][data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):hover,:root[data-still="1"][data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):active{transform:none!important}:root[data-still="1"][data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):after{content:none}
+/* ---- Clean view, the list of shortcuts and the hidden things ---- */
+#home{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+body.clean :is(#board,#mapkey,#dock,#scale,#tools,#caption,#coach,#haze,#asktag,#callout,#gauge,#handle,#windpop,#split .tab,.mast,.mast *){visibility:hidden}
+body.clean .mast{background:none;border-color:transparent;box-shadow:none;backdrop-filter:none}
+body.clean .mast #simtag{visibility:visible;width:auto;height:auto;padding:5px 9px;border:1px solid var(--stamp);border-radius:999px;background:var(--solid);font-size:.68rem;color:var(--stamp)}
+[data-theme=print] body.clean .mast #simtag{border-radius:0}
+#keys{margin:auto;padding:0 20px 16px;min-width:min(300px,100vw - 32px);border:1px solid var(--line);border-radius:18px;background:var(--solid);color:var(--ink);box-shadow:var(--lift)}
+[data-theme=print] #keys{border:3px double var(--ink);border-radius:0;box-shadow:none}
+#keys dl{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center;margin:0}#keys dd{margin:0}
+#keys kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;border:1px solid var(--line);border-radius:6px;background:var(--well);font:600 .8rem var(--mono)}
+#skunk{position:fixed;left:0;z-index:6;width:112px;pointer-events:none;color:var(--ink)}
+#skunk svg{width:100%;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#skunk circle{fill:currentColor}
+#skunk .beast{animation:trot .34s ease-in-out infinite alternate}@keyframes trot{to{transform:translateY(-2.5px)}}
+#skunk .scent path{stroke-width:1.6;stroke-dasharray:3 5;animation:waft 1.2s ease-in-out infinite alternate}#skunk .scent path:nth-child(2){animation-delay:.4s}#skunk .scent path:nth-child(3){animation-delay:.8s}@keyframes waft{from{opacity:.25}to{opacity:.8}}
+.nose{display:inline-block;margin:6px 0 10px;padding:6px 10px;border:2px solid var(--stamp);color:var(--stamp);font:700 .78rem/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;animation:land .35s var(--spring) both}
+[data-theme=print] .nose{rotate:-4deg}

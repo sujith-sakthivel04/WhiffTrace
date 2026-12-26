@@ -54,7 +54,7 @@ let hops = 0, unwound = null, opening = '';
 const enter = id => { if (id === 'start' || id === 'begin') return; if (history.state?.at !== id) history.pushState({at: id, depth: hops + 1}, ''); hops = history.state.depth; };
 // Waits for the browser to get there. The timer is for a browser that has nowhere to go.
 const jump = n => new Promise(done => { const end = () => { if (unwound === end) unwound = null; done(); }; unwound = end; history.go(n); setTimeout(end, 700); });
-function show(id) { if (document.body.dataset.at === 'begin' && id !== 'begin') leftAt = Date.now(); trial.close(true); legendKey.clear(); legendKey.area(false); hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== (id === 'follow' ? 'start' : id); wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); coach?.moved(id); if (id !== 'case') { lounge?.leave(); clearTimeout(timer); cur = null; }
+function show(id) { if (document.body.dataset.at === 'begin' && id !== 'begin') leftAt = Date.now(); trial.close(true); legendKey.clear(); legendKey.area(false); extras?.leave(); hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== (id === 'follow' ? 'start' : id); wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); coach?.moved(id); if (id !== 'case') { lounge?.leave(); clearTimeout(timer); cur = null; }
   document.body.dataset.at = id; enter(id); status(); $('#scroll').scrollTop = 0; sheet.options(knobs()); dockSync(); }
 // The header says what is on screen. "Live" is only for an open real case that is still running: never for
 // simulations, past cases, the Pittsburgh reports, or the two possible futures of "What if?".
@@ -477,7 +477,7 @@ act('#guide', async () => { coach ||= (await import('./guide.js')).createGuide({
 
 // ---- Six questions ----
 let game = null, gameWait = null;
-const theGame = () => gameWait ||= import('./game.js').then(m => game = m.createGame({sheet, morph, show, TOWN, say, setWind, answer, person, probe, named, row, hide}), e => { gameWait = null; throw e; });
+const theGame = () => gameWait ||= import('./game.js').then(m => game = m.createGame({sheet, morph, show, TOWN, say, setWind, answer, person, probe, named, row, hide, nose: () => theExtras().then(x => x.nose())}), e => { gameWait = null; throw e; });
 const play = async seed => (await theGame()).play(seed);
 const dice = () => Math.floor(Math.random() * 1e6); act('#play', () => play(seedOf() ?? dice())); act('#again', () => play(dice())); act('#same', () => play(game?.seed)); act('#dare', () => share(location.origin + '/?play=' + game?.seed, t('gh'), t('dared')));
 const dared = () => { const s = new URLSearchParams(location.search).get('play'); return s && /^\d{1,6}$/.test(s) ? +s : null; };
@@ -508,7 +508,18 @@ let first = null;
 async function welcome(note) { if (hops) { await jump(-hops); hops = 0; } fromReport = null; tourView = null; tilt(); await morph(() => { live = null; show('start'); yours(); followed(); sheet.fit(TOWN); }); history.replaceState({at: 'start', depth: 0}, '', location.pathname.replace(/privacy$/, '') + (dared() === null ? location.search : '')); if (typeof note === 'string') say(note); const me = hero;
   try { const d = first ||= await api('/api/one-more', {seed: 36}); if (hero !== me) return; sheet.origin(40.4, -79.92); setWind(d.wind); d.people.forEach((p, i) => { const k = d.known.find(q => q.i === i); k ? answer(p, k.smell) : person(p); });
     await wait(600); if (hero !== me) return; sheet.draw(sheet.main, d.start.before.cells); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => hero === me && sheet.back(k), t('simexample')); } catch {} }
-$('#home').onclick = () => document.body.dataset.at === 'begin' ? leaveForm() : welcome();
+// ---- Clean view, shortcuts and three hidden things. Downloaded when first used. ----
+let extras = null, extraWait = null, held = false, holding = 0;
+const theExtras = () => extraWait ||= import('./extras.js').then(m => extras = m.createExtras({simulated: () => { const a = document.body.dataset.at; return a === 'start' || a === 'case' && !!cur?.demo; }, gust: () => sheet.gust(), secrets}), e => { extraWait = null; throw e; });
+function secrets() { const n = mem.get('secrets', []).length, e = $('#secrets'); e.hidden = !n; e.textContent = t('x_secrets', {n}); }
+// Keys do nothing while typing, with Ctrl, Alt or Cmd held, or with a dialog open.
+addEventListener('keydown', e => { if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.target.closest?.('input,textarea,select,[contenteditable]') || $('#legend').matches(':popover-open') || !$('#windpop').hidden) return; theExtras().then(x => x.key(e.key.toLowerCase(), e.repeat)); });
+$('#cleanbtn').onclick = () => { $('#legend').hidePopover(); theExtras().then(x => x.clean(true)); };
+// Holding the name for a second is one of the hidden things. A click still goes home.
+$('#home').onpointerdown = () => { held = false; clearTimeout(holding); holding = setTimeout(() => { held = true; theExtras().then(x => x.gust()); }, 1000); };
+$('#home').onpointerup = $('#home').onpointerleave = $('#home').onpointercancel = () => clearTimeout(holding);
+$('#home').oncontextmenu = e => e.preventDefault();
+$('#home').onclick = () => { if (held) { held = false; return; } document.body.dataset.at === 'begin' ? leaveForm() : welcome(); };
 const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'follow') followed(true); else if (id === 'begin') { kindChips(); showStep(step); } else if (id === 'real') real(); else if (id === 'game') play(); sheet.sync(); };
 const panelAgain = () => { const {c, n} = live; live = null; cur = c; liveFuture(c, n); };
 // One button in the header steps through the three looks. It names the one on screen.
@@ -527,7 +538,7 @@ let tourView = null; const deep = () => (tourView ?? prefs.relief) && !still() &
 function tilt() { const b = $('#tilt'), on = deep(); b.hidden = !sheet.engine; for (const x of b.children) x.setAttribute('aria-pressed', x.dataset.view === (on ? '3d' : '2d')); b.setAttribute('aria-disabled', still() || prefs.quality === 'low'); document.body.classList.toggle('relief', on && !!sheet.engine); sheet.tilt(on); }
 $('#tilt').onclick = e => { const want = e.target.closest('button')?.dataset.view; if (!want) return; if (still() || prefs.quality === 'low') return cap(t('flatonly'), 5000); if ((want === '3d') === deep()) return; tourView = null; sheet.point(null); prefs.relief = want === '3d'; mem.set('prefs', prefs); tick(); drawer(false); tilt(); cap(deep() ? t('higher') : '', 4000); };
 $('#caption button').onclick = closeHint;
-async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); tourLabel(); windSync(); status(); legend(); trial.words(); legendKey.words(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) { redraw(); coach?.words(); } if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
+async function changed(k) { if (k === 'lang') await loadWords(); applyPrefs(); secrets(); tourLabel(); windSync(); status(); legend(); trial.words(); legendKey.words(); sheet.options(knobs()); if (['lang', 'units'].includes(k)) { redraw(); coach?.words(); } if (k === 'large') sheet.sync(); if (['look', 'ink'].includes(k)) sheet.retheme(); tilt(); }
 $$('[data-pref]>button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.pref; prefs[k] = b.value; tick(); changed(k); }); $$('input[data-pref]').forEach(i => i.onchange = () => { prefs[i.dataset.pref] = i.checked; tick(); changed(i.dataset.pref); });
 $('#sglass').oninput = e => { prefs.glass = Object.keys(GLASS)[e.target.value]; tick(); applyPrefs(); legend(); };
 // The screens are only drawn again if the language or the units actually change.
@@ -548,6 +559,7 @@ if (!('popover' in HTMLElement.prototype)) { const l = $('#legend'); l.hidden = 
 // Escape closes Settings or an open popup first. Then it gives up a wait for a tap, and then goes back a step.
 addEventListener('keydown', e => { if (e.key !== 'Escape' || e.repeat || e.isComposing || e.target.closest?.('select')) return; const at = document.body.dataset.at, waits = !$('#caption').hidden && cap.waits;
   if ($('#legend').matches(':popover-open')) { e.preventDefault(); $('#legend').hidePopover(); $('#gear').focus({preventScroll: true}); }
+  else if (extras?.escape()) e.preventDefault();
   else if (trial.open) trial.close(); else if (legendKey.shut()) return;
   else if (at === 'begin') back(); else if (waits) closeHint();
   // In a box being typed in, Escape only leaves the box.
@@ -569,6 +581,6 @@ addEventListener('hashchange', openHash);
 async function startEngine() { try { const {createEngine} = await import('./engine.js'); const e = await createEngine($('#map'), sheet, {onClick: mapClick, opts: knobs(), onLost: v => document.body.classList.toggle('plain', v)}); sheet.attach(e); sheet.sync(); tilt(); window.__engine = e; } catch (e) { console.warn('The map could not start. Showing plain paper.', e); document.body.classList.add('plain'); } }
 // A shared link opens one step above home, so that Back from it goes home and not away.
 { const to = location.hash.length > 2 ? 'case' : /\/privacy$/.test(location.pathname) ? 'privacy' : dared() !== null ? 'game' : ''; if (to && !history.state) { const there = location.href; history.replaceState({at: 'start', depth: 0}, '', location.pathname.replace(/privacy$/, '')); history.pushState({at: to, depth: 1}, '', there); } hops = history.state?.depth || 0; }
-applyRoot(); grain(); await loadWords(); applyPrefs(); legend(); legendKey.words(); slide(50); if (location.hash.length > 2) openHash(); else if (/\/privacy$/.test(location.pathname)) { show('privacy'); sheet.fit(TOWN); } else if (dared() !== null) play(dared()).catch(e => welcome(e.message)); else welcome();
+applyRoot(); grain(); await loadWords(); applyPrefs(); secrets(); legend(); legendKey.words(); slide(50); if (location.hash.length > 2) openHash(); else if (/\/privacy$/.test(location.pathname)) { show('privacy'); sheet.fit(TOWN); } else if (dared() !== null) play(dared()).catch(e => welcome(e.message)); else welcome();
 ('requestIdleCallback' in window ? requestIdleCallback : setTimeout)(startEngine);
 function applyRoot() { const r = document.documentElement; r.dataset.ink = prefs.ink; r.dataset.still = prefs.still ? '1' : '0'; r.dataset.text = prefs.large ? 'large' : 'normal'; }
