@@ -23,12 +23,12 @@
 @font-face{font-family:"Plus Jakarta Sans";src:url(../fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 /* ---- Three themes on one set of names. Light is the default; "print" is the original survey sheet. ---- */
-:root,:root[data-theme=light]{color-scheme:light;--paper:#F2F3EF;--sheet:rgba(255,255,255,.94);--solid:#FFFFFF;--field:#FFFFFF;--well:#F0F2F5;
- --ink:#14181f;--soft:#525d6d;--contour:#8A919C;--line:rgba(17,19,23,.10);--rule:rgba(17,19,23,.10);--edge:rgba(17,19,23,.10);--track:#C4C8CF;
- --stamp:#b83a24;--on-stamp:#FFFFFF;--grain:none;--relief:#FFFFFF;--card:#ffffff;--rim:#5B626E;--rim-mix:.42;--clear:#111317;--r:6px;--lift:0 1px 2px rgba(17,19,23,.05),0 10px 30px rgba(17,19,23,.07)}
-:root[data-theme=dark]{color-scheme:dark;--paper:#0B0D10;--sheet:rgba(17,20,25,.94);--solid:#111419;--field:#15191F;--well:#1C2128;
- --ink:#eef1f5;--soft:#a9b1bd;--contour:#6B7480;--line:rgba(243,245,247,.12);--rule:rgba(243,245,247,.12);--edge:rgba(243,245,247,.12);--track:#3B434E;
- --stamp:#F06454;--on-stamp:#0B0D10;--grain:none;--relief:#161B22;--card:#15181e;--rim:#F3F5F7;--rim-mix:.28;--clear:#F3F5F7;--r:6px;--lift:0 10px 30px rgba(0,0,0,.35)}
+:root,:root[data-theme=light]{color-scheme:light;--paper:#DCDEDC;--sheet:rgba(255,255,255,.94);--solid:#FFFFFF;--field:#F6F6F5;--well:#EDEEED;
+ --ink:#111111;--soft:#454A49;--contour:#7D8280;--line:rgba(17,17,17,.10);--rule:rgba(17,17,17,.10);--edge:rgba(17,17,17,.10);--track:#C3C6C4;
+ --stamp:#b83a24;--on-stamp:#FFFFFF;--grain:none;--relief:#FFFFFF;--card:#ffffff;--rim:#4C5150;--rim-mix:.42;--clear:#111111;--r:6px;--lift:0 12px 32px rgba(17,17,17,.08)}
+:root[data-theme=dark]{color-scheme:dark;--paper:#0A0A0A;--sheet:rgba(20,20,20,.96);--solid:#141414;--field:#1A1A1A;--well:#222222;
+ --ink:#F5F5F5;--soft:#A8A8A8;--contour:#707070;--line:rgba(245,245,245,.12);--rule:rgba(245,245,245,.12);--edge:rgba(245,245,245,.12);--track:#3A3A3A;
+ --stamp:#F06454;--on-stamp:#0A0A0A;--grain:none;--relief:#181818;--card:#141414;--rim:#F5F5F5;--rim-mix:.28;--clear:#F5F5F5;--r:6px;--lift:0 14px 36px rgba(0,0,0,.45)}
 :root[data-theme=print]{color-scheme:light;--paper:#F4EFE4;--sheet:#FFFFFF;--solid:#FFFFFF;--field:#FFFFFF;--well:#F1F1F1;
  --ink:#17191A;--contour:#6F7D75;--soft:color-mix(in oklab,var(--contour) 58%,var(--ink));--line:#17191A;--rule:color-mix(in oklab,var(--contour) 50%,var(--paper));--edge:#17191A;--track:#17191A;
  --stamp:#D13B27;--card:#ffffff;--grain:var(--tile,none);--relief:#F4EFE4;--rim:#17191A;--rim-mix:1;--on-stamp:#FFFFFF;--clear:#17191A;--r:0px;--lift:none;--sans:"IBM Plex Sans","Noto Sans Arabic","PingFang SC","Noto Sans SC",system-ui,sans-serif;--title:var(--serif)}
@@ -36,7 +36,7 @@
 :root{--bar-h:calc(52px + env(safe-area-inset-top,0px));--sheet-w:min(26rem,100vw - 44px);--bar:color-mix(in srgb,var(--solid) 96%,transparent);--bar-line:var(--rule);--bd:color-mix(in oklab,var(--ink) 72%,var(--paper));--bd-hi:var(--ink);--key:var(--bd);--key-main:color-mix(in oklab,var(--ink) 52%,var(--paper))}
 :root[data-theme=print]{--bar:var(--paper);--bar-line:var(--ink);--bd:var(--ink);--bd-hi:#000000}
 /* The colour-blind safe pair. Dark uses lighter tints of the same blue and amber, because the originals sink into black. */
-:root[data-ink=safe]{--stamp:#1D4ED8;--on-stamp:#FFFFFF;--clear:#B45309}:root[data-theme=dark][data-ink=safe]{--stamp:#7DA2FF;--on-stamp:#0B0D10;--clear:#F0A24B}
+:root[data-ink=safe]{--stamp:#1D4ED8;--on-stamp:#FFFFFF;--clear:#B45309}:root[data-theme=dark][data-ink=safe]{--stamp:#7DA2FF;--on-stamp:#0A0A0A;--clear:#F0A24B}
 :root{
  /* Confidence steps for the hatched survey bands. */
  --t0:color-mix(in oklch,var(--stamp) 7%,transparent);--t1:color-mix(in oklch,var(--stamp) 13%,transparent);--t2:color-mix(in oklch,var(--stamp) 21%,transparent);--t3:color-mix(in oklch,var(--stamp) 32%,transparent);
@@ -287,8 +287,6 @@ section:not([hidden]) .headline{view-transition-name:headline}section:not([hidde
 
 /* ---- Light and Dark: hand-set type and floating, tactile surfaces. Survey Print keeps its own. ---- */
 :root:not([data-theme=print]){--mono:"Azeret Mono",ui-monospace,Menlo,Consolas,monospace;--title:var(--display);--r:12px;--thumb:#FFFFFF}
-:root[data-theme=light]{--lift:0 12px 32px rgba(17,19,23,.08);--field:#F6F7F9;--well:#EEF0F3}
-:root[data-theme=dark]{--lift:0 14px 36px rgba(0,0,0,.45);--sheet:rgba(24,29,37,.96);--solid:#181D25;--field:#1F252F;--well:#272E39;--thumb:#404A5A}
 :root:not([data-theme=print]) :is(h1,h2,h3,.headline,.fold h2,.verdict h3,.fates b,.cmp thead th){font-family:var(--title);font-weight:700;letter-spacing:-.025em}
 :root:not([data-theme=print]) h1.headline{font-size:2.3rem;line-height:1.08}:root:not([data-theme=print]) .headline{font-size:1.9rem;line-height:1.1}
 html:is([lang=ar],[lang=zh],[lang=ja],[lang=ko]):not([data-theme=print]) :is(h1,h2,h3,.headline,.fold h2){letter-spacing:0;line-height:1.35}
@@ -313,7 +311,7 @@ html[dir=rtl]:not([data-theme=print]) .seg:not(#tilt):before{left:auto;right:3px
 @media(max-width:800px){
  #dock{right:12px;bottom:calc(47dvh + 80px)}html[dir=rtl] #dock{left:12px}
  #scale{right:auto;left:14px;bottom:calc(47dvh + 82px)}html[dir=rtl] #scale{left:auto;right:14px}
- :root:not([data-theme=print]) #board{border-radius:18px 18px 0 0;box-shadow:0 -12px 32px rgba(17,19,23,.12)}
+ :root:not([data-theme=print]) #board{border-radius:18px 18px 0 0;box-shadow:0 -12px 32px rgba(17,17,17,.12)}
 }
 :root:not([data-theme=print]) #ticker button{padding-inline:10px;font-size:.68rem}
 @media(prefers-reduced-motion:reduce){:root:not([data-theme=print]) *,:root:not([data-theme=print]) *:before,:root:not([data-theme=print]) *:after{transition:none!important}}
@@ -352,7 +350,7 @@ html:is(:lang(de),:lang(ru),:lang(id),:lang(tr)) :is(h1,h2,.headline,.b,summary)
 @media(max-width:419.98px){#stage>#tools{gap:6px;max-width:calc(100vw - 24px)}#stage>#tools>*{white-space:nowrap;flex:none}#stage #tour{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-inline:9px;font-size:.84rem}#stage #windtag{gap:4px;padding:5px 9px 5px 5px;font-size:.88rem}#stage #tilt button{min-width:40px;padding-inline:9px}[data-theme=print] :is(#tilt button,#tour,#windtag){font-size:.8rem;padding-inline:8px}}
 
 /* ---- Buttons: a crisp 1px edge, a tint under the pointer and one pixel down when pressed. ---- */
-.b,.chips button,.fold button,:root:not([data-theme=print]) .stamp{border:1px solid var(--btn-edge);background:var(--btn);box-shadow:0 1px 2px rgba(15,23,36,.08)}
+.b,.chips button,.fold button,:root:not([data-theme=print]) .stamp{border:1px solid var(--btn-edge);background:var(--btn);box-shadow:0 1px 2px rgba(17,17,17,.08)}
 .b:not(:disabled):hover,.chips button:hover,.fold button:hover,:root:not([data-theme=print]) .stamp:not(:disabled):hover{background:color-mix(in srgb,var(--ink) 7%,var(--btn));border-color:color-mix(in srgb,var(--ink) 48%,transparent)}
 .links button:active,.quiet:active{transform:translateY(1px)}
 .b.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -460,10 +458,10 @@ body[data-focus=zone] #overlay .zone{fill-opacity:.2}body[data-focus=b1] #overla
 /* ---- Neutral glass on the outer shells only: the header, the clipboard with the report form, Settings and the
    hint at the foot of the map. Nothing inside them blurs again. Survey Print is solid white, ruled in charcoal. ---- */
 :root{--ease:cubic-bezier(.22,1,.36,1);--pad:24px;--glass-alpha:.42;--blur:blur(22px) saturate(185%) brightness(1.03);--spec:linear-gradient(135deg,rgba(255,255,255,.24) 0%,rgba(255,255,255,.04) 48%,rgba(255,255,255,.14) 100%);
- --cut-border:rgba(255,255,255,.78);--cut-line:rgba(15,23,36,.12);--cut-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(15,23,36,.06),0 16px 38px rgba(15,23,36,.14),0 3px 8px rgba(15,23,36,.07);
- --glass:rgba(255,255,255,var(--glass-alpha));--shell-edge:rgba(15,23,36,.12);
- --accent:#b83a24;--on-accent:#ffffff;--tint:rgba(15,23,36,.055);--btn:rgba(255,255,255,.7);--btn-edge:rgba(15,23,36,.24);--thumb:#ffffff}
-:root[data-theme=dark]{--glass-alpha:.46;--blur:blur(22px) saturate(175%);--spec:linear-gradient(135deg,rgba(255,255,255,.08) 0%,rgba(255,255,255,0) 48%);--glass:rgba(18,21,26,var(--glass-alpha));--shell-edge:rgba(255,255,255,.11);--cut-border:rgba(255,255,255,.16);--cut-line:transparent;--cut-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 1px 0 rgba(255,255,255,.18),0 18px 42px rgba(0,0,0,.45);--tint:rgba(255,255,255,.07);--btn:rgba(255,255,255,.06);--btn-edge:rgba(255,255,255,.2);--thumb:#3b424e}
+ --cut-border:rgba(255,255,255,.78);--cut-line:rgba(17,17,17,.12);--cut-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(17,17,17,.06),0 16px 38px rgba(17,17,17,.14),0 3px 8px rgba(17,17,17,.07);
+ --glass:rgba(255,255,255,var(--glass-alpha));--shell-edge:rgba(17,17,17,.12);
+ --accent:#b83a24;--on-accent:#ffffff;--tint:rgba(17,17,17,.055);--btn:rgba(255,255,255,.7);--btn-edge:rgba(17,17,17,.24);--thumb:#ffffff}
+:root[data-theme=dark]{--glass-alpha:.46;--blur:blur(22px) saturate(175%);--spec:linear-gradient(135deg,rgba(255,255,255,.08) 0%,rgba(255,255,255,0) 48%);--glass:rgba(16,16,16,var(--glass-alpha));--shell-edge:rgba(255,255,255,.11);--cut-border:rgba(255,255,255,.16);--cut-line:transparent;--cut-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 1px 0 rgba(255,255,255,.18),0 18px 42px rgba(0,0,0,.45);--tint:rgba(255,255,255,.07);--btn:rgba(255,255,255,.06);--btn-edge:rgba(255,255,255,.2);--thumb:#3A3A3A}
 :root[data-theme=print]{--blur:none;--spec:none;--glass:#ffffff;--shell-edge:#2b2d31;--cut-border:#2b2d31;--cut-line:transparent;--cut-shadow:none;--accent:var(--stamp);--on-accent:var(--on-stamp);--tint:#f1f1f1;--btn:#ffffff;--btn-edge:#2b2d31;--thumb:#2b2d31}
 :root[data-ink=safe]{--accent:var(--stamp);--on-accent:var(--on-stamp)}
 @media(prefers-reduced-transparency:reduce){:root,:root[data-theme]{--glass-alpha:.95!important;--blur:none!important}}
@@ -475,8 +473,8 @@ body[data-focus=zone] #overlay .zone{fill-opacity:.2}body[data-focus=b1] #overla
 :root:not([data-theme=print]) #mklist{border-radius:14px}
 :root[data-theme] #caption{color:var(--ink)}
 :root[data-theme] #caption button:hover{background:var(--tint)}:root[data-theme] #caption button:focus-visible{outline-color:var(--ink)}
-:root:not([data-theme=print]) :is(#board,#legend){--field:#ffffff;--well:#f0f2f5;--line:rgba(15,23,36,.13);--rule:rgba(15,23,36,.11)}
-:root[data-theme=dark] :is(#board,#legend){--field:#1b1f26;--well:#222831;--line:rgba(255,255,255,.12);--rule:rgba(255,255,255,.10)}
+:root[data-theme=light] :is(#board,#legend){--field:#ffffff;--well:#EDEEED;--line:rgba(17,17,17,.13);--rule:rgba(17,17,17,.11)}
+:root[data-theme=dark] :is(#board,#legend){--line:rgba(255,255,255,.12);--rule:rgba(255,255,255,.10)}
 [data-theme=print] :is(#board,#legend,.mast){--soft:#4b4f55;--line:#2b2d31;--rule:#c9cacc;--bd:#2b2d31;--bar-line:#2b2d31}
 [data-theme=print] .clip{background:#2b2d31;border-color:#2b2d31}
 :root[data-grid="0"] #graticule{display:none}
@@ -554,7 +552,7 @@ html[dir=rtl]{--dir:-1}
 
 /* ---- Segmented choices: a lightly tinted track with a flat block that slides to the chosen one. ---- */
 :is(#board,#legend) .seg{position:relative;isolation:isolate;overflow:visible;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--tint)}
-:is(#board,#legend) .seg:before{content:"";position:absolute;z-index:-1;box-sizing:border-box;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n,2));border:1px solid var(--shell-edge);border-radius:7px;background:var(--thumb);box-shadow:0 1px 3px rgba(15,23,36,.16);transform:translateX(calc(var(--i,0)*100%));transition:transform 220ms var(--ease),opacity 220ms var(--ease)}
+:is(#board,#legend) .seg:before{content:"";position:absolute;z-index:-1;box-sizing:border-box;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n,2));border:1px solid var(--shell-edge);border-radius:7px;background:var(--thumb);box-shadow:0 1px 3px rgba(17,17,17,.16);transform:translateX(calc(var(--i,0)*100%));transition:transform 220ms var(--ease),opacity 220ms var(--ease)}
 :is(#board,#legend) .seg:has(>button:nth-of-type(4)){--n:4}:is(#board,#legend) .seg:has(>button:nth-of-type(4)[aria-pressed=true]){--i:3}
 :is(#board,#legend) .seg:has(>button:nth-of-type(5)){--n:5}:is(#board,#legend) .seg:has(>button:nth-of-type(5)[aria-pressed=true]){--i:4}
 html[dir=rtl] :is(#board,#legend) .seg.seg:before{left:auto;right:3px;transform:translateX(calc(var(--i,0)*-100%))}
@@ -575,8 +573,8 @@ html[dir=rtl] :is(#board,#legend) .seg.seg:before{left:auto;right:3px;transform:
 .steps{display:flex;justify-content:space-between;margin:0;font-size:.76rem;color:var(--soft)}#sglassnote{margin:4px 0 0;font-size:.76rem}
 #sreset{width:100%}
 #legend [data-pref=look] button{display:flex;flex-direction:column;gap:4px;min-width:0;padding:5px 5px 6px;font-size:.78rem;line-height:1.2}
-#legend [data-pref=look] button:before{content:"";display:block;width:100%;height:32px;border:1px solid rgba(15,23,36,.3);border-radius:min(var(--r),6px);background:linear-gradient(rgba(255,255,255,.8),rgba(255,255,255,.8)) center/calc(100% - 12px) calc(100% - 12px) no-repeat,linear-gradient(120deg,#b9c6d6,#eef0ec 55%,#c6d3c4)}
-#legend [data-pref=look] button[value=dark]:before{background:linear-gradient(rgba(18,21,26,.8),rgba(18,21,26,.8)) center/calc(100% - 12px) calc(100% - 12px) no-repeat,linear-gradient(120deg,#46566b,#161b22 55%,#34463c)}
+#legend [data-pref=look] button:before{content:"";display:block;width:100%;height:32px;border:1px solid rgba(17,17,17,.3);border-radius:min(var(--r),6px);background:linear-gradient(rgba(255,255,255,.8),rgba(255,255,255,.8)) center/calc(100% - 12px) calc(100% - 12px) no-repeat,linear-gradient(120deg,#A7B9C2,#DCDEDC 55%,#C6D1BE)}
+#legend [data-pref=look] button[value=dark]:before{background:linear-gradient(rgba(16,16,16,.8),rgba(16,16,16,.8)) center/calc(100% - 12px) calc(100% - 12px) no-repeat,linear-gradient(120deg,#4A4A4A,#141414 55%,#2E2E2E)}
 #legend [data-pref=look] button[value=print]:before{border-color:#2b2d31;background:linear-gradient(#ffffff 0 30%,#2b2d31 30% 34%,#ffffff 34% 56%,#2b2d31 56% 60%,#ffffff 60%)}
 .tick input{order:2;position:relative;display:block;width:40px;height:22px;margin-inline-start:auto;border:1px solid var(--btn-edge);border-radius:99px;background:var(--tint);transition:background-color 180ms var(--ease)}
 .tick input:before{position:absolute;left:2px;top:2px;width:16px;height:16px;border:0;border-radius:50%;background:var(--soft);box-shadow:none;transform:none;transition:transform 180ms var(--ease),background-color 180ms var(--ease)}
@@ -592,7 +590,7 @@ html[dir=rtl] :is(#board,#legend) .seg.seg:before{left:auto;right:3px;transform:
 
 /* ---- Buttons that answer back: they lift as light crosses them, press in, spring out and ripple from the click.
    Box-shadow moves here too, a named exception to "only transform, opacity and clip-path". ---- */
-:root{--sheen:rgba(104,124,160,.3);--raise:0 10px 20px rgba(15,23,36,.2),0 3px 6px rgba(15,23,36,.12)}
+:root{--sheen:rgba(128,128,128,.3);--raise:0 10px 20px rgba(17,17,17,.2),0 3px 6px rgba(17,17,17,.12)}
 :root[data-theme=dark]{--sheen:rgba(255,255,255,.22);--raise:0 10px 22px rgba(0,0,0,.55),0 3px 6px rgba(0,0,0,.4)}
 :root[data-theme=print]{--sheen:rgba(23,25,26,.13);--raise:none}
 .b.main{--sheen:rgba(255,255,255,.48)}.chips button[aria-pressed=true],#begin .pair .b[aria-pressed=true]{--sheen:color-mix(in srgb,var(--solid) 34%,transparent)}
@@ -602,7 +600,7 @@ html[dir=rtl] :is(#board,#legend) .seg.seg:before{left:auto;right:3px;transform:
 :root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 28%,var(--sheen) 50%,transparent 72%);transform:translateX(-120%);pointer-events:none}
 :root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):not(:disabled):hover{transform:translateY(-2px);box-shadow:var(--raise)}
 :root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):not(:disabled):hover:after{transform:translateX(120%);transition:transform 480ms ease}
-:root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):not(:disabled):active{transform:translateY(1px);--press:.975;box-shadow:0 1px 2px rgba(15,23,36,.2);transition-duration:90ms;transition-timing-function:ease-out}
+:root[data-theme] :is(.b,.chips button,.fold button,[id=mkbtn],button.stamp,.seg:not([id=tilt]) button):not(:disabled):active{transform:translateY(1px);--press:.975;box-shadow:0 1px 2px rgba(17,17,17,.2);transition-duration:90ms;transition-timing-function:ease-out}
 :root[data-theme] :is(#board,#legend) .seg button:not([aria-pressed=true]):hover{background:var(--btn)}
 /* The sliding block overshoots a little, and rises and presses with the choice that sits on it. */
 :root[data-theme] :is(#board,#legend) .seg:before{transition:transform 260ms cubic-bezier(.34,1.36,.64,1),translate 220ms var(--ease),scale 90ms ease-out,opacity 220ms var(--ease)}

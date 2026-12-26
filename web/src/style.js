@@ -3,9 +3,9 @@
 const INK = '#17191A', CONTOUR = '#6F7D75', PAPER = '#F4EFE4';
 const inks = {street: INK, tertiary: INK, secondary: INK, primary: INK, case: INK, rail: CONTOUR, shore: CONTOUR, border: INK, label: INK, soft: CONTOUR, paper: PAPER};
 const THEMES = {
-  print: {...inks, small: ['IBM Plex Mono'], big: ['Instrument Serif'], wind: [23, 25, 26, .58]},
-  light: {flat: true, street: '#E6E8EC', tertiary: '#DCDFE4', secondary: '#CFD3DA', primary: '#BEC3CC', case: '#A3AAB5', rail: '#CFD3DA', shore: '#C5D0DB', border: '#8A919C', label: '#111317', soft: '#5B626E', paper: '#F2F3EF', water: '#D5E5F0', green: '#E2EDDA', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [17, 19, 23, .36]},
-  dark: {flat: true, street: '#1C2128', tertiary: '#242A33', secondary: '#2E3540', primary: '#3D4653', case: '#566170', rail: '#2E3540', shore: '#2A3847', border: '#6B7480', label: '#D5D9DF', soft: '#949CA8', paper: '#0B0D10', water: '#132333', green: '#111D15', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [243, 245, 247, .6]}
+  print: {...inks, motorway: PAPER, small: ['IBM Plex Mono'], big: ['Instrument Serif'], wind: [23, 25, 26, .58]},
+  light: {flat: true, street: '#F1F2F0', tertiary: '#FAFAF9', secondary: '#FFFFFF', primary: '#FFFFFF', motorway: '#FFFFFF', case: '#A9ADAB', rail: '#C3C6C4', shore: '#8FA3AD', border: '#7D8280', label: '#111111', soft: '#4C5150', paper: '#DCDEDC', water: '#A7B9C2', green: '#C6D1BE', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [17, 17, 17, .36]},
+  dark: {flat: true, street: '#1A1A1A', tertiary: '#222222', secondary: '#2B2B2B', primary: '#3A3A3A', motorway: '#4A4A4A', case: '#4A4A4A', rail: '#262626', shore: '#343434', border: '#6E6E6E', label: '#DEDEDE', soft: '#969696', paper: '#0A0A0A', water: '#1E1E1E', green: '#121212', small: ['Schibsted Grotesk'], big: ['Bricolage Grotesque'], wind: [245, 245, 245, .4]}
 };
 export const windInk = theme => THEMES[theme].wind;
 const width = (...s) => ['interpolate', ['exponential', 1.5], ['zoom'], ...s];
@@ -39,7 +39,7 @@ export function local(url, theme, calm) {
     area(T, 'green', s, 'green', 'green'), area(T, 'water', s, 'water', 'water'), line(T, 'shore', s, 'water', null, .8, 'shore'), line(T, 'stream', s, 'stream', ['!=', ['get', 'river'], 1], .5, 'shore', .6),
     line(T, 'street', s, 'road', k(5), width(12, .25, 15, 1.1), 'street', .4), line(T, 'tertiary', s, 'road', k(4), width(11, .35, 15, 1.8), 'tertiary', .5), line(T, 'secondary', s, 'road', k(3), width(9, .35, 12, .8, 15, 2.6), 'secondary', .62), line(T, 'primary', s, 'road', k(2), width(8, .5, 12, 1.2, 15, 3.4), 'primary', .78),
     line(T, 'rail', s, 'rail', null, width(9, .5, 14, 1.1), 'rail', .9, {'line-dasharray': [4, 2]}),
-    line(T, 'highway-case', s, 'road', k(1), width(8, 1.8, 12, 3.6, 15, 7), 'case'), line(T, 'highway', s, 'road', k(1), width(8, .7, 12, 1.9, 15, 5), 'paper'),
+    line(T, 'highway-case', s, 'road', k(1), width(8, 1.8, 12, 3.6, 15, 7), 'case'), line(T, 'highway', s, 'road', k(1), width(8, .7, 12, 1.9, 15, 5), 'motorway'),
     label(T, 'river-name', s, 'stream', ['==', ['get', 'river'], 1], 12, {'symbol-placement': 'line', 'text-font': T.big, 'text-letter-spacing': .15}, 'soft'),
     label(T, 'road-name', s, 'road', ['<=', ['get', 'k'], 3], 10, {'symbol-placement': 'line', 'symbol-spacing': 420}, 'label', v['road-name']),
     label(T, 'place-small', s, 'place', ['>=', ['get', 'r'], 5], 10, {}, 'soft', v['place-small']), label(T, 'place-mid', s, 'place', ['==', ['get', 'r'], 3], 11),
@@ -57,7 +57,7 @@ export function printed(style, theme, calm) {
       layers.push({...l, paint: area(T, l.id, '', '', p[0]).paint});
     } else if (l.type === 'line') {
       const soft = /water|bound|admin|rail|path|minor|ferry|tunnel/.test(l.id), casing = /casing/.test(l.id), w = l.paint?.['line-width'];
-      if (/building|aeroway/.test(src)) continue; layers.push({...l, paint: {'line-color': soft ? T.shore : casing || !/motorway|trunk|highway|major/.test(l.id) ? T.primary : T.paper, 'line-opacity': T.flat ? 1 : soft ? .6 : .85, ...(w !== undefined ? {'line-width': w} : {}), ...(l.paint?.['line-gap-width'] !== undefined ? {'line-gap-width': l.paint['line-gap-width']} : {}), ...(l.paint?.['line-dasharray'] ? {'line-dasharray': l.paint['line-dasharray']} : {})}});
+      if (/building|aeroway/.test(src)) continue; layers.push({...l, paint: {'line-color': soft ? T.shore : casing || !/motorway|trunk|highway|major/.test(l.id) ? T.primary : T.motorway, 'line-opacity': T.flat ? 1 : soft ? .6 : .85, ...(w !== undefined ? {'line-width': w} : {}), ...(l.paint?.['line-gap-width'] !== undefined ? {'line-gap-width': l.paint['line-gap-width']} : {}), ...(l.paint?.['line-dasharray'] ? {'line-dasharray': l.paint['line-dasharray']} : {})}});
     } else if (l.type === 'symbol' && l.layout?.['text-field']) {
       const {'icon-image': _, ...layout} = {...l.layout, 'text-font': T.small}; layers.push({...l, layout, paint: {'text-color': /water|other|minor/.test(l.id) ? T.soft : T.label, 'text-halo-color': T.paper, 'text-halo-width': 1.6}});
     }
@@ -73,7 +73,7 @@ function world(s, source, T, v) {
     line(T, 'stream', s, 'waterway', null, width(9, .5, 14, 1.2), 'shore', .7),
     line(T, 'street', s, 'transportation', c('minor'), width(12, .25, 15, 1.1), 'street', .4), line(T, 'tertiary', s, 'transportation', c('tertiary'), width(11, .35, 15, 1.8), 'tertiary', .5), line(T, 'secondary', s, 'transportation', c('secondary'), width(9, .35, 12, .8, 15, 2.6), 'secondary', .62), line(T, 'primary', s, 'transportation', c('primary'), width(8, .5, 12, 1.2, 15, 3.4), 'primary', .78),
     line(T, 'rail', s, 'transportation', c('rail', 'transit'), width(9, .5, 14, 1.1), 'rail', .9, {'line-dasharray': [4, 2]}),
-    line(T, 'highway-case', s, 'transportation', c('motorway', 'trunk'), width(6, 1, 8, 1.8, 12, 3.6, 15, 7), 'case'), line(T, 'highway', s, 'transportation', c('motorway', 'trunk'), width(6, .3, 8, .7, 12, 1.9, 15, 5), 'paper'),
+    line(T, 'highway-case', s, 'transportation', c('motorway', 'trunk'), width(6, 1, 8, 1.8, 12, 3.6, 15, 7), 'case'), line(T, 'highway', s, 'transportation', c('motorway', 'trunk'), width(6, .3, 8, .7, 12, 1.9, 15, 5), 'motorway'),
     line(T, 'border', s, 'boundary', ['==', ['get', 'admin_level'], 2], 1, 'border', .6, {'line-dasharray': [5, 3]}),
     label(T, 'water-name', s, 'water_name', null, 13, {...name, 'text-font': T.big}, 'soft'), label(T, 'river-name', s, 'waterway', null, 12, {...name, 'symbol-placement': 'line', 'text-font': T.big, 'text-letter-spacing': .15}, 'soft'),
     label(T, 'road-name', s, 'transportation_name', c('motorway', 'trunk', 'primary', 'secondary'), 10, {...name, 'symbol-placement': 'line', 'symbol-spacing': 420}, 'label', v['road-name']),

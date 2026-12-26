@@ -35,7 +35,7 @@ export const speed = ms => miles() ? num(ms * 2.23694, 1) + ' mph' : num(ms, 1) 
 export function applyPrefs() {
   const r = document.documentElement; r.lang = prefs.lang; r.dir = prefs.lang === 'ar' ? 'rtl' : 'ltr'; r.dataset.theme = prefs.look; r.dataset.ink = prefs.ink; r.dataset.text = prefs.large ? 'large' : 'normal'; r.dataset.still = prefs.still ? '1' : '0'; r.dataset.grid = prefs.grid ? '1' : '0'; r.style.setProperty('--glass-alpha', (GLASS[prefs.glass] || GLASS.balanced)[prefs.look === 'dark' ? 1 : 0]);
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t)); document.querySelectorAll('[data-l]').forEach(e => e.setAttribute('aria-label', t(e.dataset.l))); mem.set('prefs', prefs);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', {light: '#FFFFFF', dark: '#0B0D10', print: '#F4EFE4'}[prefs.look]);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', {light: '#FFFFFF', dark: '#0A0A0A', print: '#F4EFE4'}[prefs.look]);
 }
 // The paper grain is made once, on one small tile, and then repeated as a picture.
 export function grain() { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), d = g.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random(); d.data[i] = 23; d.data[i + 1] = 25; d.data[i + 2] = 26; d.data[i + 3] = v > .985 ? 26 : v * 9; } g.putImageData(d, 0, 0); c.toBlob(b => document.documentElement.style.setProperty('--tile', `url(${URL.createObjectURL(b)})`)); }
