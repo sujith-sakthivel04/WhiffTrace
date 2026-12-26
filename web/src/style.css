@@ -175,11 +175,11 @@ html:is([lang=ar],[lang=zh],[lang=ja],[lang=ko]) :is(.headline,.fold h2){letter-
 @keyframes stamp{from{transform:scale(1.9) rotate(-12deg);opacity:.2}}@keyframes inked{from{opacity:.4}to{opacity:0}}
 
 /* Ticker tape: every report in order. Edge marks show when there is more to scroll to. */
-.tape{border:solid var(--line);border-width:1px 0;margin:4px calc(-1*var(--pad)) 16px}
-#ticker{display:flex;list-style:none;margin:0;padding:0;overflow-x:auto;scrollbar-width:none;container-type:scroll-state;scroll-snap-type:x proximity}
-#ticker li{flex:none;border-inline-end:1px dashed var(--contour);scroll-snap-align:end}#ticker button{display:block;padding:8px 14px;border:0;background:none;text-align:start;font-size:.76rem;line-height:1.45}#ticker button:hover{background:var(--well)}#ticker b{color:var(--soft)}#ticker em{font-style:normal;font-weight:600;text-transform:uppercase}#ticker .y em{color:var(--stamp)}#ticker .n em{color:var(--clear)}#ticker span{display:block;white-space:nowrap}
-#ticker:before,#ticker:after{content:"";position:sticky;flex:none;width:0;z-index:2;opacity:0;transition:opacity .2s;pointer-events:none}#ticker:before{left:0;box-shadow:0 0 0 2px var(--stamp)}#ticker:after{right:0;box-shadow:0 0 0 2px var(--stamp)}
-@container scroll-state(scrollable:left){#ticker:before{opacity:1}}@container scroll-state(scrollable:right){#ticker:after{opacity:1}}
+.tape{border:solid var(--line);border-width:1px 0;margin:4px 0 16px}
+#ticker{display:flex;list-style:none;margin:0;padding:0;overflow-x:auto;scrollbar-width:none;container-type:scroll-state;scroll-snap-type:x mandatory}
+#ticker li{flex:0 0 50%;min-width:0;overflow:hidden;border-inline-end:1px dashed var(--contour);scroll-snap-align:start}#ticker button{display:block;padding:8px 14px;border:0;background:none;text-align:start;font-size:.76rem;line-height:1.45}#ticker button:hover{background:var(--well)}#ticker b{color:var(--soft)}#ticker em{font-style:normal;font-weight:600;text-transform:uppercase}#ticker .y em{color:var(--stamp)}#ticker .n em{color:var(--clear)}#ticker span{display:block;white-space:nowrap}
+#ticker:before,#ticker:after{content:"\2039";position:sticky;z-index:2;flex:none;align-self:center;display:grid;place-items:center;width:20px;height:20px;border:1px solid var(--line);border-radius:50%;background:var(--solid);font:600 14px/1 var(--sans);opacity:0;transition:opacity .2s;pointer-events:none}#ticker:before{inset-inline-start:2px;margin-inline-end:-20px}#ticker:after{content:"\203a";inset-inline-end:2px;margin-inline-start:-20px}
+@container scroll-state(scrollable:inline-start){#ticker:before{opacity:1}}@container scroll-state(scrollable:inline-end){#ticker:after{opacity:1}}
 #ticker .in{animation:feed .5s cubic-bezier(.2,.8,.2,1) calc(var(--i)*90ms) both}@keyframes feed{from{transform:translateX(60px);opacity:0}}
 
 /* Sliders */
@@ -237,7 +237,7 @@ section:not([hidden]) .headline{view-transition-name:headline}section:not([hidde
 @supports (view-transition-group:nearest){#board{view-transition-group:contain}.headline,.km{view-transition-group:nearest}}
 ::view-transition-group(*){animation-name:none}::view-transition{pointer-events:none}
 ::view-transition-old(*){animation:vt-out .22s both;height:auto;width:auto;mix-blend-mode:normal}::view-transition-new(*){animation:vt-in .34s both;height:auto;width:auto;mix-blend-mode:normal}
-::view-transition-old(board),::view-transition-new(board),::view-transition-old(stage),::view-transition-new(stage){height:100%;width:100%}::view-transition-old(board),::view-transition-old(stage){animation:none}
+::view-transition-old(stage),::view-transition-new(stage){height:100%;width:100%}::view-transition-old(board),::view-transition-old(stage){animation:none}
 @keyframes vt-out{to{opacity:0}}@keyframes vt-in{from{opacity:0}}
 
 [data-theme=print] .clip{display:block}
@@ -312,7 +312,7 @@ html[dir=rtl]:not([data-theme=print]) .seg:not(#tilt):before{left:auto;right:3px
  #scale{right:auto;left:14px;bottom:calc(47dvh + 82px)}html[dir=rtl] #scale{left:auto;right:14px}
  :root:not([data-theme=print]) #board{border-radius:18px 18px 0 0;box-shadow:0 -12px 32px rgba(17,17,17,.12)}
 }
-:root:not([data-theme=print]) #ticker button{padding-inline:10px;font-size:.68rem}
+:root:not([data-theme=print]) #ticker button{width:100%;padding-inline:26px;font-size:.68rem}
 @media(prefers-reduced-motion:reduce){:root:not([data-theme=print]) *,:root:not([data-theme=print]) *:before,:root:not([data-theme=print]) *:after{transition:none!important}}
 .tab{white-space:nowrap;transition:opacity .2s}.tab.noroom{opacity:0}
 .pin.flip b{left:auto;right:15px}
@@ -370,19 +370,14 @@ html[dir=rtl] #caption{left:calc((100% - 16px - var(--sheet-w)) / 2);padding:4px
 #graticule .ticks{transform:translateY(var(--bar-h))}
 /* Edge labels start 6px below the header, so none is cut in half by its edge. */
 #graticule text{transform:translateY(calc(var(--bar-h) + 6px))}
-#start h1.headline,:root:not([data-theme=print]) #start h1.headline{font-size:2.1rem;margin-bottom:8px}
-#start>p{margin-bottom:12px;line-height:1.42}
-#start h3{margin:14px 0 4px;color:var(--soft);font:600 .72rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+#start h3{color:var(--soft);font:600 .72rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase}
 html:lang(ar) #start h3{letter-spacing:0;font-size:.85rem}
-#start .links button{position:relative;padding-block:6px;padding-inline:0 26px;line-height:1.35}#start .links span{display:block;font-size:.85rem}
+#start .links button{position:relative;padding-inline:0 26px}#start .links span{display:block}
 #start .links button:hover b{text-decoration:none}
 #start .links button:after{content:"";position:absolute;inset-inline-end:6px;top:50%;width:8px;height:8px;margin-top:-4px;border:solid var(--soft);border-width:1.8px 1.8px 0 0;transform:rotate(45deg);transition:transform 120ms}
 #start .links button:hover:after{transform:translateX(2px) rotate(45deg)}
 html[dir=rtl] #start .links button:after{transform:rotate(-135deg)}html[dir=rtl] #start .links button:hover:after{transform:translateX(-2px) rotate(-135deg)}
 #start .quiet{min-height:40px;margin-top:2px}
-/* Two buttons side by side, tight enough that all of home still fits at 1280x720. */
-#start>.pair .b{margin-bottom:0;padding:6px 10px;line-height:1.2}
-@media(max-height:760px) and (min-width:801px){#start .links button{padding-block:4px}#start h3{margin-top:11px}}
 :root[data-still="1"] #start .links button:after{transition:none}
 @media(min-width:801px){
  #board{inset-inline-start:16px;top:calc(var(--bar-h) + 16px);bottom:auto;max-height:calc(100dvh - var(--bar-h) - 32px);overscroll-behavior:contain}
@@ -447,7 +442,7 @@ body[data-focus=zone] #overlay .zone{fill-opacity:.2}body[data-focus=b1] #overla
 @media(max-width:800px){.pin.peak b{width:max-content;max-width:9.5rem;white-space:normal;line-height:1.3;border-radius:var(--r)}#dial{width:96px;height:96px}#dial svg{inset:18px;width:60px;height:60px}}
 
 /* The two ways in sit side by side only when both fit on one line each. Otherwise each takes the full width. */
-#start>.pair{display:flex;flex-wrap:wrap;gap:10px}#start>.pair .b{flex:1 1 auto;width:auto;white-space:nowrap;font-size:.82rem;padding-inline:5px}
+#start>.pair{display:flex;flex-wrap:wrap;gap:10px}#start>.pair .b{flex:1 1 auto;width:auto;white-space:nowrap;padding-inline:5px}
 .pin.peak b{width:max-content;max-width:17rem;white-space:pre-line;line-height:1.35;border-radius:var(--r);text-align:start}
 [data-theme=print] .pin.peak b{border-radius:0}
 @media(max-width:800px){.pin.peak b{max-width:9.5rem}}
@@ -493,21 +488,28 @@ body.aim #stage,body.aim #stage :is(.maplibregl-canvas-container,canvas){cursor:
 :root[data-theme] .headline{font-size:1.6rem;line-height:1.14}
 html:is([lang=ar],[lang=zh],[lang=ja],[lang=ko]) .headline{letter-spacing:0!important;line-height:1.35!important}
 
-/* ---- Home: tight enough that the last way in is never cut at 720 high. ---- */
+/* ---- Home: roomy on a wide screen, with nothing to scroll in English at 1280x720. Phones stay compact. ---- */
+:root[data-theme] #start h1.headline{font-size:1.6rem;line-height:1.14;margin-bottom:8px}
 #start>p{margin-bottom:10px;line-height:1.38}
 #start h3{margin:11px 0 3px}
+#start>.pair .b{margin-bottom:0;padding:6px 10px;font-size:.82rem;line-height:1.2}
 #start .links button{padding-block:4px;line-height:1.3}#start .links span{font-size:.82rem}
 #yours .links button{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px}#yours .links span{font-size:.76rem}
-@media(max-height:780px) and (min-width:801px){#start>p{margin-bottom:8px;line-height:1.34}#start h3{margin-top:8px;margin-bottom:2px}#start .links button{padding-block:2px;line-height:1.25}#start .links span{font-size:.78rem}#start>.pair .b{min-height:42px}#start .quiet{min-height:36px}}
+@media(min-width:801px){:root{--sheet-w:clamp(420px,32vw,480px)}body[data-at=start]{--sheet-w:clamp(460px,37vw,520px)}
+ :root[data-theme] #start h1.headline{font-size:2.1rem}#start>p{font-size:1rem;margin-bottom:12px;line-height:1.4}#start h3{margin:14px 0 6px}
+ #start>.pair .b{min-height:52px;font-size:.95rem}#start .links button{padding-block:9px}#start .links b{font-size:1rem}#start .links span{font-size:.875rem}}
+@media(max-height:780px) and (min-width:801px){:root[data-theme] #start h1.headline{font-size:1.9rem}#start>p{margin-bottom:8px;line-height:1.34}#start h3{margin:9px 0 2px}#start .links button{padding-block:6px}#start .quiet{min-height:36px}}
+/* Following an area has its own screen: the list, and the way to stop. */
+body[data-at=follow] #start>:not(#followed,.foot),body[data-at=follow] #followed h3,body[data-at=follow] #priv,body[data-at=privacy] #privacy>h2{display:none}
 
 /* ---- The report form: a roomy composer under a header that never scrolls away ---- */
-body[data-at=begin]{--sheet-w:min(460px,100vw - 32px)}
 @media(min-width:801px){body[data-at=begin] #board{top:calc(var(--bar-h) + 12px);max-height:calc(100dvh - var(--bar-h) - 24px)}}
-#rhead{display:none;flex:none;padding:16px 22px 12px;border-bottom:1px solid var(--rule)}
-body[data-at=begin] #rhead{display:block}
-:root body[data-at=begin] #scroll{--pad:22px;margin-top:0;padding-top:20px;padding-inline:var(--pad)}
+#rhead{display:none;flex:none;padding:16px var(--pad) 12px;border-bottom:1px solid var(--rule)}
+body[data-at]:not([data-at=start]) #rhead{display:block}
+body:not([data-at=begin]) #rhead :is(.rprog,.upwind){display:none}
+:root body[data-at]:not([data-at=start]) #scroll{margin-top:0;padding-top:16px}
 [data-theme=print] #rhead{padding-top:22px;border-bottom:1px solid #2b2d31}
-@media(max-width:800px){#rhead{padding:2px 18px 10px}[data-theme=print] #rhead{padding-top:2px}:root body[data-at=begin] #scroll{--pad:18px;padding-top:16px}}
+@media(max-width:800px){#rhead{padding:2px var(--pad) 10px}[data-theme=print] #rhead{padding-top:2px}}
 .rbar{display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;align-items:center;gap:8px}
 #rtitle{margin:0;text-align:center;font:700 1rem/1.3 var(--title,var(--sans))}[data-theme=print] #rtitle{font:400 1.4rem/1.15 var(--serif)}
 .b.back,#rclose{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:36px;margin:0;padding:4px 13px 4px 9px;font-size:.84rem;white-space:nowrap}
@@ -520,10 +522,10 @@ body[data-at=begin] #rhead{display:block}
 .upwind{display:flex;align-items:center;gap:12px;margin-top:10px;font-variant-numeric:tabular-nums}.upwind div{flex:1;min-width:0}
 .upwind svg{flex:none;width:46px;height:46px;fill:none;stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round}.upwind .rim{stroke:var(--line);stroke-width:1.5}.upwind .north{stroke:var(--soft);stroke-width:1.5}.upwind .upl{stroke:var(--soft);stroke-width:1.8;stroke-dasharray:3 3}.upwind .arr{stroke-width:2.4}.upwind .pk{fill:var(--stamp);stroke:none}
 .upwind p{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0}.upwind b{font:600 1rem/1.4 var(--mono)}.upwind small{margin-inline-start:auto;color:var(--soft);font:500 .74rem/1.4 var(--mono)}.upwind div>span{display:block;color:var(--soft);font-size:.8rem;line-height:1.35}
-#begin .group{margin-bottom:18px}#begin .group .soft{margin:8px 0 0;font-size:.76rem;line-height:1.35}
-#begin h3{margin:0 0 7px;font:600 .7rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}#begin h3 em{margin-inline-start:6px;font-style:normal;font-weight:400;letter-spacing:0;text-transform:none}html:lang(ar) #begin h3{letter-spacing:0;font-size:.85rem}
+#begin .group{margin-bottom:16px}#begin .group .soft{margin:8px 0 0;font-size:.76rem;line-height:1.35}
+#begin h3{margin:0 0 8px;font:600 .7rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}#begin h3 em{margin-inline-start:6px;font-style:normal;font-weight:400;letter-spacing:0;text-transform:none}html:lang(ar) #begin h3{letter-spacing:0;font-size:.85rem}
 #begin .chips,#begin .seg{margin-bottom:0}#begin .chips{gap:8px}
-#begin .pair .b{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin:0;padding:8px}#begin .pair .b svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#begin .pair{gap:8px}#begin .pair .b{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin:0;padding:8px}#begin .pair .b svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #begin .seg button{flex:1 1 0;min-width:0;min-height:42px;padding:6px 4px;line-height:1.2;white-space:normal;overflow-wrap:break-word}
 #since button{font-size:.78rem}
 #begin .step>.b{margin-bottom:12px}

@@ -19,8 +19,8 @@ export function createGuide(app) {
   async function step(n, run) { at = n; const next = $('#cnext'); next.disabled = true; if (n !== 4) words();
     try { await act[n](run); } catch (e) { if (here(run)) { stop(); app.say(e.message); } return; }
     if (!here(run)) return; words(); next.disabled = false; if (n === STEPS - 1) $('#croom').focus({preventScroll: true}); else next.focus({preventScroll: true}); }
-  function start() { stop(); const run = on = ++runs; note = ''; id = null; document.body.classList.add('guiding'); box.hidden = false; app.drawer(false); return step(0, run); }
-  function stop() { if (!on) return; on = 0; box.hidden = true; document.body.classList.remove('guiding'); }
+  function start() { stop(); const run = on = ++runs; note = ''; id = null; document.body.classList.add('guiding'); box.hidden = false; app.changed(); app.drawer(false); return step(0, run); }
+  function stop() { if (!on) return; on = 0; box.hidden = true; document.body.classList.remove('guiding'); app.changed(); }
   $('#cnext').onclick = () => step(at + 1, on); $('#cend').onclick = stop;
   $('#croom').onclick = () => { stop(); app.room(); }; $('#creal').onclick = () => { stop(); app.real(); };
   // Leaving the case by any other way ends the guide. While it opens its own case, id is still empty.

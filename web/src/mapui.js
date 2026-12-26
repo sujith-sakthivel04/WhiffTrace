@@ -62,12 +62,15 @@ export function mapKey() {
     b.onpointerenter = b.onfocus = () => focus(k); b.onpointerleave = b.onblur = () => focus(held);
     b.onclick = () => { held = held === k ? '' : k; $$('button', list).forEach(x => x.setAttribute('aria-pressed', x.dataset.k === held)); focus(held); };
   }
+  let pressed = false;
   const openUp = v => { list.hidden = !v; btn.setAttribute('aria-expanded', v); };
-  btn.onclick = () => openUp(list.hidden);
+  btn.onclick = () => { pressed = list.hidden; openUp(list.hidden); };
   // A window narrowed to phone size has no room to leave it open.
   matchMedia('(max-width:800px)').addEventListener('change', e => e.matches && openUp(false));
   openUp(innerWidth >= 1100 && innerHeight >= 700);
   return {
+    // Escape closes a key that was opened by hand. It says whether it did.
+    shut() { if (!pressed || list.hidden) return false; pressed = false; openUp(false); return true; },
     clear() { held = ''; $$('button', list).forEach(x => x.setAttribute('aria-pressed', 'false')); focus(''); },
     // Survey Print draws its bands at other steps, so the numbers follow the theme.
     words() {

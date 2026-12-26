@@ -25,9 +25,13 @@ sheet.setInset(() => innerWidth > 800 ? {[prefs.lang === 'ar' ? 'right' : 'left'
 let moving = null;
 async function morph(change) {
   if (!document.startViewTransition || still() || document.hidden) { change(); return; }
+  const wide = board.offsetWidth;
   const names = ['.headline', '.km'], at = s => { const e = $$(s).find(e => e.offsetParent); return e && e.getBoundingClientRect(); }, before = names.map(at);
   const v = moving = document.startViewTransition(change); v.ready.then(() => names.forEach((s, i) => { const a = before[i], b = at(s); if (!a || !b) return;
     document.documentElement.animate({transform: [`translate(${a.left - b.left}px,${a.top - b.top}px)`, 'translate(0,0)']}, {duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', composite: 'add', pseudoElement: `::view-transition-group(${s === '.km' ? 'km' : 'headline'})`}); })).catch(() => {});
+  // A panel that changes width is uncovered or covered from its outer edge, without resizing anything on screen.
+  v.ready.then(() => { const now = board.offsetWidth, d = Math.abs(now - wide); if (d < 2 || innerWidth <= 800) return; const r = getComputedStyle(board).borderRadius, full = `inset(0 0 0 0 round ${r})`, cut = prefs.lang === 'ar' ? `inset(0 0 0 ${d}px round ${r})` : `inset(0 ${d}px 0 0 round ${r})`;
+    document.documentElement.animate({clipPath: now > wide ? [cut, full] : [full, cut]}, {duration: 360, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards', pseudoElement: `::view-transition-${now > wide ? 'new' : 'old'}(board)`}); }).catch(() => {});
   v.finished.catch(() => {}); await v.updateCallbackDone;
 }
 
@@ -44,15 +48,23 @@ function gates() { if (!cur) return; $('#predict').disabled = !cur.best || cur.h
   $('#whatif').disabled = !cur.best || !cur.next.length; $('#back').disabled = $('#trace').disabled = !cur.reports.some(r => r.smell && r.used) || !Object.keys(cur.paths).length; }
 
 function wipe() { sheet.clearPins(); sheet.clearMarks(); sheet.draw(sheet.main, []); sheet.setTrails([], {}); sheet.back(0); home1 = null; split(null); cap(''); }
-function show(id) { if (document.body.dataset.at === 'begin' && id !== 'begin') leftAt = Date.now(); trial.close(true); legendKey.clear(); hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== id; wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); coach?.moved(id); if (id !== 'case') { lounge?.leave(); clearTimeout(timer); cur = null; }
-  document.body.dataset.at = id; status(); $('#scroll').scrollTop = 0; sheet.options(knobs()); dockSync(); }
+// Every screen away from home is one entry in the browser's history, so the browser's Back, the one on screen and
+// Escape agree. "hops" is how far from home the current entry is. The report form adds its own steps to the same list.
+let hops = 0, unwound = null, opening = '';
+const enter = id => { if (id === 'start' || id === 'begin') return; if (history.state?.at !== id) history.pushState({at: id, depth: hops + 1}, ''); hops = history.state.depth; };
+// Waits for the browser to get there. The timer is for a browser that has nowhere to go.
+const jump = n => new Promise(done => { const end = () => { if (unwound === end) unwound = null; done(); }; unwound = end; history.go(n); setTimeout(end, 700); });
+function show(id) { if (document.body.dataset.at === 'begin' && id !== 'begin') leftAt = Date.now(); trial.close(true); legendKey.clear(); hero++; dropTap(); stopTrace(); $$('.note').forEach(n => n.remove()); for (const s of ['start', 'begin', 'case', 'more', 'game', 'real', 'privacy']) $('#' + s).hidden = s !== (id === 'follow' ? 'start' : id); wipe(); setWind(null); say(); picking = false; live = null; stopReplay(); coach?.moved(id); if (id !== 'case') { lounge?.leave(); clearTimeout(timer); cur = null; }
+  document.body.dataset.at = id; enter(id); status(); $('#scroll').scrollTop = 0; sheet.options(knobs()); dockSync(); }
 // The header says what is on screen. "Live" is only for an open real case that is still running: never for
 // simulations, past cases, the Pittsburgh reports, or the two possible futures of "What if?".
 // Small phones show the label as a dot, so the word also stands at the top of the drawer.
-const TITLES = {begin: 'start', game: 'm_play', real: 'm_proof', privacy: 'privacy'};
+const TITLES = {begin: 'start', game: 'm_play', real: 'm_proof', privacy: 'privacy', follow: 'f_h'};
 function status() { const at = document.body.dataset.at, c = at === 'case' ? cur : null, demo = at === 'start' || at === 'game' || (at === 'more' ? !live || live.c.demo : !!c?.demo), k = demo ? 'simtag' : c && !c.historical ? 'live' : '';
   const tag = $('#simtag'); tag.hidden = !k; if (k) { tag.dataset.t = k; tag.textContent = t(k); } tag.title = $('#grip').dataset.sim = k ? t(k) : ''; $('#grip').dataset.kind = k;
-  const h = $('#mtitle'), title = c ? upper(smellName(c.target)) : at === 'more' ? t(live ? 'whatif' : 'm_more') : TITLES[at] ? t(TITLES[at]) : ''; h.textContent = h.title = title; h.hidden = !title; fitBar(); }
+  const h = $('#mtitle'), title = c ? upper(smellName(c.target)) : at === 'more' ? t(live ? 'whatif' : 'm_more') : TITLES[at] ? t(TITLES[at]) : ''; h.textContent = h.title = title; h.hidden = !title; fitBar();
+  // The bar over the panel names the screen. The report form writes its own step names there.
+  if (at !== 'begin' && at !== 'start') { const r = $('#rtitle'); delete r.dataset.t; r.classList.remove('fwd', 'bwd'); r.textContent = at === 'case' && coach?.on ? t('gd') : title; } }
 // Words in the header give way to icons when they would not fit on one line.
 function fitBar() { const bar = $('.mast'), h = $('#mtitle'); bar.classList.remove('compact'); const used = ['#home', '#simtag', '#strip'].reduce((a, s) => a + $(s).offsetWidth, 0) + (h.hidden ? 0 : Math.min(110, h.scrollWidth)) + 68; bar.classList.toggle('compact', used > bar.clientWidth); }
 { const o = new ResizeObserver(fitBar); for (const s of ['.mast', '#home', '#simtag', '#strip']) o.observe($(s)); }
@@ -116,7 +128,7 @@ function draw(c) {
   $('#preds').replaceChildren(...c.predictions.map(p => row(t('sealedfor', {t: clock(p.target)}), p.checked ? t('matched', {a: p.matched, b: p.checked}) : t('waiting'))));
   $('#evidence').href = apiUrl(`/case/${c.id}/evidence`); $('#csv').href = apiUrl(`/case/${c.id}/answers.csv`); $('#steps').replaceChildren(...steps(c)); inspector(c); after(c); letter(c); $('#data').hidden = c.demo && !owners[c.id]; $('#takeback').hidden = c.demo; $('#delcase').hidden = !owners[c.id]; $('#rep').hidden = c.reports.length < 2; $('#pre').hidden = $('#str').hidden = c.historical; people(c.witnesses); tape(c.reports, was);
   sheet.setTrails(c.reports.filter(r => r.smell && r.used), c.paths); stopTrace(); setBack(18);
-  if (first) { coach?.moved('case', c.id); lounge?.leave(); history.replaceState(null, '', '#' + c.id); if (owners[c.id]) { invite(c); remember(c); } for (const d of $$('#case details')) d.open = false; pane('explore'); $('#hours').hidden = true; $('#strtext').textContent = t('strpick'); beat(); const m = mem.get('place'); if (m && !c.demo && c.best && !c.historical) street(m, true); }
+  if (first) { coach?.moved('case', c.id); lounge?.leave(); history.replaceState({...history.state, at: 'case', id: c.id}, '', '#' + c.id); if (owners[c.id]) { invite(c); remember(c); } for (const d of $$('#case details')) d.open = false; pane('explore'); $('#hours').hidden = true; $('#strtext').textContent = t('strpick'); beat(); const m = mem.get('place'); if (m && !c.demo && c.best && !c.historical) street(m, true); }
   if (myPlace) house(myPlace); gates(); dockSync(); $('#whyb').hidden = $('#why').hidden = !c.best; if (first || !c.best) { spot8 = null; $('#why').open = false; } else if ($('#why').open) explain(spot8, true).catch(() => {}); }
 // The smallest frame that holds these areas and answers, at least a few km wide so there is context around them.
 function frameOf(points, km = 3.5) { const a = points.map(p => p[0]), o = points.map(p => p[1]), lat = (Math.min(...a) + Math.max(...a)) / 2, lon = (Math.min(...o) + Math.max(...o)) / 2, m = around(lat, lon, km); return [[Math.min(m[0][0], ...a), Math.min(m[0][1], ...o)], [Math.max(m[1][0], ...a), Math.max(m[1][1], ...o)]]; }
@@ -124,7 +136,7 @@ const around = (lat, lon, km) => { const a = km / 110.57, o = km / (111.32 * Mat
 // The strip under the stamps: every report in order, newest at the end.
 function tape(list, was) { const el = $('#ticker'), y = list.filter(r => r.smell).length; $('#ryes i').textContent = y || ''; $('#rno i').textContent = list.length - y || '';
   el.replaceChildren(...list.map((r, i) => { const li = document.createElement('li'); li.className = (r.smell ? 'y' : 'n') + (was && i >= was ? ' in' : ''); li.style.setProperty('--i', i - was); const b = document.createElement('button'); b.type = 'button';
-    b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b> <em></em> <span dir="ltr">${clock(r.t)} ${r.lat.toFixed(3)}, ${r.lon.toFixed(3)}</span>`; b.querySelector('em').textContent = t(r.smell ? 's_yes' : 's_no');
+    b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b> <em></em> <span dir="ltr">${clock(r.t)}<br>${r.lat.toFixed(3)}, ${r.lon.toFixed(3)}</span>`; b.querySelector('em').textContent = t(r.smell ? 's_yes' : 's_no');
     b.onclick = () => { const q = sheet.project(r.lat, r.lon), at = answered.find(p => { const z = sheet.project(p.lat, p.lon); return Math.hypot(z.x - q.x, z.y - q.y) < 14; }); if (at) sheet.point(at); }; b.onpointerenter = b.onfocus = () => light(r); b.onpointerleave = b.onblur = () => light(null); li.append(b); return li; }));
   el.scrollTo({left: prefs.lang === 'ar' ? -el.scrollWidth : el.scrollWidth, behavior: still() || !was ? 'auto' : 'smooth'}); if (was && list.length > was) tick(); }
 function press(yes) { const b = $(yes ? '#ryes' : '#rno'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); stamp(); buzz(18); }
@@ -162,13 +174,14 @@ let watch = 0; async function followed(note) { clearTimeout(watch); const p = me
   if (!document.hidden || note) try { const l = (await api('/api/near', {...p, kind: 'other'})).cases, seen = mem.get('seen', []); if ($('#start').hidden || !mem.get('follow')) return; $('#fnone').hidden = !!l.length;
     $('#followed ul').replaceChildren(...l.map(c => { const li = choice(upper(smellName(c.target)), t('nearrow', {d: dist(c.km), n: c.answers, t: clock(c.last)}), () => { mem.set('seen', [c.id, ...seen.filter(i => i !== c.id)].slice(0, 40)); location.hash = c.id; }); if (!seen.includes(c.id)) li.querySelector('b').append(Object.assign(document.createElement('em'), {textContent: t('f_new')})); return li; })); } catch (e) { console.warn(e); }
   watch = setTimeout(followed, 60000); }
-act('#follow', async b => { if (mem.get('follow')) { mem.set('follow', null); return followed(); } const p = await locate(b), r = v => +(Math.round(v / .005) * .005).toFixed(3); mem.set('follow', {lat: r(p.lat), lon: r(p.lon)}); drawer(true); await followed(true); $('#followed').scrollIntoView({block: 'nearest'}); });
+const showFollow = async () => { await morph(() => { live = null; show('follow'); sheet.fit(TOWN); }); drawer(true); await followed(true); };
+act('#follow', async b => { if (mem.get('follow')) { mem.set('follow', null); await followed(); if (document.body.dataset.at === 'follow') back(); return; } const p = await locate(b), r = v => +(Math.round(v / .005) * .005).toFixed(3); mem.set('follow', {lat: r(p.lat), lon: r(p.lon)}); await showFollow(); });
 let kind = null, started = null, spot = null;
 // ---- The report form ----
 // Five steps: where, the smell, when and what else, a check, and any neighbours already searching; then a confirmation.
 // Each step forward is an entry in the browser's history, so the browser's Back button and the one on screen do the same.
 // The first smell picked names the search. Everything else travels in the report's note and never moves the map.
-let smells = [], strength = '', since = 0, expo = '', pattern = '', conds = [], feels = [], est = null, estFor = '', digest = '', place = null, placedBy = '', mark = null, air = null, step = 0, form = 0, leftAt = 0, unwound = null, fromReport = null, sentAs = null;
+let smells = [], strength = '', since = 0, expo = '', pattern = '', conds = [], feels = [], est = null, estFor = '', digest = '', place = null, placedBy = '', mark = null, air = null, step = 0, form = 0, leftAt = 0, fromReport = null, sentAs = null;
 const STRENGTH = {faint: 'Faint', clear: 'Clear', strong: 'Strong'}, STEP_TITLES = ['r_location', 'r_smelld', 'r_timing', 'r_check', 'r_nearby', 'r_submitted'];
 // Chips are worded by what people actually notice. The names of cases stay as they were: fuel is searched as "other".
 const ODOR = {'rotten egg': 'rf_sulfur', burning: 'rf_smoke', chemical: 'rf_chem', garbage: 'rf_trash', sewage: 'rf_sewage', fuel: 'rf_fuel', other: 'rf_other'}, odor = k => t(ODOR[k]);
@@ -231,22 +244,33 @@ function showStep(n, way = 0) { step = n; $$('#begin .note').forEach(e => e.remo
   const moved = [title, $(`#begin .step[data-step="${n}"]`)]; $$('#rtitle, #begin .step').forEach(e => e.classList.remove('fwd', 'bwd'));
   if (way) { void title.offsetWidth; moved.forEach(e => e.classList.add(way > 0 ? 'fwd' : 'bwd')); }
   summary(); $('#scroll').scrollTop = 0; }
-// "depth" counts the form's entries in the history, so that Close can leave all of them at once.
-const push = (n, how = 'pushState') => history[how]({report: form, step: n, depth: how === 'pushState' && history.state?.report === form ? history.state.depth + 1 : 1}, '');
+// "nth" counts the form's own entries, and "depth" all the way from home, so that Close can leave them at once.
+const push = (n, how = 'pushState') => { const s = history.state, mine = s?.report === form, more = how === 'pushState'; history[how]({at: 'begin', report: form, step: n, nth: (mine ? s.nth : 0) + (more || !mine ? 1 : 0), depth: more ? hops + 1 : hops || 1}, ''); hops = history.state.depth; };
 // Never more than one step at a time, so the step shown and the number of history entries stay the same.
 function onward(n) { if (step !== n - 1) return; push(n); showStep(n, 1); }
 // A wait for a tap on the map is its own small step: Back gives it up first.
 function cancelPick() { if (!tap) return false; dropTap(); drawer(true); return true; }
-function back() { if (cancelPick()) return; if (history.state?.report === form) history.back(); else if (step) showStep(step - 1, -1); else welcome(); }
-function leaveForm() { dropTap(); if (history.state?.report === form) history.go(-history.state.depth); else welcome(); }
+function back() { if (lounge?.on) return lounge.leave(true); if (document.body.dataset.at !== 'begin') return hops ? history.back() : welcome();
+  if (cancelPick()) return; if (history.state?.report === form) history.back(); else if (step) showStep(step - 1, -1); else welcome(); }
+function leaveForm() { dropTap(); welcome(); }
 // Once a report is sent, its steps leave the history, so Back goes home and never to a form already used.
-function unwind() { const s = history.state; form = 0; if (!s?.report || s.depth < 2) return Promise.resolve(); return new Promise(done => { unwound = done; history.go(1 - s.depth); }); }
-addEventListener('popstate', async e => { if (unwound) { const done = unwound; unwound = null; return done(); }
-  const s = e.state, at = document.body.dataset.at;
+function unwind() { const s = history.state; form = 0; return !s?.report || s.nth < 2 ? Promise.resolve() : jump(1 - s.nth); }
+addEventListener('popstate', async e => { const s = e.state; hops = s?.depth ?? hops; if (unwound) return unwound();
+  const at = document.body.dataset.at;
   if (s?.report) { if (s.report !== form) return history.back();
     // The browser's Forward button may bring back a form that was left.
-    const here = at === 'begin'; if (!here) await openForm(); else { dropTap(); cap(''); } showStep(s.step, here ? Math.sign(s.step - step) : 0); }
-  else if (at === 'begin' || at === 'case' && fromReport && !location.hash) await welcome(); });
+    const here = at === 'begin'; if (!here) await openForm(); else { dropTap(); cap(''); } return showStep(s.step, here ? Math.sign(s.step - step) : 0); }
+  // A new address after "#" is a case being opened. It arrives without a mark, so it gets one here.
+  if (!s && location.hash.length > 1) return history.replaceState({at: 'case', depth: ++hops}, '');
+  const to = s?.at || 'start';
+  if (to === 'start') { hops = 0; return at === 'start' ? undefined : welcome(); }
+  if (to === 'case') { if (live?.c.id === s.id) return backToCase(); if (lounge?.on) lounge.leave(true); return s.id && openCase(s.id); }
+  if (to === at) return;
+  if (to === 'follow') return showFollow();
+  if (to === 'privacy') return showPrivacy();
+  if (to === 'game') return play(game.seed);
+  if (to === 'real') return real();
+  if (to === 'more') return live ? history.back() : loadMore(more.seed); });
 async function setPlace(p, from) { place = p; placedBy = from; air = null; $('#rpin').setAttribute('aria-pressed', from === 'pin'); $('#rgps').setAttribute('aria-pressed', from === 'gps');
   if (mark) sheet.unpin([mark]); mark = sheet.pin(p.lat, p.lon, 'report', {tip: t('yourplace')}); tell('#rnext1', ''); stale();
   // The wind at that place. Without it the report still goes through.
@@ -262,8 +286,7 @@ act('#new', async () => { if (!form || sentAs || Date.now() - leftAt > 600000) {
 async function another() { const p = place, by = placedBy; await unwind(); reset(); place = p; placedBy = by; form = Date.now(); push(0, 'replaceState'); await openForm(); showStep(0); }
 $('#ragain').onclick = another; $('#rmore').onclick = another;
 $('#rback').onclick = back;
-$('#rclose').onclick = leaveForm;
-$('#cback').onclick = () => welcome();
+$('#rclose').onclick = () => document.body.dataset.at === 'begin' ? leaveForm() : welcome();
 $('#rnext1').onclick = () => { if (!place) return tell('#rnext1', t('r_needplace')); cancelPick(); tick(); onward(1); };
 $('#rnext2').onclick = () => { if (!kind) return tell('#rnext2', t('picksmell')); tick(); onward(2); };
 $('#rnext3').onclick = () => { tick(); onward(3); };
@@ -281,7 +304,7 @@ act('#rgps', async b => { const p = await locate(b); await setPlace(p, 'gps'); d
 async function sent(b) { b.classList.add('sent'); if (b.matches('.b')) b.textContent = t('r_sent'); buzz(18); if (!still()) await wait(550); }
 // Sent: the steps before it leave the history. What stays is a read-only look at what went, and the confirmation.
 async function confirmSent(b, d, msg, after) { await sent(b); if ($('#begin').hidden) { form = 0; return; } digest = account(d.id); await unwind(); form = Date.now(); sentAs = {d, msg, after}; push(3, 'replaceState'); push(5); showStep(5, 1); }
-async function arrive(d) { fromReport = d.id; await unwind(); sentAs = null; await paint(d); }
+async function arrive(d) { fromReport = d.id; await unwind(); sentAs = null; history.replaceState({at: 'case', depth: hops || (hops = 1)}, ''); await paint(d); }
 act('#rsee', async () => { const s = sentAs; if (!s) return; await arrive(s.d); s.after(); });
 act('#go', async btn => { if (sentAs) return; if (!kind) throw Error(t('picksmell')); if (!place) throw Error(t('r_needplace'));
   if (started?.kind !== kind) { const p = place, k = kind, f = form; tell(btn, t('starting'));
@@ -331,7 +354,8 @@ const mailTo = () => { $('#lettermail').href = `mailto:?subject=${encodeURICompo
 $('#lettertext').oninput = mailTo; act('#lettercopy', async b => { try { await navigator.clipboard.writeText($('#lettertext').value); tell(b, t('copied2')); } catch { $('#lettertext').select(); } });
 act('#takeback', async b => { if (!twice(b)) return; const r = await api(`/api/cases/${cur.id}/withdraw`, {device}); await paint(r.case); tell(b, r.withdrawn ? t('takenback', {n: r.withdrawn}) : t('nothingback')); });
 act('#delcase', async b => { if (!twice(b)) return; const id = cur.id; await api(`/api/cases/${id}/delete`, {device}, ownerHead()); unlist(id); delete owners[id]; mem.set('owners', owners); await welcome(t('deleted')); });
-$('#priv').onclick = () => morph(() => { show('privacy'); sheet.fit(TOWN); });
+const showPrivacy = () => morph(() => { live = null; show('privacy'); sheet.fit(TOWN); });
+$('#priv').onclick = showPrivacy;
 
 // ---- Wind the clock back. 18 is now; each step is ten minutes earlier. ----
 let auto = 0, settle = 0;
@@ -442,13 +466,13 @@ act('#mtrace', async () => { const d = more.data; if (d) { split(null); drawer(f
 const backToCase = () => { const c = live?.c; live = null; return c && morph(() => { show('case'); cur = null; draw(c); }); };
 async function liveFuture(c, n, wanted) { if (busy) return; busy = true; say(t('working')); try { const f = await api(`/api/cases/${c.id}/futures?lat=${n.lat}&lon=${n.lon}`); if (cur?.id !== c.id || wanted && !wanted()) return say(); clearTimeout(timer); lay(f, f.centre);
     await morph(() => { const {lat, lon} = c; show('more'); sheet.origin(lat, lon); live = {c, n}; more = {who: 'you', shown: false}; status(); $('#mh').textContent = t('mh3'); for (const s of ['#mt', '#rev', '#out', '#mnew', '#mfail', '#who', '#mtrace']) $(s).hidden = true; $('#mback').hidden = false; $('#mnote').textContent = t('possible'); setWind(c.wind);
-      split(f, 0, f.centre); for (const r of c.reports) if (r.used) answer([r.lat, r.lon], r.smell); ask(probe(f.spot, '?', {name: t('beingasked')})); panel(f); }); paper(); $('#mback').onclick = backToCase; } catch (e) { say(e.message); } finally { busy = false; } }
+      split(f, 0, f.centre); for (const r of c.reports) if (r.used) answer([r.lat, r.lon], r.smell); ask(probe(f.spot, '?', {name: t('beingasked')})); panel(f); }); paper(); $('#mback').onclick = back; } catch (e) { say(e.message); } finally { busy = false; } }
 act('#whatif', async () => { if (cur.next[0]) await liveFuture(cur, cur.next[0]); });
 
 // ---- The guide and the live room ----
 async function openRoom(own) { try { if (!own) await openDemo(seedOf()); const c = cur; lounge ||= (await import('./room.js')).createRoom({cur: () => cur, near: LOCAL, drawer, refit: () => $('#fitme').click(), askPeople, people}); if (cur === c) await lounge.enter(c); } catch (e) { say(e.message); } }
 act('#roomb', () => openRoom(true)); act('#rask', () => lounge.ask());
-act('#guide', async () => { coach ||= (await import('./guide.js')).createGuide({cur: () => cur, open: () => openDemo(135), trace: rewind, ask: askBest, wait, dist, drawer, say, reveal, back: backToCase, future: c => liveFuture(c, c.next[0]), room: () => openRoom(false), real: () => $('#new').click()}); coach.start(); });
+act('#guide', async () => { coach ||= (await import('./guide.js')).createGuide({cur: () => cur, open: () => openDemo(135), trace: rewind, ask: askBest, wait, dist, drawer, say, reveal, changed: status, back: async () => { back(); for (let i = 0; i < 25 && $('#case').hidden; i++) await wait(100); }, future: c => liveFuture(c, c.next[0]), room: () => openRoom(false), real: () => $('#new').click()}); coach.start(); });
 
 // ---- Six questions ----
 let game = {seed: 0, picks: []}; async function play(seed) { if (seed !== undefined) { await morph(() => { show('game'); sheet.fit(TOWN); $('#gs').replaceChildren(); $('#gh').textContent = t('gh'); $('#again').className = 'quiet'; hide(['#same', '#dare']); }); game = {seed, picks: []}; }
@@ -485,11 +509,11 @@ $('#tour').onclick = async () => { tourTool ||= (await import('./tour.js')).crea
 
 // ---- Home, settings, start-up ----
 let first = null;
-async function welcome(note) { fromReport = null; tourView = null; tilt(); await morph(() => { live = null; show('start'); yours(); followed(); sheet.fit(TOWN); }); history.replaceState(null, '', location.pathname.replace(/privacy$/, '') + (dared() === null ? location.search : '')); if (typeof note === 'string') say(note); const me = hero;
+async function welcome(note) { if (hops) { await jump(-hops); hops = 0; } fromReport = null; tourView = null; tilt(); await morph(() => { live = null; show('start'); yours(); followed(); sheet.fit(TOWN); }); history.replaceState({at: 'start', depth: 0}, '', location.pathname.replace(/privacy$/, '') + (dared() === null ? location.search : '')); if (typeof note === 'string') say(note); const me = hero;
   try { const d = first ||= await api('/api/one-more', {seed: 36}); if (hero !== me) return; sheet.origin(40.4, -79.92); setWind(d.wind); d.people.forEach((p, i) => { const k = d.known.find(q => q.i === i); k ? answer(p, k.smell) : person(p); });
     await wait(600); if (hero !== me) return; sheet.draw(sheet.main, d.start.before.cells); trace(knownPts(d).filter(r => r.smell), {0: d.path}, k => hero === me && sheet.back(k), t('simexample')); } catch {} }
 $('#home').onclick = () => document.body.dataset.at === 'begin' ? leaveForm() : welcome();
-const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'begin') { kindChips(); showStep(step); } else if (id === 'real') real(); else if (id === 'game') play(); sheet.sync(); };
+const redraw = () => { const id = document.body.dataset.at; if (live) { panelAgain(); } else if (cur) draw(cur); else if (id === 'more') more.data && drawMore(); else if (id === 'start') welcome(); else if (id === 'follow') followed(true); else if (id === 'begin') { kindChips(); showStep(step); } else if (id === 'real') real(); else if (id === 'game') play(); sheet.sync(); };
 const panelAgain = () => { const {c, n} = live; live = null; cur = c; liveFuture(c, n); };
 // One button in the header steps through the three looks. It names the one on screen.
 const LOOKS = ['light', 'dark', 'print'];
@@ -525,8 +549,14 @@ $('#sforget').onclick = () => { mem.set('place', null); mem.set('follow', null);
 $('#legend').addEventListener('beforetoggle', e => { if (e.newState === 'open') { $('#sdone').textContent = ''; legend(); paper(); } });
 $('#legend').addEventListener('toggle', e => { if (e.newState === 'closed' && (document.activeElement === document.body || $('#legend').contains(document.activeElement))) $('#gear').focus({preventScroll: true}); });
 if (!('popover' in HTMLElement.prototype)) { const l = $('#legend'); l.hidden = true; $('#gear').onclick = () => { legend(); l.hidden = !l.hidden; }; $('#sclose').onclick = () => l.hidden = true; }
-// Escape closes Settings first, then the wind panel. In the report form it goes back a step.
-addEventListener('keydown', e => { if (e.key !== 'Escape' || e.repeat || e.isComposing || e.target.closest?.('select')) return; if ($('#legend').matches(':popover-open')) { e.preventDefault(); $('#legend').hidePopover(); $('#gear').focus({preventScroll: true}); } else if (trial.open) trial.close(); else if (document.body.dataset.at === 'begin') back(); else if (!$('#caption').hidden) closeHint(); });
+// Escape closes Settings or an open popup first. Then it gives up a wait for a tap, and then goes back a step.
+addEventListener('keydown', e => { if (e.key !== 'Escape' || e.repeat || e.isComposing || e.target.closest?.('select')) return; const at = document.body.dataset.at, waits = !$('#caption').hidden && cap.waits;
+  if ($('#legend').matches(':popover-open')) { e.preventDefault(); $('#legend').hidePopover(); $('#gear').focus({preventScroll: true}); }
+  else if (trial.open) trial.close(); else if (legendKey.shut()) return;
+  else if (at === 'begin') back(); else if (waits) closeHint();
+  // In a box being typed in, Escape only leaves the box.
+  else if (e.target.matches?.('textarea,input[type=text]')) e.target.blur();
+  else if (at !== 'start') back(); else if (!$('#caption').hidden) closeHint(); });
 
 // ---- The clipboard is a drawer on phones. It only ever moves by transform. ----
 const board = $('#board'); let up = false; function peek() { return innerHeight * .47; }
@@ -536,10 +566,13 @@ function drawer(open) { up = open; board.classList.toggle('up', open); document.
   const drop = () => { if (y0 === null) return; y0 = null; board.classList.remove('drag'); sheet.hold(false); drawer(Math.abs(moved) < 6 ? !up : moved < 0); paper(); }; g.addEventListener('pointerup', drop); g.addEventListener('pointercancel', drop);
   g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drawer(!up); } }); }
 
-async function openHash() { const id = location.hash.slice(1); if (id.length < 2 || cur?.id === id && !$('#case').hidden) return;
-  try { const c = await api('/api/cases/' + encodeURIComponent(id)); if (location.hash.slice(1) !== id) return; stopReplay(); live = null; await morph(() => { show('case'); cur = null; draw(c); }); } catch (e) { if (e.status === 404) unlist(id); await welcome(e.message); } }
+async function openCase(id) { if (id.length < 2 || opening === id || cur?.id === id && !$('#case').hidden) return; opening = id;
+  try { const c = await api('/api/cases/' + encodeURIComponent(id)); if (location.hash.slice(1) !== id) return; stopReplay(); live = null; await morph(() => { show('case'); cur = null; draw(c); }); } catch (e) { if (e.status === 404) unlist(id); await welcome(e.message); } finally { opening = ''; } }
+const openHash = () => openCase(location.hash.slice(1));
 addEventListener('hashchange', openHash);
 async function startEngine() { try { const {createEngine} = await import('./engine.js'); const e = await createEngine($('#map'), sheet, {onClick: mapClick, opts: knobs(), onLost: v => document.body.classList.toggle('plain', v)}); sheet.attach(e); sheet.sync(); tilt(); window.__engine = e; } catch (e) { console.warn('The map could not start. Showing plain paper.', e); document.body.classList.add('plain'); } }
+// A shared link opens one step above home, so that Back from it goes home and not away.
+{ const to = location.hash.length > 2 ? 'case' : /\/privacy$/.test(location.pathname) ? 'privacy' : dared() !== null ? 'game' : ''; if (to && !history.state) { const there = location.href; history.replaceState({at: 'start', depth: 0}, '', location.pathname.replace(/privacy$/, '')); history.pushState({at: to, depth: 1}, '', there); } hops = history.state?.depth || 0; }
 applyRoot(); grain(); await loadWords(); applyPrefs(); legend(); legendKey.words(); slide(50); if (location.hash.length > 2) openHash(); else if (/\/privacy$/.test(location.pathname)) { show('privacy'); sheet.fit(TOWN); } else if (dared() !== null) play(dared()).catch(e => welcome(e.message)); else welcome();
 ('requestIdleCallback' in window ? requestIdleCallback : setTimeout)(startEngine);
 function applyRoot() { const r = document.documentElement; r.dataset.ink = prefs.ink; r.dataset.still = prefs.still ? '1' : '0'; r.dataset.text = prefs.large ? 'large' : 'normal'; }
